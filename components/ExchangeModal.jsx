@@ -11,6 +11,7 @@ import {
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useSelector } from 'react-redux'
 import { promptLoginModal } from './AuthModalContext'
+import CustomSelect from './CustomSelect'
 import toast from 'react-hot-toast'
 
 export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
@@ -150,20 +151,18 @@ export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
                     <div className="space-y-4 text-xs">
                         <div>
                             <label className="block font-semibold text-slate-700 mb-1">Select Old Device</label>
-                            <select
+                            <CustomSelect
+                                variant="field"
                                 value={selectedDeviceId}
-                                onChange={(e) => {
-                                    setSelectedDeviceId(e.target.value)
+                                onChange={(val) => {
+                                    setSelectedDeviceId(val)
                                     setValuation(null)
                                 }}
-                                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:border-emerald-500 outline-none"
-                            >
-                                {devices.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                        {d.brand} {d.model} {d.variant ? `(${d.variant})` : ''} — Up to {formatPrice(d.baseExchangeValue)}
-                                    </option>
-                                ))}
-                            </select>
+                                options={devices.map((d) => ({
+                                    value: d.id,
+                                    label: `${d.brand} ${d.model} ${d.variant ? `(${d.variant})` : ''} — Up to ${formatPrice(d.baseExchangeValue)}`,
+                                }))}
+                            />
                         </div>
 
                         {questions.map((q) => (

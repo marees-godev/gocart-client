@@ -29,6 +29,7 @@ import {
 import toast from "react-hot-toast"
 import ProductCard from "@/components/ProductCard"
 import Loading from "@/components/Loading"
+import CustomSelect from "@/components/CustomSelect"
 import { dummyStoreData, assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
@@ -366,16 +367,17 @@ export default function StoreShop() {
 
                             <div className="flex items-center gap-2">
                                 <SlidersHorizontal size={15} className="text-slate-400" />
-                                <select
+                                <CustomSelect
+                                    variant="pill"
                                     value={sortBy}
-                                    onChange={(e) => setSortBy(e.target.value)}
-                                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
-                                >
-                                    <option value="FEATURED">Featured Items</option>
-                                    <option value="PRICE_ASC">Price: Low to High</option>
-                                    <option value="PRICE_DESC">Price: High to Low</option>
-                                    <option value="RATING">Highest Rated</option>
-                                </select>
+                                    onChange={(val) => setSortBy(val)}
+                                    options={[
+                                        { value: 'FEATURED', label: 'Featured Items' },
+                                        { value: 'PRICE_ASC', label: 'Price: Low to High' },
+                                        { value: 'PRICE_DESC', label: 'Price: High to Low' },
+                                        { value: 'RATING', label: 'Highest Rated' },
+                                    ]}
+                                />
                             </div>
                         </div>
                     </div>

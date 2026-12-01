@@ -1,12 +1,16 @@
 'use client'
 
-import { addToCart, setCart } from "@/lib/features/cart/cartSlice"
-import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, UserIcon, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
+import { addToCart } from "@/lib/features/cart/cartSlice"
+import { enqueueCartSync } from "@/lib/features/cart/cartSync"
+import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, UserIcon, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2, Flag } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useEffect, useRef } from "react"
 import Image from "next/image"
 import Counter from "./Counter"
 import ExchangeModal from "./ExchangeModal"
+import ReportProductModal from "./ReportProductModal"
+import { promptLoginModal } from "./AuthModalContext"
+import { triggerCartPopup } from "./CartAddedPopup"
 import { useDispatch, useSelector } from "react-redux"
 import toast from "react-hot-toast"
 import { assets } from "@/assets/assets"
@@ -64,25 +68,21 @@ const ProductDetails = ({ product }) => {
         }
     }, [isAuthenticated, productId, dispatch])
 
-    const addToCartHandler = async () => {
+    const addToCartHandler = () => {
         // Optimistically add to cart for both guests and authenticated users
         dispatch(addToCart({ productId }))
-        toast.success('Added to cart')
+        triggerCartPopup(product)
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(productId),
                         quantity: 1,
                     },
                 })
-                if (res?.addToCart) {
-                    dispatch(setCart(res.addToCart))
-                }
-            } catch (err) {
-                console.warn('Backend addToCart notice:', err)
-            }
+                return res?.addToCart
+            })
         }
     }
 
@@ -133,6 +133,7 @@ const ProductDetails = ({ product }) => {
     const [pincodeError, setPincodeError] = useState(null)
     const [showExchangeModal, setShowExchangeModal] = useState(false)
     const [lockedQuote, setLockedQuote] = useState(null)
+    const [showReportModal, setShowReportModal] = useState(false)
 
     const handleCheckPincode = async (e) => {
         e?.preventDefault()
@@ -428,6 +429,20 @@ const ProductDetails = ({ product }) => {
                     <p className="flex items-center gap-3">
                         <UserIcon size={18} className="text-slate-400" /> Verified Merchant Guarantee
                     </p>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (!isAuthenticated) {
+                                promptLoginModal('Sign in to report product', 'Please sign in so we can log your report.')
+                                return
+                            }
+                            setShowReportModal(true)
+                        }}
+                        className="inline-flex items-center gap-1.5 text-left text-xs text-slate-400 hover:text-rose-600 transition pt-1 cursor-pointer w-fit"
+                    >
+                        <Flag size={13} />
+                        <span>Report misleading or prohibited product</span>
+                    </button>
                 </div>
             </div>
 
@@ -436,6 +451,14 @@ const ProductDetails = ({ product }) => {
                     product={product}
                     onClose={() => setShowExchangeModal(false)}
                     onQuoteLocked={(q) => setLockedQuote(q)}
+                />
+            )}
+
+            {showReportModal && (
+                <ReportProductModal
+                    productId={productId}
+                    productName={product?.name}
+                    onClose={() => setShowReportModal(false)}
                 />
             )}
         </div>

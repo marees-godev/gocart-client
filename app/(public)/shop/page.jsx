@@ -3,11 +3,13 @@
 import { Suspense, useEffect, useState, useMemo } from "react"
 import ProductCard from "@/components/ProductCard"
 import Loading from "@/components/Loading"
-import { MoveLeftIcon, X, Filter, Tag } from "lucide-react"
+import CustomSelect from "@/components/CustomSelect"
+import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
+import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY, SEARCH_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { categories as defaultCategories } from "@/assets/assets"
 
@@ -55,81 +57,163 @@ function ShopContent() {
     const search = searchParams.get('search') || ''
     const categoryParam = searchParams.get('category') || ''
     const categoryIdParam = searchParams.get('categoryId') || ''
+    const storeIdParam = searchParams.get('storeId') || ''
+    const statusParam = searchParams.get('status') || ''
 
     const reduxProducts = useSelector(state => state.product.list)
     const reduxLoading = useSelector(state => state.product.loading)
 
     const [categoryProducts, setCategoryProducts] = useState(null)
+    const [searchResults, setSearchResults] = useState(null)
+    const [searchInput, setSearchInput] = useState(search)
     const [fetchingFromBE, setFetchingFromBE] = useState(false)
     const [backendCategories, setBackendCategories] = useState([])
+    const [stores, setStores] = useState([])
 
-    // Load available categories from backend
+    // Amazon/Flipkart-style client-side facet & sort states (for attributes not yet supported in backend)
+    const [sortBy, setSortBy] = useState('featured') // 'featured' | 'price_asc' | 'price_desc' | 'rating_desc' | 'newest' | 'discount_desc'
+    const [minPrice, setMinPrice] = useState('')
+    const [maxPrice, setMaxPrice] = useState('')
+    const [priceInputMin, setPriceInputMin] = useState('')
+    const [priceInputMax, setPriceInputMax] = useState('')
+    const [minRating, setMinRating] = useState(0)
+    const [minDiscount, setMinDiscount] = useState(0)
+    const [exchangeOnly, setExchangeOnly] = useState(false)
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+
+    useEffect(() => {
+        setSearchInput(search)
+    }, [search])
+
+    const updateFilters = (overrides = {}) => {
+        const params = new URLSearchParams()
+        const nextCat = overrides.category !== undefined ? overrides.category : categoryParam
+        const nextCatId = overrides.categoryId !== undefined ? overrides.categoryId : categoryIdParam
+        const nextStoreId = overrides.storeId !== undefined ? overrides.storeId : storeIdParam
+        const nextStatus = overrides.status !== undefined ? overrides.status : statusParam
+        const nextSearch = overrides.search !== undefined ? overrides.search : search
+
+        if (nextCat && nextCat !== 'All') params.set('category', nextCat)
+        if (nextCatId) params.set('categoryId', nextCatId)
+        if (nextStoreId) params.set('storeId', nextStoreId)
+        if (nextStatus) params.set('status', nextStatus)
+        if (nextSearch && nextSearch.trim()) params.set('search', nextSearch.trim())
+
+        const query = params.toString()
+        router.push(query ? `/shop?${query}` : '/shop')
+    }
+
+    const handleShopSearch = (e) => {
+        e.preventDefault()
+        updateFilters({ search: searchInput })
+    }
+
+    // Load available categories & stores from backend
     useEffect(() => {
         let isMounted = true
-        const fetchCategories = async () => {
-            try {
-                const res = await graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 })
-                const cats = res?.categories?.categories
-                if (Array.isArray(cats) && cats.length > 0 && isMounted) {
+        Promise.allSettled([
+            graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
+            graphqlRequest(GET_ALL_STORES_QUERY, { limit: 50, offset: 0 }),
+        ]).then(([catRes, storeRes]) => {
+            if (!isMounted) return
+            if (catRes.status === 'fulfilled') {
+                const cats = catRes.value?.categories?.categories
+                if (Array.isArray(cats) && cats.length > 0) {
                     setBackendCategories(cats.filter(c => c.isActive !== false))
                 }
-            } catch (err) {
-                console.warn("Could not load backend categories in shop:", err)
             }
-        }
-        fetchCategories()
+            if (storeRes.status === 'fulfilled') {
+                const st = storeRes.value?.stores?.stores
+                if (Array.isArray(st)) {
+                    setStores(st)
+                }
+            }
+        })
         return () => { isMounted = false }
     }, [])
+
+    // Resolve categoryId from categoryParam if needed
+    const resolvedCategoryId = useMemo(() => {
+        if (categoryIdParam) return categoryIdParam
+        if (categoryParam && backendCategories.length > 0) {
+            const matched = backendCategories.find(c => c.name.toLowerCase() === categoryParam.toLowerCase())
+            return matched?.id || ''
+        }
+        return ''
+    }, [categoryIdParam, categoryParam, backendCategories])
+
+    // Backend searchProducts query when ?search= is provided (supports query, categoryId, storeId)
+    useEffect(() => {
+        if (!search.trim()) {
+            setSearchResults(null)
+            return
+        }
+        let cancelled = false
+        setFetchingFromBE(true)
+        graphqlRequest(SEARCH_PRODUCTS_QUERY, {
+            query: search.trim(),
+            categoryId: resolvedCategoryId || undefined,
+            storeId: storeIdParam || undefined,
+            limit: 50,
+            offset: 0,
+        })
+            .then((res) => {
+                if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
+                    let list = res.searchProducts.products.filter(p => !p.deletedAt).map(normalizeProduct)
+                    if (statusParam) {
+                        list = list.filter(p => p.status === statusParam)
+                    }
+                    setSearchResults(list)
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setSearchResults(null)
+            })
+            .finally(() => {
+                if (!cancelled) setFetchingFromBE(false)
+            })
+        return () => { cancelled = true }
+    }, [search, resolvedCategoryId, storeIdParam, statusParam])
 
     // Fetch products related to customer category choice from BE
     useEffect(() => {
         let isMounted = true
 
         const fetchRelatedProducts = async () => {
-            if (!categoryParam && !categoryIdParam) {
+            if (!categoryParam && !categoryIdParam && !storeIdParam && !statusParam) {
                 setCategoryProducts(null)
                 return
             }
 
             setFetchingFromBE(true)
             try {
-                // 1. Resolve categoryId if provided or found by name match
-                let resolvedCategoryId = categoryIdParam
-                if (!resolvedCategoryId && categoryParam && backendCategories.length > 0) {
-                    const matchedCat = backendCategories.find(
-                        c => c.name.toLowerCase() === categoryParam.toLowerCase()
-                    )
-                    if (matchedCat) {
-                        resolvedCategoryId = matchedCat.id
-                    }
-                }
-
-                // 2. Query backend for products matching categoryId
-                let beCategoryProducts = []
-                if (resolvedCategoryId) {
+                let beFilteredProducts = []
+                if (resolvedCategoryId || storeIdParam || statusParam) {
                     const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                        categoryId: resolvedCategoryId,
+                        categoryId: resolvedCategoryId || undefined,
+                        storeId: storeIdParam || undefined,
+                        status: statusParam || undefined,
                         limit: 100
                     })
                     const fetchedList = data?.products?.products
                     if (Array.isArray(fetchedList)) {
-                        beCategoryProducts = fetchedList
+                        beFilteredProducts = fetchedList
                             .filter(p => !p.deletedAt)
                             .map(normalizeProduct)
                     }
                 }
 
-                // 3. Also check if the backend products or Redux products have keyword-related items
-                let combined = [...beCategoryProducts]
-                const sourceCatalog = reduxProducts.length > 0 ? reduxProducts : []
-                const keywordMatches = sourceCatalog.filter(p => isProductRelatedToCategory(p, categoryParam))
-
-                // Combine unique products
-                const seenIds = new Set(combined.map(p => p.id))
-                for (const p of keywordMatches) {
-                    if (!seenIds.has(p.id)) {
-                        seenIds.add(p.id)
-                        combined.push(p)
+                // Also include keyword-related items when only category name was passed without categoryId
+                let combined = [...beFilteredProducts]
+                if (categoryParam && !resolvedCategoryId && !storeIdParam && !statusParam) {
+                    const sourceCatalog = reduxProducts.length > 0 ? reduxProducts : []
+                    const keywordMatches = sourceCatalog.filter(p => isProductRelatedToCategory(p, categoryParam))
+                    const seenIds = new Set(combined.map(p => p.id))
+                    for (const p of keywordMatches) {
+                        if (!seenIds.has(p.id)) {
+                            seenIds.add(p.id)
+                            combined.push(p)
+                        }
                     }
                 }
 
@@ -137,10 +221,11 @@ function ShopContent() {
                     setCategoryProducts(combined)
                 }
             } catch (err) {
-                console.error("Failed to fetch category products from BE:", err)
-                // Fallback to in-memory filter
+                console.error("Failed to fetch filtered products from BE:", err)
                 if (isMounted) {
-                    const fallback = reduxProducts.filter(p => isProductRelatedToCategory(p, categoryParam))
+                    const fallback = categoryParam
+                        ? reduxProducts.filter(p => isProductRelatedToCategory(p, categoryParam))
+                        : reduxProducts
                     setCategoryProducts(fallback)
                 }
             } finally {
@@ -155,37 +240,103 @@ function ShopContent() {
         return () => {
             isMounted = false
         }
-    }, [categoryParam, categoryIdParam, backendCategories, reduxProducts])
+    }, [categoryParam, categoryIdParam, resolvedCategoryId, storeIdParam, statusParam, reduxProducts])
 
-    // Compute final displayed products
+    // Compute final displayed products with Amazon/Flipkart-style facets + sorting
     const displayedProducts = useMemo(() => {
-        const base = categoryParam || categoryIdParam
-            ? (categoryProducts !== null ? categoryProducts : [])
-            : reduxProducts
+        let list = []
+        if (search && searchResults !== null) {
+            list = [...searchResults]
+        } else {
+            const base = (categoryParam || categoryIdParam || storeIdParam || statusParam)
+                ? (categoryProducts !== null ? categoryProducts : [])
+                : reduxProducts
 
-        if (!search) return base
+            if (!search) {
+                list = [...base]
+            } else {
+                const q = search.toLowerCase()
+                list = base.filter(product => {
+                    const name = (product.name || '').toLowerCase()
+                    const desc = (product.description || '').toLowerCase()
+                    return name.includes(q) || desc.includes(q)
+                })
+            }
+        }
 
-        return base.filter(product => {
-            const name = (product.name || '').toLowerCase()
-            const desc = (product.description || '').toLowerCase()
-            const q = search.toLowerCase()
-            return name.includes(q) || desc.includes(q)
-        })
-    }, [categoryParam, categoryIdParam, categoryProducts, reduxProducts, search])
+        // Apply price range filter
+        const minP = minPrice !== '' ? parseFloat(minPrice) : null
+        const maxP = maxPrice !== '' ? parseFloat(maxPrice) : null
+        if (minP !== null && !isNaN(minP)) {
+            list = list.filter(p => (parseFloat(p.price) || 0) >= minP)
+        }
+        if (maxP !== null && !isNaN(maxP)) {
+            list = list.filter(p => (parseFloat(p.price) || 0) <= maxP)
+        }
+
+        // Apply minimum rating filter
+        if (minRating > 0) {
+            list = list.filter(p => (parseFloat(p.avgRating) || 0) >= minRating)
+        }
+
+        // Apply minimum discount filter
+        if (minDiscount > 0) {
+            list = list.filter(p => {
+                const price = parseFloat(p.price) || 0
+                const mrp = parseFloat(p.mrp) || 0
+                const disc = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0
+                return disc >= minDiscount
+            })
+        }
+
+        // Apply exchange eligible filter
+        if (exchangeOnly) {
+            list = list.filter(p => Boolean(p.isExchangeEligible) || (parseFloat(p.maxExchangeDiscount) || 0) > 0)
+        }
+
+        // Apply sorting
+        if (sortBy === 'price_asc') {
+            list.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0))
+        } else if (sortBy === 'price_desc') {
+            list.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0))
+        } else if (sortBy === 'rating_desc') {
+            list.sort((a, b) => (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0))
+        } else if (sortBy === 'newest') {
+            list.sort((a, b) => (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0))
+        } else if (sortBy === 'discount_desc') {
+            list.sort((a, b) => {
+                const da = a.mrp > a.price ? ((a.mrp - a.price) / a.mrp) : 0
+                const db = b.mrp > b.price ? ((b.mrp - b.price) / b.mrp) : 0
+                return db - da
+            })
+        }
+
+        return list
+    }, [categoryParam, categoryIdParam, storeIdParam, statusParam, categoryProducts, reduxProducts, search, searchResults, minPrice, maxPrice, minRating, minDiscount, exchangeOnly, sortBy])
 
     const handleSelectCategory = (catName, catId) => {
-        const params = new URLSearchParams()
-        if (catName && catName !== 'All') params.set('category', catName)
-        if (catId) params.set('categoryId', catId)
-        if (search) params.set('search', search)
-
-        const query = params.toString()
-        router.push(query ? `/shop?${query}` : '/shop')
+        updateFilters({
+            category: catName === 'All' ? '' : catName,
+            categoryId: catId || '',
+        })
     }
 
     const clearFilters = () => {
+        setMinPrice('')
+        setMaxPrice('')
+        setPriceInputMin('')
+        setPriceInputMax('')
+        setMinRating(0)
+        setMinDiscount(0)
+        setExchangeOnly(false)
+        setSortBy('featured')
         router.push('/shop')
     }
+
+    const hasActiveFilters = Boolean(
+        categoryParam || categoryIdParam || search || storeIdParam || statusParam ||
+        minPrice !== '' || maxPrice !== '' || minRating > 0 || minDiscount > 0 || exchangeOnly
+    )
 
     // Consolidated category pills for the shop filter bar
     const categoryPills = useMemo(() => {
@@ -202,106 +353,429 @@ function ShopContent() {
 
     const isLoading = fetchingFromBE || (reduxLoading && displayedProducts.length === 0)
 
-    return (
-        <div className="min-h-[70vh] mx-6">
-            <div className="max-w-7xl mx-auto py-4">
+    const filterSidebarContent = (
+        <div className="space-y-6 text-xs text-slate-700">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <SlidersHorizontal size={15} className="text-emerald-600" /> Filters
+                </span>
+                {hasActiveFilters && (
+                    <button
+                        type="button"
+                        onClick={clearFilters}
+                        className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                        Clear all
+                    </button>
+                )}
+            </div>
 
-                {/* Breadcrumbs & Title */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 my-6">
-                    <div>
-                        <h1
-                            onClick={clearFilters}
-                            className="text-2xl text-slate-500 flex items-center gap-2 cursor-pointer font-normal"
-                        >
-                            {(search || categoryParam) && <MoveLeftIcon size={20} />}
-                            {categoryParam ? (
-                                <>Category: <span className="text-slate-800 font-semibold">{categoryParam}</span></>
-                            ) : search ? (
-                                <>Search: <span className="text-slate-800 font-semibold">"{search}"</span></>
-                            ) : (
-                                <>All <span className="text-slate-800 font-semibold">Products</span></>
-                            )}
-                        </h1>
-                        <p className="text-xs text-slate-400 mt-1">
-                            Showing {displayedProducts.length} live products retrieved from server
-                        </p>
-                    </div>
-
-                    {/* Active filter badge */}
-                    {(categoryParam || search) && (
-                        <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white rounded-full text-xs font-medium shadow-xs">
-                                <Tag size={12} />
-                                {categoryParam || search}
-                                <button
-                                    onClick={clearFilters}
-                                    className="ml-1 hover:text-red-400 transition cursor-pointer"
-                                    title="Clear filter"
-                                >
-                                    <X size={13} />
-                                </button>
-                            </span>
-                            <button
-                                onClick={clearFilters}
-                                className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer"
-                            >
-                                Reset all
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                {/* Category Pills Filter Bar */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-4 pt-1 mb-8 no-scrollbar">
+            {/* 1. Categories */}
+            <div className="space-y-2 border-b border-slate-100 pb-5">
+                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Category</h3>
+                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
                     {categoryPills.map((pill) => {
                         const isSelected = (!categoryParam && pill.name === 'All') ||
                             (categoryParam && categoryParam.toLowerCase() === pill.name.toLowerCase())
-
                         return (
                             <button
                                 key={pill.name}
                                 type="button"
                                 onClick={() => handleSelectCategory(pill.name, pill.id)}
-                                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer border ${
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg transition flex items-center justify-between cursor-pointer ${
                                     isSelected
-                                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50'
+                                        ? 'bg-emerald-50 text-emerald-800 font-bold'
+                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                                 }`}
                             >
-                                {pill.name}
+                                <span className="truncate">{pill.name}</span>
+                                {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
                             </button>
                         )
                     })}
                 </div>
+            </div>
 
-                {/* Product Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 mx-auto mb-32">
-                    {displayedProducts.length > 0 ? (
-                        displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)
-                    ) : isLoading ? (
-                        Array(8).fill(0).map((_, i) => (
-                            <div key={i} className="bg-slate-100 rounded-lg h-40 sm:w-60 sm:h-68 animate-pulse" />
-                        ))
-                    ) : (
-                        <div className="col-span-full py-16 text-center space-y-3 w-full">
-                            <p className="text-slate-500 font-medium">
-                                No products found for {categoryParam ? `category "${categoryParam}"` : `search "${search}"`}.
-                            </p>
-                            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                                Try selecting another category from the filters above or browse our full product catalog.
-                            </p>
-                            <div className="pt-2">
-                                <button
-                                    onClick={clearFilters}
-                                    className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-semibold transition cursor-pointer"
-                                >
-                                    Browse All Products
-                                </button>
-                            </div>
-                        </div>
-                    )}
+            {/* 2. Price Range */}
+            <div className="space-y-2.5 border-b border-slate-100 pb-5">
+                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Price</h3>
+                <div className="space-y-1">
+                    {[
+                        { label: 'Under ₹500', min: '', max: '500' },
+                        { label: '₹500 – ₹1,000', min: '500', max: '1000' },
+                        { label: '₹1,000 – ₹5,000', min: '1000', max: '5000' },
+                        { label: '₹5,000 – ₹20,000', min: '5000', max: '20000' },
+                        { label: 'Over ₹20,000', min: '20000', max: '' },
+                    ].map((range) => {
+                        const active = minPrice === range.min && maxPrice === range.max
+                        return (
+                            <button
+                                key={range.label}
+                                type="button"
+                                onClick={() => {
+                                    if (active) {
+                                        setMinPrice(''); setMaxPrice(''); setPriceInputMin(''); setPriceInputMax('')
+                                    } else {
+                                        setMinPrice(range.min); setMaxPrice(range.max); setPriceInputMin(range.min); setPriceInputMax(range.max)
+                                    }
+                                }}
+                                className={`w-full text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                }`}
+                            >
+                                {range.label}
+                            </button>
+                        )
+                    })}
+                </div>
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        setMinPrice(priceInputMin)
+                        setMaxPrice(priceInputMax)
+                    }}
+                    className="flex items-center gap-1.5 pt-1"
+                >
+                    <input
+                        type="number"
+                        min="0"
+                        value={priceInputMin}
+                        onChange={(e) => setPriceInputMin(e.target.value)}
+                        placeholder="Min"
+                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-emerald-500 outline-none text-xs"
+                    />
+                    <span className="text-slate-400">–</span>
+                    <input
+                        type="number"
+                        min="0"
+                        value={priceInputMax}
+                        onChange={(e) => setPriceInputMax(e.target.value)}
+                        placeholder="Max"
+                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-emerald-500 outline-none text-xs"
+                    />
+                    <button
+                        type="submit"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer shrink-0"
+                    >
+                        Go
+                    </button>
+                </form>
+            </div>
+
+            {/* 3. Customer Rating */}
+            <div className="space-y-2 border-b border-slate-100 pb-5">
+                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Customer Review</h3>
+                <div className="space-y-1">
+                    {[4, 3, 2].map((stars) => {
+                        const active = minRating === stars
+                        return (
+                            <button
+                                key={stars}
+                                type="button"
+                                onClick={() => setMinRating(active ? 0 : stars)}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 transition cursor-pointer ${
+                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span className="flex items-center gap-0.5 text-amber-500">
+                                    {Array.from({ length: 5 }).map((_, idx) => (
+                                        <Star
+                                            key={idx}
+                                            size={12}
+                                            className={idx < stars ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}
+                                        />
+                                    ))}
+                                </span>
+                                <span>&amp; Up</span>
+                            </button>
+                        )
+                    })}
                 </div>
             </div>
+
+            {/* 4. Discount */}
+            <div className="space-y-2 border-b border-slate-100 pb-5">
+                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Discount</h3>
+                <div className="space-y-1">
+                    {[10, 25, 50].map((disc) => {
+                        const active = minDiscount === disc
+                        return (
+                            <button
+                                key={disc}
+                                type="button"
+                                onClick={() => setMinDiscount(active ? 0 : disc)}
+                                className={`w-full text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                }`}
+                            >
+                                {disc}% Off or more
+                            </button>
+                        )
+                    })}
+                </div>
+            </div>
+
+            {/* 5. Availability & Exchange */}
+            <div className="space-y-2.5 border-b border-slate-100 pb-5">
+                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Availability &amp; Offers</h3>
+                <div className="space-y-1.5">
+                    {[
+                        { value: '', label: 'All Items' },
+                        { value: 'IN_STOCK', label: 'In Stock Only' },
+                        { value: 'LOW_STOCK', label: 'Low Stock' },
+                    ].map((st) => (
+                        <label key={st.label} className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                            <input
+                                type="radio"
+                                name="availability"
+                                checked={statusParam === st.value}
+                                onChange={() => updateFilters({ status: st.value })}
+                                className="accent-emerald-600"
+                            />
+                            <span>{st.label}</span>
+                        </label>
+                    ))}
+                </div>
+                <label className="flex items-center gap-2 pt-1 cursor-pointer text-slate-700 font-medium">
+                    <input
+                        type="checkbox"
+                        checked={exchangeOnly}
+                        onChange={(e) => setExchangeOnly(e.target.checked)}
+                        className="accent-emerald-600 rounded"
+                    />
+                    <span>Exchange Eligible</span>
+                </label>
+            </div>
+
+            {/* 6. Store / Seller */}
+            {stores.length > 0 && (
+                <div className="space-y-2">
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Seller / Store</h3>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                        <label className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                            <input
+                                type="radio"
+                                name="storeFilter"
+                                checked={!storeIdParam}
+                                onChange={() => updateFilters({ storeId: '' })}
+                                className="accent-emerald-600"
+                            />
+                            <span>All Sellers</span>
+                        </label>
+                        {stores.map((s) => (
+                            <label key={s.id} className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+                                <input
+                                    type="radio"
+                                    name="storeFilter"
+                                    checked={storeIdParam === s.id}
+                                    onChange={() => updateFilters({ storeId: s.id })}
+                                    className="accent-emerald-600"
+                                />
+                                <span className="truncate">{s.name}</span>
+                            </label>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+
+    return (
+        <div className="min-h-[70vh]">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 py-6">
+                {/* Top Search & Sort Bar */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                    <div>
+                        <h1
+                            onClick={clearFilters}
+                            className="text-xl sm:text-2xl text-slate-500 flex items-center gap-2 cursor-pointer font-normal"
+                        >
+                            {(search || categoryParam) && <MoveLeftIcon size={20} />}
+                            {categoryParam ? (
+                                <>Category: <span className="text-slate-900 font-bold">{categoryParam}</span></>
+                            ) : search ? (
+                                <>Results for <span className="text-slate-900 font-bold">"{search}"</span></>
+                            ) : (
+                                <>All <span className="text-slate-900 font-bold">Products</span></>
+                            )}
+                        </h1>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                            Showing {displayedProducts.length} product{displayedProducts.length === 1 ? '' : 's'}
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setMobileFiltersOpen(true)}
+                            className="lg:hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                            <Filter size={14} /> Filters
+                        </button>
+
+                        <form
+                            onSubmit={handleShopSearch}
+                            className="flex items-center w-full sm:w-80 bg-white border border-slate-200 focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xs transition-all"
+                        >
+                            <Search size={16} className="text-slate-400 shrink-0 mr-2.5" />
+                            <input
+                                type="text"
+                                value={searchInput}
+                                onChange={(e) => setSearchInput(e.target.value)}
+                                placeholder="Search products..."
+                                className="w-full bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
+                            />
+                            {searchInput && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearchInput('')
+                                        if (search) updateFilters({ search: '' })
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-slate-600 rounded-full transition cursor-pointer mr-1"
+                                >
+                                    <X size={14} />
+                                </button>
+                            )}
+                            <button
+                                type="submit"
+                                className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                            >
+                                Search
+                            </button>
+                        </form>
+
+                        {/* Sort Selector */}
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs text-slate-500 font-medium hidden sm:inline">Sort by:</span>
+                            <CustomSelect
+                                variant="pill"
+                                value={sortBy}
+                                onChange={(val) => setSortBy(val)}
+                                options={[
+                                    { value: 'featured', label: 'Featured' },
+                                    { value: 'price_asc', label: 'Price: Low to High' },
+                                    { value: 'price_desc', label: 'Price: High to Low' },
+                                    { value: 'rating_desc', label: 'Avg. Customer Review' },
+                                    { value: 'discount_desc', label: 'Discount: High to Low' },
+                                    { value: 'newest', label: 'Newest Arrivals' },
+                                ]}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Active Filter Chips */}
+                {hasActiveFilters && (
+                    <div className="flex flex-wrap items-center gap-2 py-3 border-b border-slate-100 text-xs">
+                        {categoryParam && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 text-white rounded-full font-medium">
+                                Category: {categoryParam}
+                                <button onClick={() => updateFilters({ category: '', categoryId: '' })} className="hover:text-rose-300 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {search && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 text-white rounded-full font-medium">
+                                "{search}"
+                                <button onClick={() => updateFilters({ search: '' })} className="hover:text-rose-300 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {(minPrice !== '' || maxPrice !== '') && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full font-semibold">
+                                Price: {minPrice || '0'} – {maxPrice || '∞'}
+                                <button onClick={() => { setMinPrice(''); setMaxPrice(''); setPriceInputMin(''); setPriceInputMax('') }} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {minRating > 0 && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-800 rounded-full font-semibold">
+                                {minRating}★ &amp; Up
+                                <button onClick={() => setMinRating(0)} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {minDiscount > 0 && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-100 text-rose-800 rounded-full font-semibold">
+                                {minDiscount}%+ Off
+                                <button onClick={() => setMinDiscount(0)} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {exchangeOnly && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full font-semibold">
+                                Exchange Eligible
+                                <button onClick={() => setExchangeOnly(false)} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {statusParam && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-100 text-indigo-800 rounded-full font-semibold">
+                                {statusParam.replace('_', ' ')}
+                                <button onClick={() => updateFilters({ status: '' })} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        {storeIdParam && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-200 text-slate-800 rounded-full font-semibold">
+                                Store: {stores.find(s => s.id === storeIdParam)?.name || storeIdParam.slice(0, 8)}
+                                <button onClick={() => updateFilters({ storeId: '' })} className="hover:text-rose-600 cursor-pointer"><X size={12} /></button>
+                            </span>
+                        )}
+                        <button onClick={clearFilters} className="text-slate-500 hover:text-slate-800 underline ml-1 cursor-pointer">
+                            Clear all
+                        </button>
+                    </div>
+                )}
+
+                {/* Main Content: Left Sidebar + Product Grid */}
+                <div className="flex gap-8 pt-6 mb-24 items-start">
+                    {/* Desktop Filter Sidebar */}
+                    <aside className="hidden lg:block w-64 shrink-0 bg-white rounded-2xl border border-slate-200/90 p-5 sticky top-6 shadow-2xs">
+                        {filterSidebarContent}
+                    </aside>
+
+                    {/* Product Grid */}
+                    <div className="flex-1 min-w-0">
+                        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                            {displayedProducts.length > 0 ? (
+                                displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)
+                            ) : isLoading ? (
+                                Array(8).fill(0).map((_, i) => (
+                                    <div key={i} className="bg-slate-100 rounded-2xl h-72 animate-pulse" />
+                                ))
+                            ) : (
+                                <div className="col-span-full py-16 text-center space-y-3 w-full bg-white rounded-2xl border border-slate-200">
+                                    <p className="text-slate-600 font-semibold">
+                                        No products match your selected filters.
+                                    </p>
+                                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                                        Try adjusting your price range, rating, or clearing some filters to see more results.
+                                    </p>
+                                    <div className="pt-2">
+                                        <button
+                                            onClick={clearFilters}
+                                            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-semibold transition cursor-pointer"
+                                        >
+                                            Reset All Filters
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Mobile Filter Drawer */}
+            {mobileFiltersOpen && (
+                <div className="fixed inset-0 z-50 lg:hidden flex">
+                    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setMobileFiltersOpen(false)} />
+                    <div className="relative bg-white w-80 max-w-[85vw] h-full overflow-y-auto p-5 z-10 shadow-2xl">
+                        <div className="flex items-center justify-between mb-4">
+                            <span className="font-bold text-slate-900">Filter Products</span>
+                            <button onClick={() => setMobileFiltersOpen(false)} className="p-1 text-slate-500 hover:text-slate-800">
+                                <X size={18} />
+                            </button>
+                        </div>
+                        {filterSidebarContent}
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

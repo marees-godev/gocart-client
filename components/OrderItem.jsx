@@ -7,7 +7,9 @@ import { useDispatch, useSelector } from 'react-redux'
 import Rating from './Rating'
 import RatingModal from './RatingModal'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
-import { addToCart, setCart } from '@/lib/features/cart/cartSlice'
+import { addToCart } from '@/lib/features/cart/cartSlice'
+import { enqueueCartSync } from '@/lib/features/cart/cartSync'
+import { triggerCartPopup } from './CartAddedPopup'
 import { graphqlRequest } from '@/lib/apiClient'
 import { ADD_TO_CART_MUTATION } from '@/lib/graphql/cart'
 import { CANCEL_ORDER_MUTATION } from '@/lib/graphql/order'
@@ -271,22 +273,23 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
         if (!item.productId) return
         setAddingItemId(item.id)
         dispatch(addToCart({ productId: item.productId, quantity: 1 }))
-        toast.success(`Added ${item.productName} to your cart!`)
+        triggerCartPopup({
+            id: item.productId,
+            name: item.productName,
+            price: item.unitPrice,
+            imageUrl: item.thumbnail,
+        })
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(item.productId),
                         quantity: 1,
                     },
                 })
-                if (res?.addToCart) {
-                    dispatch(setCart(res.addToCart))
-                }
-            } catch (err) {
-                console.warn('Backend addToCart notice:', err)
-            }
+                return res?.addToCart
+            })
         }
         setAddingItemId(null)
     }

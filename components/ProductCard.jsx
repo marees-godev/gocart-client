@@ -15,9 +15,11 @@ import {
 } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
-import { addToCart, removeFromCart, setCart } from '@/lib/features/cart/cartSlice'
+import { addToCart, removeFromCart } from '@/lib/features/cart/cartSlice'
+import { enqueueCartSync } from '@/lib/features/cart/cartSync'
 import { graphqlRequest } from '@/lib/apiClient'
 import { ADD_TO_CART_MUTATION, REMOVE_FROM_CART_MUTATION } from '@/lib/graphql/cart'
+import { triggerCartPopup } from './CartAddedPopup'
 import toast from 'react-hot-toast'
 
 const ProductCard = ({ product }) => {
@@ -105,77 +107,65 @@ const ProductCard = ({ product }) => {
         return () => clearTimeout(timer)
     }, [imageSrc])
 
-    const handleQuickAddToCart = async (e) => {
+    const handleQuickAddToCart = (e) => {
         e.preventDefault()
         e.stopPropagation()
         dispatch(addToCart({ productId: product.id, quantity: 1 }))
-        toast.success(`Added ${product.name} to cart!`)
+        triggerCartPopup(product)
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(product.id),
                         quantity: 1,
                     },
                 })
-                if (res?.addToCart) {
-                    dispatch(setCart(res.addToCart))
-                }
-            } catch (err) {
-                console.warn('Backend addToCart notice:', err)
-            }
+                return res?.addToCart
+            })
         }
     }
 
-    const handleIncrementQty = async (e) => {
+    const handleIncrementQty = (e) => {
         e.preventDefault()
         e.stopPropagation()
         dispatch(addToCart({ productId: product.id, quantity: 1 }))
+        triggerCartPopup(product)
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(product.id),
                         quantity: 1,
                     },
                 })
-                if (res?.addToCart) {
-                    dispatch(setCart(res.addToCart))
-                }
-            } catch (err) {
-                console.warn('Backend addToCart notice:', err)
-            }
+                return res?.addToCart
+            })
         }
     }
 
-    const handleDecrementQty = async (e) => {
+    const handleDecrementQty = (e) => {
         e.preventDefault()
         e.stopPropagation()
-        const currentQty = cartQty
         dispatch(removeFromCart({ productId: product.id, quantity: 1 }))
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(REMOVE_FROM_CART_MUTATION, {
                     productId: String(product.id),
                     userId: user?.id ? String(user.id) : undefined,
                 })
-                if (res?.removeFromCart) {
-                    dispatch(setCart(res.removeFromCart))
-                }
-            } catch (err) {
-                console.warn('Backend removeFromCart notice:', err)
-            }
+                return res?.removeFromCart
+            })
         }
     }
 
     return (
         <div className='group relative flex flex-col bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-200/60 transition-all duration-300 overflow-hidden select-none w-full'>
             {/* Top Media Showcase Container */}
-            <div className='relative aspect-square w-full overflow-hidden bg-slate-100'>
-                <Link href={`/product/${product.id}`} className='block w-full h-full'>
+            <div className='relative h-44 sm:h-52 w-full overflow-hidden bg-slate-50/90 p-4 flex items-center justify-center'>
+                <Link href={`/product/${product.id}`} className='flex items-center justify-center w-full h-full'>
                     {/* Shimmer background placeholder */}
                     {!loaded && (
                         <div className='absolute inset-0 pointer-events-none z-0'>
@@ -193,12 +183,12 @@ const ProductCard = ({ product }) => {
                             }
                         }}
                         key={typeof imageSrc === 'string' ? imageSrc : 'card-img'}
-                        width={600}
-                        height={600}
+                        width={400}
+                        height={400}
                         unoptimized
                         onLoad={() => setLoaded(true)}
                         onError={() => setLoaded(true)}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        className="max-h-full max-w-full w-auto h-auto object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500 ease-out"
                         src={imageSrc}
                         alt={product.name || "Product"}
                     />

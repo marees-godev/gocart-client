@@ -6,7 +6,7 @@ import { ShieldCheck, Truck, Headphones, Sparkles } from 'lucide-react'
 
 export default function OurSpecs() {
     return (
-        <div className='px-4 sm:px-6 my-16 sm:my-24 max-w-7xl mx-auto select-none'>
+        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-16 sm:my-24 select-none'>
             {/* Section Header */}
             <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-20 space-y-2.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-bold uppercase tracking-wider">
