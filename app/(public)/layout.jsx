@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import GoogleOAuthCallback from "@/components/GoogleOAuthCallback";
 import FacebookOAuthCallback from "@/components/FacebookOAuthCallback";
 import { AuthModalProvider } from "@/components/AuthModalContext";
+import CartAddedPopup from "@/components/CartAddedPopup";
 
 export default function PublicLayout({ children }) {
     return (
@@ -17,6 +18,7 @@ export default function PublicLayout({ children }) {
             <Banner />
             <Navbar />
             {children}
+            <CartAddedPopup />
             <Footer />
         </AuthModalProvider>
     );

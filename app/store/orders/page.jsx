@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useSelector } from 'react-redux'
 import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
-import { LIST_MY_ORDERS_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION } from '@/lib/graphql/order'
+import { LIST_MY_ORDERS_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
 import { useStore } from '@/components/store/StoreLayout'
@@ -1046,6 +1046,30 @@ export default function StoreOrders() {
                         {/* Footer Actions & Close */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
+                                {(selectedOrder.orderStatus || selectedOrder.status) === 'CREATED' && (
+                                    <button
+                                        type="button"
+                                        disabled={updatingId === selectedOrder.id}
+                                        onClick={async () => {
+                                            setUpdatingId(selectedOrder.id)
+                                            try {
+                                                const res = await graphqlRequest(CONFIRM_ORDER_MUTATION, { id: String(selectedOrder.id) })
+                                                if (res?.confirmOrder) {
+                                                    setOrders(prev => prev.map(o => o.id === selectedOrder.id ? { ...o, ...res.confirmOrder } : o))
+                                                    setSelectedOrder(prev => prev ? { ...prev, ...res.confirmOrder } : prev)
+                                                    toast.success('Order confirmed!')
+                                                }
+                                            } catch (err) {
+                                                toast.error(err.message || 'Failed to confirm order')
+                                            } finally {
+                                                setUpdatingId(null)
+                                            }
+                                        }}
+                                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        Confirm Order
+                                    </button>
+                                )}
                                 {(selectedOrder.orderStatus || selectedOrder.status) !== 'CANCELLED' &&
                                  (selectedOrder.orderStatus || selectedOrder.status) !== 'DELIVERED' && (
                                     <button

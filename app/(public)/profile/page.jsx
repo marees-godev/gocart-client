@@ -32,6 +32,7 @@ import { assets } from '@/assets/assets'
 import toast from 'react-hot-toast'
 import { useDialog } from '@/components/DialogProvider'
 import AddressModal, { resolveUserId } from '@/components/AddressModal'
+import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
 import { useDispatch, useSelector } from 'react-redux'
 import {
     setAddresses,
@@ -911,7 +912,7 @@ export default function ProfilePage() {
                                 }`}
                             >
                                 <Bell size={18} />
-                                <span>Preferences</span>
+                                <span>Notification Preferences</span>
                             </button>
                         </div>
 
@@ -1514,98 +1515,9 @@ export default function ProfilePage() {
                             </div>
                         )}
 
-                        {/* TAB 4: PREFERENCES */}
+                        {/* TAB 4: NOTIFICATION PREFERENCES */}
                         {activeTab === 'preferences' && (
-                            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-sm space-y-6">
-                                <div className="border-b border-slate-100 pb-4">
-                                    <h2 className="text-xl font-bold text-slate-800">Notification Preferences</h2>
-                                    <p className="text-sm text-slate-500">
-                                        Choose what notifications and updates you wish to receive.
-                                    </p>
-                                </div>
-
-                                <div className="space-y-4 divide-y divide-slate-100">
-                                    <div className="pt-4 first:pt-0 flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-semibold text-slate-800">Order & Delivery Updates</h4>
-                                            <p className="text-xs text-slate-500">Get notified when your order status changes or ships.</p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handlePreferenceToggle('orderUpdates')}
-                                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                                preferences.orderUpdates ? 'bg-green-600' : 'bg-slate-300'
-                                            }`}
-                                        >
-                                            <div
-                                                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                                                    preferences.orderUpdates ? 'translate-x-6' : 'translate-x-0'
-                                                }`}
-                                            />
-                                        </button>
-                                    </div>
-
-                                    <div className="pt-4 flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-semibold text-slate-800">Exclusive Deals & Offers</h4>
-                                            <p className="text-xs text-slate-500">Receive coupons, flash sales, and personalized discounts.</p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handlePreferenceToggle('promotions')}
-                                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                                preferences.promotions ? 'bg-green-600' : 'bg-slate-300'
-                                            }`}
-                                        >
-                                            <div
-                                                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                                                    preferences.promotions ? 'translate-x-6' : 'translate-x-0'
-                                                }`}
-                                            />
-                                        </button>
-                                    </div>
-
-                                    <div className="pt-4 flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-semibold text-slate-800">Weekly Newsletter</h4>
-                                            <p className="text-xs text-slate-500">Curated weekly highlights on trending tech & lifestyle items.</p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handlePreferenceToggle('newsletter')}
-                                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                                preferences.newsletter ? 'bg-green-600' : 'bg-slate-300'
-                                            }`}
-                                        >
-                                            <div
-                                                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                                                    preferences.newsletter ? 'translate-x-6' : 'translate-x-0'
-                                                }`}
-                                            />
-                                        </button>
-                                    </div>
-
-                                    <div className="pt-4 flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-semibold text-slate-800">SMS Notifications</h4>
-                                            <p className="text-xs text-slate-500">Receive instant SMS text message alerts for package delivery.</p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handlePreferenceToggle('smsAlerts')}
-                                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                                preferences.smsAlerts ? 'bg-green-600' : 'bg-slate-300'
-                                            }`}
-                                        >
-                                            <div
-                                                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                                                    preferences.smsAlerts ? 'translate-x-6' : 'translate-x-0'
-                                                }`}
-                                            />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <NotificationPreferencesCard />
                         )}
                     </div>
                 </div>

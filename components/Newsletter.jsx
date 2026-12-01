@@ -3,24 +3,54 @@
 import React, { useState } from 'react'
 import { Mail, CheckCircle2, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { graphqlRequest } from '@/lib/apiClient'
+import { SUBSCRIBE_NEWSLETTER_MUTATION } from '@/lib/graphql/notification'
 
 export default function Newsletter() {
     const [email, setEmail] = useState('')
-    const [subscribed, setSubscribed] = useState(false)
+    const [subscriptionResult, setSubscriptionResult] = useState(null) // { message, alreadySubscribed }
+    const [submitting, setSubmitting] = useState(false)
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
         if (!email || !email.includes('@')) {
             toast.error('Please enter a valid email address')
             return
         }
-        setSubscribed(true)
-        toast.success('Welcome to GoCart VIP! Your 10% coupon has been sent.')
-        setEmail('')
+        setSubmitting(true)
+        try {
+            const res = await graphqlRequest(SUBSCRIBE_NEWSLETTER_MUTATION, { email: email.trim() })
+            const payload = res?.subscribeNewsletter
+            if (payload?.success) {
+                const msg =
+                    payload.message ||
+                    (payload.alreadySubscribed
+                        ? 'You are already subscribed to GoCart updates!'
+                        : "You're on the list! Check your inbox for your 10% coupon.")
+
+                setSubscriptionResult({
+                    message: msg,
+                    alreadySubscribed: Boolean(payload.alreadySubscribed),
+                })
+
+                if (payload.alreadySubscribed) {
+                    toast(msg, { icon: 'ℹ️' })
+                } else {
+                    toast.success(msg)
+                }
+                setEmail('')
+            } else {
+                toast.error(payload?.message || 'Subscription failed')
+            }
+        } catch (err) {
+            toast.error(err.message || 'Could not subscribe right now')
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     return (
-        <div className='max-w-7xl mx-auto px-4 sm:px-6 my-16 sm:my-24 select-none'>
+        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-16 sm:my-24 select-none'>
             <div className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-8 sm:p-14 shadow-2xl border border-slate-800/80 overflow-hidden text-center">
                 {/* Ambient Glows */}
                 <div className="absolute top-0 left-1/3 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -40,9 +70,14 @@ export default function Newsletter() {
                         Get weekly insider drop alerts, limited discount vouchers, and early access to flash sales delivered straight to your inbox.
                     </p>
 
-                    {subscribed ? (
-                        <div className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-semibold text-sm">
-                            <CheckCircle2 size={18} /> You're on the list! Check your inbox for your 10% coupon.
+                    {subscriptionResult ? (
+                        <div className={`inline-flex items-center gap-2 px-6 py-3 rounded-2xl border font-semibold text-sm ${
+                            subscriptionResult.alreadySubscribed
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                        }`}>
+                            <CheckCircle2 size={18} className="shrink-0" />
+                            <span>{subscriptionResult.message}</span>
                         </div>
                     ) : (
                         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-center gap-2.5 max-w-md mx-auto pt-2">
@@ -59,9 +94,10 @@ export default function Newsletter() {
                             </div>
                             <button
                                 type="submit"
-                                className="w-full sm:w-auto px-7 py-3.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition text-slate-950 font-bold text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:shadow-emerald-400/40 shrink-0 cursor-pointer flex items-center justify-center gap-2"
+                                disabled={submitting}
+                                className="w-full sm:w-auto px-7 py-3.5 bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition text-slate-950 font-bold text-sm rounded-2xl shadow-lg shadow-emerald-500/25 hover:shadow-emerald-400/40 shrink-0 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                             >
-                                Subscribe <ArrowRight size={15} />
+                                {submitting ? 'Subscribing...' : <>Subscribe <ArrowRight size={15} /></>}
                             </button>
                         </form>
                     )}

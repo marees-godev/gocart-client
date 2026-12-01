@@ -1,5 +1,6 @@
 'use client'
-import { addToCart, removeFromCart, setCart } from "@/lib/features/cart/cartSlice";
+import { addToCart, removeFromCart } from "@/lib/features/cart/cartSlice";
+import { enqueueCartSync } from "@/lib/features/cart/cartSync";
 import { useDispatch, useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -14,56 +15,45 @@ const Counter = ({ productId }) => {
     const dispatch = useDispatch();
     const router = useRouter();
 
-    const addToCartHandler = async () => {
+    const addToCartHandler = () => {
         // Optimistic UI update for both guests and authenticated users
         dispatch(addToCart({ productId }))
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(productId),
                         quantity: 1,
                     },
                 })
-                if (res?.addToCart) {
-                    dispatch(setCart(res.addToCart))
-                }
-            } catch (err) {
-                console.warn('Backend addToCart notice:', err)
-            }
+                return res?.addToCart
+            })
         }
     }
 
-    const removeFromCartHandler = async () => {
+    const removeFromCartHandler = () => {
         const currentQty = cartItems[productId] || 0
         // Optimistic UI update
         dispatch(removeFromCart({ productId }))
 
         if (isAuthenticated) {
-            try {
+            enqueueCartSync(dispatch, async () => {
                 if (currentQty <= 1) {
                     const res = await graphqlRequest(REMOVE_FROM_CART_MUTATION, {
                         productId: String(productId),
                         userId: user?.id ? String(user.id) : undefined,
                     })
-                    if (res?.removeFromCart) {
-                        dispatch(setCart(res.removeFromCart))
-                    }
-                } else {
-                    const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
-                        input: {
-                            productId: String(productId),
-                            quantity: -1,
-                        },
-                    }).catch(() => null)
-                    if (res?.addToCart) {
-                        dispatch(setCart(res.addToCart))
-                    }
+                    return res?.removeFromCart
                 }
-            } catch (err) {
-                console.warn('Backend removeFromCart notice:', err)
-            }
+                const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
+                    input: {
+                        productId: String(productId),
+                        quantity: -1,
+                    },
+                }).catch(() => null)
+                return res?.addToCart
+            })
         }
     }
 

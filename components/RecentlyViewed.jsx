@@ -42,14 +42,14 @@ export default function RecentlyViewed() {
     if (recentProducts.length === 0) return null
 
     return (
-        <div className="px-6 my-16 max-w-6xl mx-auto">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-10 sm:my-14 select-none">
             <Title
                 title="Recently Viewed"
                 description="Pick up right where you left off"
                 href="/shop"
             />
-            <div className="mt-8 grid grid-cols-2 sm:flex flex-wrap gap-6 justify-between">
-                {recentProducts.slice(0, 4).map((product) => (
+            <div className="mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                {recentProducts.slice(0, 5).map((product) => (
                     <ProductCard key={product.id} product={product} />
                 ))}
             </div>

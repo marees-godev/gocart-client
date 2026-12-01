@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import AddressModal, { resolveUserId } from './AddressModal';
+import CustomSelect from './CustomSelect';
 import { promptLoginModal } from './AuthModalContext';
 import { useSelector, useDispatch } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -541,23 +542,16 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
                         <div className='space-y-2.5'>
                             {
                                 addressList.length > 0 && (
-                                    <div className='relative'>
-                                        <select 
-                                            className='w-full appearance-none border border-slate-200 p-2.5 pr-8 text-xs font-medium text-slate-700 rounded-xl bg-slate-50/50 hover:bg-slate-50 focus:border-green-500 outline-none cursor-pointer' 
-                                            onChange={(e) => setSelectedAddress(addressList[e.target.value])}
-                                            defaultValue=""
-                                        >
-                                            <option value="" disabled>Select a saved address...</option>
-                                            {
-                                                addressList.map((addr, index) => (
-                                                    <option key={addr.id || index} value={index}>
-                                                        {addr.title ? `[${addr.title}] ` : ''}{addr.name} - {addr.street}, {addr.city}
-                                                    </option>
-                                                ))
-                                            }
-                                        </select>
-                                        <ChevronDown size={14} className='absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none' />
-                                    </div>
+                                    <CustomSelect
+                                        variant="field"
+                                        placeholder="Select a saved address..."
+                                        value=""
+                                        onChange={(idx) => setSelectedAddress(addressList[Number(idx)])}
+                                        options={addressList.map((addr, index) => ({
+                                            value: String(index),
+                                            label: `${addr.title ? `[${addr.title}] ` : ''}${addr.name} - ${addr.street}, ${addr.city}`,
+                                        }))}
+                                    />
                                 )
                             }
                             <button 

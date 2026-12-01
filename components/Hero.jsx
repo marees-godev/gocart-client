@@ -43,8 +43,8 @@ const Hero = () => {
     }, [products])
 
     return (
-        <div className='mx-4 sm:mx-6'>
-            <div className='flex max-xl:flex-col gap-6 max-w-7xl mx-auto my-8'>
+        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10'>
+            <div className='flex max-xl:flex-col gap-6 my-6 sm:my-8'>
                 {/* Main Hero Showcase Banner */}
                 <div className='relative flex-1 flex flex-col justify-between bg-gradient-to-br from-emerald-700 via-teal-800 to-slate-900 text-white rounded-3xl p-6 sm:p-12 xl:min-h-[460px] shadow-2xl overflow-hidden group'>
                     {/* Ambient Glow Orbs */}
@@ -130,7 +130,7 @@ const Hero = () => {
                 </div>
 
                 {/* Right Side Cards */}
-                <div className='flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-sm'>
+                <div className='flex flex-col md:flex-row xl:flex-col gap-5 w-full xl:max-w-md'>
                     {/* Card 1: Best Selling Spotlight */}
                     <Link 
                         href='/best-selling' 
