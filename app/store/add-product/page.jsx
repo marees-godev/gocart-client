@@ -30,6 +30,7 @@ import {
 } from "lucide-react"
 
 import { graphqlRequest } from "@/lib/apiClient"
+import ImageCropModal, { DEFAULT_ASPECT_OPTIONS } from "@/components/ImageCropModal"
 import { CREATE_PRODUCT_MUTATION, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
 import { CREATE_INVENTORY_MUTATION } from "@/lib/graphql/inventory"
 import {
@@ -59,6 +60,7 @@ export default function StoreAddProduct() {
     // Device upload state
     const [uploadingMain, setUploadingMain] = useState(false)
     const [uploadingGallery, setUploadingGallery] = useState(false)
+    const [cropProductFile, setCropProductFile] = useState(null)
     const [mainDragActive, setMainDragActive] = useState(false)
     const [imageInputMode, setImageInputMode] = useState('device') // 'device' | 'url'
     const mainFileInputRef = useRef(null)
@@ -225,8 +227,13 @@ export default function StoreAddProduct() {
         })
     }
 
-    // Handle Primary Image upload from device
-    const handleMainImageUpload = async (file) => {
+    // Handle Primary Image upload from device (opens cropper first)
+    const handleMainImageUpload = (file) => {
+        if (!file) return
+        setCropProductFile(file)
+    }
+
+    const uploadMainImageFile = async (file) => {
         if (!file) return
         setUploadingMain(true)
         try {
@@ -1465,6 +1472,22 @@ export default function StoreAddProduct() {
                     </button>
                 </div>
             </form>
+
+            {cropProductFile && (
+                <ImageCropModal
+                    file={cropProductFile}
+                    title="Crop Product Image"
+                    shape="rect"
+                    aspect={1}
+                    aspectOptions={DEFAULT_ASPECT_OPTIONS}
+                    outputWidth={900}
+                    onCancel={() => setCropProductFile(null)}
+                    onCrop={(croppedFile) => {
+                        setCropProductFile(null)
+                        uploadMainImageFile(croppedFile)
+                    }}
+                />
+            )}
         </div>
     )
 }

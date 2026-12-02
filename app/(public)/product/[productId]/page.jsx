@@ -8,8 +8,10 @@ import { Loader2, ArrowLeft, AlertCircle } from "lucide-react"
 import Loading from "@/components/Loading"
 import ProductDescription from "@/components/ProductDescription"
 import ProductDetails from "@/components/ProductDetails"
+import ProductCard from "@/components/ProductCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCT_QUERY } from "@/lib/graphql/product"
+import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 
 export default function Product() {
@@ -38,7 +40,19 @@ export default function Product() {
         try {
             const data = await graphqlRequest(GET_PRODUCT_QUERY, { id: productId })
             if (data?.product) {
-                const normalized = normalizeProduct(data.product)
+                let rawProduct = data.product
+                if (!rawProduct.store && rawProduct.storeId) {
+                    if (cached?.store?.name) {
+                        rawProduct = { ...rawProduct, store: cached.store }
+                    } else {
+                        const storesRes = await graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }).catch(() => null)
+                        const matchedStore = storesRes?.stores?.stores?.find(s => String(s.id) === String(rawProduct.storeId))
+                        if (matchedStore) {
+                            rawProduct = { ...rawProduct, store: matchedStore }
+                        }
+                    }
+                }
+                const normalized = normalizeProduct(rawProduct)
                 setProduct(normalized)
             } else if (!cached) {
                 setError("Product not found")
@@ -59,6 +73,22 @@ export default function Product() {
             window.scrollTo(0, 0)
         }
     }, [productId])
+
+    const relatedProducts = React.useMemo(() => {
+        if (!product || !Array.isArray(reduxProducts)) return []
+        const sameCat = reduxProducts.filter(
+            (p) => String(p.id) !== String(product.id) && p.category && p.category === product.category
+        )
+        const pool = sameCat.length >= 4
+            ? sameCat
+            : [
+                ...sameCat,
+                ...reduxProducts.filter(
+                    (p) => String(p.id) !== String(product.id) && !sameCat.some((s) => String(s.id) === String(p.id))
+                ),
+            ]
+        return pool.slice(0, 4)
+    }, [product, reduxProducts])
 
     if (loading && !product) {
         return (
@@ -91,22 +121,60 @@ export default function Product() {
     }
 
     return (
-        <div className="mx-6">
-            <div className="max-w-7xl mx-auto py-4">
+        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+            <div className="w-full py-4 sm:py-6">
                 {/* Breadcrumbs */}
-                <div className="text-gray-500 text-sm mt-4 mb-6 flex items-center gap-2">
-                    <Link href="/" className="hover:text-slate-800">Home</Link>
-                    <span>/</span>
-                    <Link href="/shop" className="hover:text-slate-800">Products</Link>
-                    <span>/</span>
-                    <span className="text-slate-800 font-medium truncate max-w-xs">{product?.category || "General"}</span>
-                </div>
+                <nav className="text-slate-500 text-xs sm:text-sm mt-2 mb-6 flex items-center gap-2 flex-wrap">
+                    <Link href="/" className="hover:text-slate-800 transition">Home</Link>
+                    <span className="text-slate-300">/</span>
+                    <Link href="/shop" className="hover:text-slate-800 transition">Products</Link>
+                    <span className="text-slate-300">/</span>
+                    <Link
+                        href={product?.category ? `/shop?category=${encodeURIComponent(product.category)}` : '/shop'}
+                        className="hover:text-slate-800 transition truncate max-w-[180px]"
+                    >
+                        {product?.category || "General"}
+                    </Link>
+                    {product?.name && (
+                        <>
+                            <span className="text-slate-300">/</span>
+                            <span className="text-slate-800 font-medium truncate max-w-[220px] sm:max-w-sm">
+                                {product.name}
+                            </span>
+                        </>
+                    )}
+                </nav>
 
                 {/* Product Details Component */}
                 {product && <ProductDetails product={product} />}
 
-                {/* Description & Reviews Component */}
+                {/* Description, Specs, Store & Reviews Component */}
                 {product && <ProductDescription product={product} />}
+
+                {/* Related Products */}
+                {relatedProducts.length > 0 && (
+                    <section className="mt-10 pt-10 border-t border-slate-200/80 mb-12">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-900">You Might Also Like</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    More products from {product?.category || 'our catalog'}
+                                </p>
+                            </div>
+                            <Link
+                                href={product?.category ? `/shop?category=${encodeURIComponent(product.category)}` : '/shop'}
+                                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition"
+                            >
+                                View All →
+                            </Link>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                            {relatedProducts.map((item) => (
+                                <ProductCard key={item.id} product={item} />
+                            ))}
+                        </div>
+                    </section>
+                )}
             </div>
         </div>
     )

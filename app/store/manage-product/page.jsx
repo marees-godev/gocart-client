@@ -25,6 +25,8 @@ import {
     GET_PRODUCTS_QUERY,
     UPDATE_PRODUCT_MUTATION,
     DELETE_PRODUCT_MUTATION,
+    DELETE_PRODUCT_VARIANT_MUTATION,
+    PRODUCT_REPORTS_QUERY,
     GET_CATEGORIES_QUERY
 } from "@/lib/graphql/product"
 import { useStore } from "@/components/store/StoreLayout"
@@ -65,6 +67,19 @@ export default function StoreManageProducts() {
         categoryId: ''
     })
     const [isSavingEdit, setIsSavingEdit] = useState(false)
+    const [reports, setReports] = useState([])
+    const [deletingVariantId, setDeletingVariantId] = useState(null)
+
+    const fetchReports = async () => {
+        try {
+            const res = await graphqlRequest(PRODUCT_REPORTS_QUERY, { limit: 20, offset: 0 })
+            if (Array.isArray(res?.productReports?.reports)) {
+                setReports(res.productReports.reports)
+            }
+        } catch {
+            // silent if no reports or offline
+        }
+    }
 
     const fetchCategories = async () => {
         try {
@@ -108,6 +123,7 @@ export default function StoreManageProducts() {
     useEffect(() => {
         fetchProducts()
         fetchCategories()
+        fetchReports()
     }, [storeInfo?.id])
 
     const handleRefresh = () => {
@@ -612,6 +628,59 @@ export default function StoreManageProducts() {
                                 )}
                             </div>
 
+                            {/* Existing Variants (with Delete Variant support) */}
+                            {Array.isArray(editingProduct.variants) && editingProduct.variants.length > 0 && (
+                                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                                    <p className="font-semibold text-slate-800 text-xs">
+                                        Product Variants ({editingProduct.variants.length})
+                                    </p>
+                                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                        {editingProduct.variants.map((v) => (
+                                            <div key={v.id} className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                                                <div>
+                                                    <span className="font-semibold text-slate-800">{v.name}</span>
+                                                    <span className="text-slate-400 ml-2 font-mono">{v.sku}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={deletingVariantId === v.id}
+                                                    onClick={async () => {
+                                                        setDeletingVariantId(v.id)
+                                                        try {
+                                                            const res = await graphqlRequest(DELETE_PRODUCT_VARIANT_MUTATION, {
+                                                                productId: editingProduct.id,
+                                                                id: v.id,
+                                                            })
+                                                            if (res?.deleteProductVariant?.success) {
+                                                                setEditingProduct((prev) => ({
+                                                                    ...prev,
+                                                                    variants: prev.variants.filter((x) => x.id !== v.id),
+                                                                }))
+                                                                setProducts((prev) =>
+                                                                    prev.map((p) =>
+                                                                        p.id === editingProduct.id
+                                                                            ? { ...p, variants: (p.variants || []).filter((x) => x.id !== v.id) }
+                                                                            : p
+                                                                    )
+                                                                )
+                                                                toast.success('Variant deleted')
+                                                            }
+                                                        } catch (err) {
+                                                            toast.error(err.message || 'Failed to delete variant')
+                                                        } finally {
+                                                            setDeletingVariantId(null)
+                                                        }
+                                                    }}
+                                                    className="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer disabled:opacity-50"
+                                                >
+                                                    {deletingVariantId === v.id ? 'Deleting...' : 'Delete'}
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Actions */}
                             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                                 <button
@@ -635,6 +704,27 @@ export default function StoreManageProducts() {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+            {/* Product Reports Section */}
+            {reports.length > 0 && (
+                <div className="bg-white rounded-2xl border border-amber-200 p-5 space-y-3 mt-6">
+                    <h2 className="text-sm font-bold text-slate-800">
+                        Customer Product Reports ({reports.length})
+                    </h2>
+                    <div className="divide-y divide-slate-100 text-xs">
+                        {reports.map((rep) => (
+                            <div key={rep.id} className="py-2.5 flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="font-semibold text-slate-800">{rep.reason.replace(/_/g, ' ')}</p>
+                                    <p className="text-slate-500">{rep.description || 'No description provided'}</p>
+                                </div>
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                    {rep.status}
+                                </span>
+                            </div>
+                        ))}
                     </div>
                 </div>
             )}

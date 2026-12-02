@@ -27,10 +27,10 @@ import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
 
 export const StoreContext = createContext({
     storeInfo: null,
-    setStoreInfo: () => {},
-    refetchStore: async () => {},
+    setStoreInfo: () => { },
+    refetchStore: async () => { },
     submittingStatus: false,
-    submitDraftStore: async () => {}
+    submitDraftStore: async () => { }
 })
 
 export const useStore = () => useContext(StoreContext)
@@ -57,6 +57,21 @@ const StoreLayout = ({ children }) => {
             const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
             if (!token) {
                 router.push('/merchant/login?redirect=/store')
+                return
+            }
+
+            let tokenRole = ''
+            try {
+                const base64Url = token.split('.')[1]
+                if (base64Url) {
+                    const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
+                    tokenRole = String(payload.role || '').toUpperCase()
+                }
+            } catch { }
+            if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
+                setStoreInfo(null)
+                setIsSeller(false)
+                setLoading(false)
                 return
             }
 
@@ -215,11 +230,10 @@ const StoreLayout = ({ children }) => {
                         <button
                             type="button"
                             onClick={sidebar.toggleCollapse}
-                            className={`absolute top-5 z-40 flex items-center justify-center bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition cursor-pointer ${
-                                sidebar.isCollapsed
+                            className={`absolute top-5 z-40 flex items-center justify-center bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition cursor-pointer ${sidebar.isCollapsed
                                     ? 'left-0 rounded-r-xl border-l-0 shadow-md px-2 py-2.5'
                                     : '-right-3.5 size-7 rounded-full shadow-sm hover:shadow-md'
-                            }`}
+                                }`}
                             title={sidebar.isCollapsed ? "Open navigation panel" : "Close navigation panel"}
                             aria-label={sidebar.isCollapsed ? "Open navigation panel" : "Close navigation panel"}
                             aria-expanded={!sidebar.isCollapsed}
@@ -228,7 +242,7 @@ const StoreLayout = ({ children }) => {
                         </button>
                     </div>
                     <div className={`flex-1 min-w-0 h-full p-5 lg:p-8 overflow-y-scroll transition-[padding] duration-200 ${sidebar.isCollapsed ? 'pl-12 lg:pl-14' : ''}`}>
-                        
+
                         {/* Status Banners */}
                         {(currentApproval === 'DRAFT' || currentApproval === 'draft') && pathname !== '/store' && (
                             <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-amber-900 shadow-sm">
@@ -305,4 +319,4 @@ const StoreLayout = ({ children }) => {
     )
 }
 
-export default StoreLayout
+export default StoreLayout

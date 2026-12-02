@@ -48,7 +48,7 @@ const Footer = () => {
 
     return (
         <footer className="bg-white">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10">
+            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
                 <div className="flex flex-col md:flex-row items-start justify-between gap-10 py-10 border-b border-slate-500/30 text-slate-500">
                     <div>
                         <Link href="/" className="text-4xl font-semibold text-slate-700">

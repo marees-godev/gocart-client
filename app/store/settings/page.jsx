@@ -31,17 +31,65 @@ import {
     UNPUBLISH_STORE_MUTATION,
     SUBMIT_KYC_MUTATION,
     APPEAL_STORE_MUTATION,
+    GET_STORE_APPEALS_QUERY,
     CLOSE_STORE_MUTATION
 } from '@/lib/graphql/store'
+import {
+    GET_MERCHANT_QUERY,
+    UPDATE_MERCHANT_MUTATION,
+    GET_MERCHANT_APPEALS_QUERY,
+    MERCHANT_APPEAL_MUTATION,
+    DELETE_MERCHANT_MUTATION
+} from '@/lib/graphql/merchant'
 import { useDialog } from '@/components/DialogProvider'
+import ImageCropModal from '@/components/ImageCropModal'
 import toast from 'react-hot-toast'
 
 export default function MerchantStoreSettings() {
     const { storeInfo, refetchStore, submittingStatus, submitDraftStore } = useStore()
     const { prompt: promptDialog } = useDialog()
-    const [activeTab, setActiveTab] = useState('general') // 'general' | 'payout' | 'policies'
+    const [activeTab, setActiveTab] = useState('general') // 'general' | 'payout' | 'policies' | 'merchant'
     const [saving, setSaving] = useState(false)
     const [togglingPublish, setTogglingPublish] = useState(false)
+    const [cropLogoFile, setCropLogoFile] = useState(null)
+    const [merchantProfile, setMerchantProfile] = useState(null)
+    const [merchantForm, setMerchantForm] = useState({
+        businessName: '',
+        firstName: '',
+        lastName: '',
+        businessPhone: '',
+        panCardNumber: '',
+    })
+    const [merchantAppeals, setMerchantAppeals] = useState([])
+    const [storeAppeals, setStoreAppeals] = useState([])
+    const [savingMerchant, setSavingMerchant] = useState(false)
+
+    useEffect(() => {
+        if (!storeInfo?.merchantId) return
+        Promise.allSettled([
+            graphqlRequest(GET_MERCHANT_QUERY, { id: storeInfo.merchantId }),
+            graphqlRequest(GET_MERCHANT_APPEALS_QUERY, { merchantId: storeInfo.merchantId }),
+            storeInfo?.id ? graphqlRequest(GET_STORE_APPEALS_QUERY, { storeId: storeInfo.id }) : Promise.resolve(null),
+        ]).then(([mRes, maRes, saRes]) => {
+            if (mRes.status === 'fulfilled' && mRes.value?.merchant) {
+                const m = mRes.value.merchant
+                setMerchantProfile(m)
+                setMerchantForm({
+                    businessName: m.businessName || '',
+                    firstName: m.firstName || '',
+                    lastName: m.lastName || '',
+                    businessPhone: m.businessPhone || '',
+                    panCardNumber: m.panCardNumber || '',
+                })
+            }
+            if (maRes.status === 'fulfilled' && Array.isArray(maRes.value?.merchantAppeals)) {
+                setMerchantAppeals(maRes.value.merchantAppeals)
+            }
+            if (saRes.status === 'fulfilled' && Array.isArray(saRes.value?.storeAppeals)) {
+                setStoreAppeals(saRes.value.storeAppeals)
+            }
+        })
+    }, [storeInfo?.merchantId, storeInfo?.id])
 
     // Form state initialized from merchant's actual store
     const [storeData, setStoreData] = useState({
@@ -314,6 +362,17 @@ export default function MerchantStoreSettings() {
                 >
                     Store Operations & Vacation
                 </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('merchant')}
+                    className={`px-4 py-2 text-sm font-medium rounded-lg transition-all ${
+                        activeTab === 'merchant'
+                            ? 'bg-slate-900 text-white shadow-sm'
+                            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                >
+                    Merchant Account & Appeals
+                </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8">
@@ -351,10 +410,8 @@ export default function MerchantStoreSettings() {
                                         className="hidden"
                                         onChange={(e) => {
                                             if (e.target.files?.[0]) {
-                                                setStoreData({
-                                                    ...storeData,
-                                                    logo: URL.createObjectURL(e.target.files[0])
-                                                })
+                                                setCropLogoFile(e.target.files[0])
+                                                e.target.value = ''
                                             }
                                         }}
                                     />
@@ -697,6 +754,172 @@ export default function MerchantStoreSettings() {
                     </div>
                 )}
 
+                {/* TAB 4: MERCHANT ACCOUNT & APPEALS */}
+                {activeTab === 'merchant' && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                            <div>
+                                <h3 className="text-lg font-semibold text-slate-800">Merchant Profile & Compliance</h3>
+                                <p className="text-xs text-slate-400">
+                                    Manage your merchant legal entity, PAN card, and account/store appeals.
+                                </p>
+                            </div>
+                            {merchantProfile?.status && (
+                                <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
+                                    Status: {merchantProfile.status}
+                                </span>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Legal Business Name</label>
+                                <input
+                                    type="text"
+                                    value={merchantForm.businessName}
+                                    onChange={(e) => setMerchantForm({ ...merchantForm, businessName: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">PAN Card Number</label>
+                                <input
+                                    type="text"
+                                    value={merchantForm.panCardNumber}
+                                    onChange={(e) => setMerchantForm({ ...merchantForm, panCardNumber: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800 uppercase font-mono"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">First Name</label>
+                                <input
+                                    type="text"
+                                    value={merchantForm.firstName}
+                                    onChange={(e) => setMerchantForm({ ...merchantForm, firstName: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Last Name</label>
+                                <input
+                                    type="text"
+                                    value={merchantForm.lastName}
+                                    onChange={(e) => setMerchantForm({ ...merchantForm, lastName: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800"
+                                />
+                            </div>
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Business Phone</label>
+                                <input
+                                    type="text"
+                                    value={merchantForm.businessPhone}
+                                    onChange={(e) => setMerchantForm({ ...merchantForm, businessPhone: e.target.value })}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={savingMerchant || !storeInfo?.merchantId}
+                                    onClick={async () => {
+                                        setSavingMerchant(true)
+                                        try {
+                                            const res = await graphqlRequest(UPDATE_MERCHANT_MUTATION, {
+                                                id: storeInfo.merchantId,
+                                                input: merchantForm,
+                                            })
+                                            if (res?.updateMerchant) {
+                                                setMerchantProfile(res.updateMerchant)
+                                                toast.success('Merchant profile updated!')
+                                            }
+                                        } catch (err) {
+                                            toast.error(err.message || 'Failed to update merchant profile')
+                                        } finally {
+                                            setSavingMerchant(false)
+                                        }
+                                    }}
+                                    className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                    {savingMerchant ? 'Saving...' : 'Update Merchant Profile'}
+                                </button>
+                                {(merchantProfile?.status === 'REJECTED' || merchantProfile?.status === 'SUSPENDED') && (
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            const reason = await promptDialog({
+                                                title: 'Appeal Merchant Status',
+                                                description: 'Explain why your merchant account should be reinstated.',
+                                                label: 'Appeal Reason',
+                                                confirmText: 'Submit Appeal',
+                                                variant: 'warning',
+                                            })
+                                            if (!reason) return
+                                            try {
+                                                const res = await graphqlRequest(MERCHANT_APPEAL_MUTATION, {
+                                                    merchantId: storeInfo.merchantId,
+                                                    reason,
+                                                })
+                                                if (res?.merchantAppeal) {
+                                                    setMerchantAppeals((prev) => [res.merchantAppeal, ...prev])
+                                                    toast.success('Merchant appeal submitted!')
+                                                }
+                                            } catch (err) {
+                                                toast.error(err.message || 'Appeal failed')
+                                            }
+                                        }}
+                                        className="px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold cursor-pointer"
+                                    >
+                                        Appeal Merchant Decision
+                                    </button>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    const reason = await promptDialog({
+                                        title: 'Delete Merchant Account',
+                                        description: 'Type DELETE to confirm deleting your merchant account.',
+                                        label: 'Confirmation',
+                                        confirmText: 'Delete Account',
+                                        variant: 'danger',
+                                    })
+                                    if (reason !== 'DELETE' || !storeInfo?.merchantId) return
+                                    try {
+                                        await graphqlRequest(DELETE_MERCHANT_MUTATION, { id: storeInfo.merchantId })
+                                        toast.success('Merchant account deleted')
+                                    } catch (err) {
+                                        toast.error(err.message || 'Failed to delete merchant account')
+                                    }
+                                }}
+                                className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer"
+                            >
+                                Delete Merchant Account
+                            </button>
+                        </div>
+
+                        {(storeAppeals.length > 0 || merchantAppeals.length > 0) && (
+                            <div className="pt-4 border-t border-slate-100 space-y-2 text-xs">
+                                <h4 className="font-bold text-slate-800">Appeals History</h4>
+                                {[...storeAppeals, ...merchantAppeals].map((ap) => (
+                                    <div key={ap.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                                        <div>
+                                            <p className="font-semibold text-slate-800">{ap.reason}</p>
+                                            {ap.adminComment && <p className="text-slate-500 mt-0.5">Admin: {ap.adminComment}</p>}
+                                        </div>
+                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800">
+                                            {ap.status}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {/* Save Button */}
                 <div className="flex items-center justify-end gap-4">
                     <button
@@ -708,6 +931,21 @@ export default function MerchantStoreSettings() {
                     </button>
                 </div>
             </form>
+
+            {cropLogoFile && (
+                <ImageCropModal
+                    file={cropLogoFile}
+                    title="Crop Storefront Logo"
+                    shape="rect"
+                    aspect={1}
+                    outputWidth={500}
+                    onCancel={() => setCropLogoFile(null)}
+                    onCrop={(_, previewUrl) => {
+                        setStoreData(prev => ({ ...prev, logo: previewUrl }))
+                        setCropLogoFile(null)
+                    }}
+                />
+            )}
         </div>
     )
 }

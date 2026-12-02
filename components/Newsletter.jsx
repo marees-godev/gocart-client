@@ -50,7 +50,7 @@ export default function Newsletter() {
     }
 
     return (
-        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-16 sm:my-24 select-none'>
+        <div className='w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-16 sm:my-24 select-none'>
             <div className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-8 sm:p-14 shadow-2xl border border-slate-800/80 overflow-hidden text-center">
                 {/* Ambient Glows */}
                 <div className="absolute top-0 left-1/3 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />

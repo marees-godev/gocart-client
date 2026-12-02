@@ -170,7 +170,7 @@ export default function NotificationsPage() {
     }
 
     return (
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 py-8 space-y-6">
+        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2.5">

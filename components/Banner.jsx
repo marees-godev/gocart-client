@@ -14,7 +14,7 @@ export default function Banner() {
 
     return isOpen && (
         <div className="w-full px-4 sm:px-8 lg:px-10 py-1 font-medium text-sm text-white text-center bg-gradient-to-r from-violet-500 via-[#9938CA] to-[#E0724A]">
-            <div className='flex items-center justify-between max-w-[1600px] mx-auto'>
+            <div className='flex items-center justify-between w-full px-2 sm:px-4'>
                 <p>Get 20% OFF on Your First Order!</p>
                 <div className="flex items-center space-x-6">
                     <button onClick={handleClaim} type="button" className="font-normal text-gray-800 bg-white px-7 py-2 rounded-full max-sm:hidden">Claim Offer</button>

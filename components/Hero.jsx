@@ -43,7 +43,7 @@ const Hero = () => {
     }, [products])
 
     return (
-        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10'>
+        <div className='w-full px-4 sm:px-8 lg:px-12 xl:px-16'>
             <div className='flex max-xl:flex-col gap-6 my-6 sm:my-8'>
                 {/* Main Hero Showcase Banner */}
                 <div className='relative flex-1 flex flex-col justify-between bg-gradient-to-br from-emerald-700 via-teal-800 to-slate-900 text-white rounded-3xl p-6 sm:p-12 xl:min-h-[460px] shadow-2xl overflow-hidden group'>

@@ -8,6 +8,7 @@ import OrderItem from '@/components/OrderItem'
 import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
 import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
+import { RETURN_ORDERS_BY_ORDER_QUERY } from '@/lib/graphql/return'
 import { promptLoginModal } from '@/components/AuthModalContext'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { 
@@ -25,10 +26,11 @@ import {
 
 export default function Orders() {
     const [orders, setOrders] = useState([])
+    const [returnsByOrder, setReturnsByOrder] = useState({})
     const [loading, setLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
-    const [activeTab, setActiveTab] = useState('ALL') // 'ALL' | 'ACTIVE' | 'DELIVERED' | 'CANCELLED'
+    const [activeTab, setActiveTab] = useState('ALL') // 'ALL' | 'ACTIVE' | 'DELIVERED' | 'RETURNS' | 'CANCELLED'
 
     const { isAuthenticated } = useSelector(state => state.auth)
     const { formatPrice } = useCurrency()
@@ -48,8 +50,31 @@ export default function Orders() {
             const fetchedOrders = res?.listMyOrders?.orders
             if (Array.isArray(fetchedOrders)) {
                 setOrders(fetchedOrders)
+                // Fetch return/refund requests for delivered/completed orders in parallel
+                const eligibleOrders = fetchedOrders.filter(o => {
+                    const st = (o.orderStatus || o.status || '').toUpperCase()
+                    return st === 'DELIVERED' || st === 'RETURNED' || st === 'REFUNDED'
+                })
+                if (eligibleOrders.length > 0) {
+                    const retResults = await Promise.allSettled(
+                        eligibleOrders.map(o =>
+                            graphqlRequest(RETURN_ORDERS_BY_ORDER_QUERY, { orderId: String(o.id) })
+                                .then(r => ({ orderId: o.id, list: r?.returnOrdersByOrder || [] }))
+                        )
+                    )
+                    const nextMap = {}
+                    retResults.forEach(r => {
+                        if (r.status === 'fulfilled' && Array.isArray(r.value?.list) && r.value.list.length > 0) {
+                            nextMap[r.value.orderId] = r.value.list
+                        }
+                    })
+                    setReturnsByOrder(nextMap)
+                } else {
+                    setReturnsByOrder({})
+                }
             } else {
                 setOrders([])
+                setReturnsByOrder({})
             }
         } catch (err) {
             console.warn('Failed to fetch orders from backend:', err)
@@ -89,10 +114,11 @@ export default function Orders() {
             all: orders.length,
             active,
             delivered,
+            returns: Object.keys(returnsByOrder).filter(id => (returnsByOrder[id] || []).length > 0).length,
             cancelled,
             totalSpend
         }
-    }, [orders])
+    }, [orders, returnsByOrder])
 
     // Filtered orders based on activeTab and searchQuery
     const filteredOrders = useMemo(() => {
@@ -102,6 +128,7 @@ export default function Orders() {
             // 1. Tab check
             if (activeTab === 'ACTIVE' && (st === 'DELIVERED' || st === 'CANCELLED')) return false
             if (activeTab === 'DELIVERED' && st !== 'DELIVERED') return false
+            if (activeTab === 'RETURNS' && !(returnsByOrder[order.id]?.length > 0)) return false
             if (activeTab === 'CANCELLED' && st !== 'CANCELLED') return false
 
             // 2. Search check
@@ -124,7 +151,7 @@ export default function Orders() {
 
             return true
         })
-    }, [orders, activeTab, searchQuery])
+        }, [orders, returnsByOrder, activeTab, searchQuery])
 
     if (!isAuthenticated) {
         return (
@@ -164,7 +191,7 @@ export default function Orders() {
                     subtitle="Retrieving your live order history, invoice details and delivery timelines..." 
                 />
             ) : orders.length > 0 ? (
-                <div className="max-w-5xl mx-auto space-y-6">
+                <div className="w-full px-2 sm:px-6 lg:px-10 xl:px-14 space-y-6">
                     {/* Header Bar */}
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
                         <div>
@@ -240,6 +267,17 @@ export default function Orders() {
                                 >
                                     Delivered ({counts.delivered})
                                 </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('RETURNS')}
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                                        activeTab === 'RETURNS'
+                                            ? 'bg-amber-600 text-white shadow-xs'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                                    }`}
+                                >
+                                    Returns &amp; Refunds ({counts.returns})
+                                </button>
                                 {counts.cancelled > 0 && (
                                     <button
                                         type="button"
@@ -284,7 +322,11 @@ export default function Orders() {
                             {filteredOrders.map((order) => (
                                 <OrderItem 
                                     order={order} 
-                                    key={order.id} 
+                                    key={order.id}
+                                    initialReturns={returnsByOrder[order.id]}
+                                    onReturnUpdated={(orderId, list) => {
+                                        setReturnsByOrder(prev => ({ ...prev, [orderId]: list }))
+                                    }}
                                     onRatingSubmitted={() => fetchOrders(true)} 
                                 />
                             ))}

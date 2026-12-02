@@ -12,7 +12,7 @@ const LatestProducts = () => {
     const loading = useSelector(state => state.product.loading)
 
     return (
-        <div className='max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-10 sm:my-14 select-none'>
+        <div className='w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-10 sm:my-14 select-none'>
             <Title 
                 title='Featured New Arrivals' 
                 description='Browse the freshest tech drops, certified watches, and audio gear newly added to our verified catalog.' 

@@ -8,6 +8,7 @@ import { setCart, loadGuestCart, addToCart } from '@/lib/features/cart/cartSlice
 import { refreshAuthToken, isTokenExpired, graphqlRequest } from '@/lib/apiClient'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
+import { GET_ALL_STORES_QUERY } from '@/lib/graphql/store'
 import { GET_CART_QUERY, ADD_TO_CART_MUTATION } from '@/lib/graphql/cart'
 import { setProduct, setLoading as setProductLoading } from '@/lib/features/product/productSlice'
 import { detectCurrencyCodeFromEnv, setCurrency, CURRENCIES, COUNTRY_TO_CURRENCY } from '@/lib/features/currency/currencySlice'
@@ -207,13 +208,23 @@ function ProductInitializer() {
 
     const loadProducts = async () => {
       try {
-        const data = await graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100 })
-        const fetchedList = data?.products?.products
+        const [prodRes, storesRes] = await Promise.allSettled([
+          graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100 }),
+          graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }),
+        ])
+        const fetchedList = prodRes.status === 'fulfilled' ? prodRes.value?.products?.products : null
+        const fetchedStores = storesRes.status === 'fulfilled' ? storesRes.value?.stores?.stores : []
+        const storeMap = new Map((Array.isArray(fetchedStores) ? fetchedStores : []).map(s => [String(s.id), s]))
+
         if (Array.isArray(fetchedList) && fetchedList.length > 0) {
+          const enriched = fetchedList.map(p => {
+            const matchedStore = p.store || (p.storeId ? storeMap.get(String(p.storeId)) : null)
+            return matchedStore ? { ...p, store: matchedStore } : p
+          })
           if (typeof window !== 'undefined') {
-            localStorage.setItem('gocart_cached_products', JSON.stringify(fetchedList))
+            localStorage.setItem('gocart_cached_products', JSON.stringify(enriched))
           }
-          dispatch(setProduct(fetchedList))
+          dispatch(setProduct(enriched))
         } else {
           dispatch(setProductLoading(false))
         }

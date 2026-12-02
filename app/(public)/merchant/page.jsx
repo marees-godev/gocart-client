@@ -32,6 +32,18 @@ export default function MerchantPortalLanding() {
                     setLoadingStore(false)
                     return
                 }
+                let tokenRole = ''
+                try {
+                    const base64Url = token.split('.')[1]
+                    if (base64Url) {
+                        const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
+                        tokenRole = String(payload.role || '').toUpperCase()
+                    }
+                } catch {}
+                if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
+                    setLoadingStore(false)
+                    return
+                }
                 const res = await graphqlRequest(GET_USER_STORE_QUERY).catch(() => null)
                 let store = res?.myStore
 
@@ -98,7 +110,7 @@ export default function MerchantPortalLanding() {
 
     return (
         <div className="min-h-screen bg-slate-50/50 py-12 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-6xl mx-auto space-y-16">
+            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 space-y-16">
                 
                 {/* Hero Section */}
                 <div className="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-green-950 p-8 sm:p-14 text-white shadow-xl overflow-hidden">
