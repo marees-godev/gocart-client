@@ -33,7 +33,11 @@ import {
     X,
     Printer,
     AlertCircle,
-    RotateCcw
+    RotateCcw,
+    RefreshCw,
+    Clock,
+    ShieldCheck,
+    XCircle
 } from 'lucide-react'
 
 // Lifecycle progression steps configuration
@@ -90,7 +94,22 @@ const STATUS_CONFIG = {
     },
 }
 
-const OrderItem = ({ order, onRatingSubmitted }) => {
+const RETURN_STEPS = [
+    { key: 'REQUESTED', label: 'Requested', description: 'Return request submitted' },
+    { key: 'APPROVED', label: 'Approved', description: 'Pickup & review approved' },
+    { key: 'VERIFIED', label: 'Verified', description: 'Item inspected & verified' },
+    { key: 'COMPLETED', label: 'Refunded', description: 'Refund / replacement completed' },
+]
+
+function getReturnStepIndex(status = '') {
+    const s = String(status).toUpperCase()
+    if (s === 'COMPLETED' || s === 'REFUNDED' || s === 'REPLACED' || s === 'CLOSED') return 3
+    if (s === 'VERIFIED' || s === 'INSPECTED' || s === 'PICKED_UP' || s === 'IN_TRANSIT' || s === 'RECEIVED') return 2
+    if (s === 'APPROVED' || s === 'PICKUP_SCHEDULED') return 1
+    return 0
+}
+
+const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }) => {
     const { formatPrice } = useCurrency()
     const { prompt: promptDialog } = useDialog()
     const dispatch = useDispatch()
@@ -105,12 +124,34 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
     const [deliveryInfo, setDeliveryInfo] = useState(null)
     const [loadingTracking, setLoadingTracking] = useState(false)
     const [showTracking, setShowTracking] = useState(false)
-    const [orderReturns, setOrderReturns] = useState([])
+    const [orderReturns, setOrderReturns] = useState(Array.isArray(initialReturns) ? initialReturns : [])
+    const [loadingReturns, setLoadingReturns] = useState(false)
     const [returnModal, setReturnModal] = useState(null) // { mode: 'RETURN' | 'REPLACEMENT', item }
     const [returnReason, setReturnReason] = useState('')
     const [submittingReturn, setSubmittingReturn] = useState(false)
     const [cancelling, setCancelling] = useState(false)
     const [localStatus, setLocalStatus] = useState(null)
+
+    React.useEffect(() => {
+        if (Array.isArray(initialReturns)) {
+            setOrderReturns(initialReturns)
+        }
+    }, [initialReturns])
+
+    const refreshReturns = async () => {
+        setLoadingReturns(true)
+        try {
+            const retRes = await graphqlRequest(RETURN_ORDERS_BY_ORDER_QUERY, { orderId: String(order.id) })
+            if (Array.isArray(retRes?.returnOrdersByOrder)) {
+                setOrderReturns(retRes.returnOrdersByOrder)
+                onReturnUpdated?.(order.id, retRes.returnOrdersByOrder)
+            }
+        } catch {
+            // silent fallback
+        } finally {
+            setLoadingReturns(false)
+        }
+    }
 
     const handleToggleTracking = async () => {
         if (showTracking) {
@@ -130,6 +171,7 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
             }
             if (retRes.status === 'fulfilled' && Array.isArray(retRes.value?.returnOrdersByOrder)) {
                 setOrderReturns(retRes.value.returnOrdersByOrder)
+                onReturnUpdated?.(order.id, retRes.value.returnOrdersByOrder)
             }
         } catch {
             // silent fallback
@@ -186,8 +228,9 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
             )
             const created = isReplacement ? res?.requestReplacement : res?.requestReturn
             if (created) {
-                setOrderReturns(prev => [created, ...prev])
-                setShowTracking(true)
+                const nextReturns = [created, ...orderReturns]
+                setOrderReturns(nextReturns)
+                onReturnUpdated?.(order.id, nextReturns)
                 toast.success(isReplacement ? 'Replacement requested!' : 'Return requested!', { id: toastId })
                 setReturnModal(null)
                 setReturnReason('')
@@ -506,24 +549,47 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
                                     </button>
                                 ) : null}
 
-                                {rawStatus === 'DELIVERED' && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={() => setReturnModal({ mode: 'RETURN', item })}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
-                                        >
-                                            <span>Return</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setReturnModal({ mode: 'REPLACEMENT', item })}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
-                                        >
-                                            <span>Replace</span>
-                                        </button>
-                                    </>
-                                )}
+                                {rawStatus === 'DELIVERED' && (() => {
+                                    const itemReturn = orderReturns.find(r => String(r.orderItemId) === String(item.id))
+                                    if (itemReturn) {
+                                        const rStatus = String(itemReturn.status || 'REQUESTED').toUpperCase()
+                                        const isRejected = rStatus === 'REJECTED' || rStatus === 'CANCELLED'
+                                        return (
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border ${
+                                                    isRejected
+                                                        ? 'text-rose-700 bg-rose-50 border-rose-200'
+                                                        : rStatus === 'COMPLETED' || rStatus === 'REFUNDED'
+                                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                                        : 'text-amber-700 bg-amber-50 border-amber-200'
+                                                }`}
+                                            >
+                                                <RotateCcw size={12} />
+                                                <span>
+                                                    {itemReturn.type === 'REPLACEMENT' ? 'Replace' : 'Return'}: {rStatus.replace(/_/g, ' ')}
+                                                </span>
+                                            </span>
+                                        )
+                                    }
+                                    return (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReturnModal({ mode: 'RETURN', item })}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer"
+                                            >
+                                                <span>Return</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReturnModal({ mode: 'REPLACEMENT', item })}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+                                            >
+                                                <span>Replace</span>
+                                            </button>
+                                        </>
+                                    )
+                                })()}
 
                                 <button
                                     type="button"
@@ -591,11 +657,184 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
                 </div>
             </div>
 
-            {/* Live Delivery Tracking & Return Status Drawer */}
+            {/* Dynamic Return / Refund / Replacement Progress Section */}
+            {orderReturns.length > 0 && (
+                <div className="px-5 py-4 bg-amber-50/40 border-t border-amber-200/70 space-y-3 text-xs">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700">
+                                <RotateCcw size={13} />
+                            </span>
+                            <div>
+                                <h4 className="font-bold text-slate-800 text-xs">
+                                    Return &amp; Refund Progress ({orderReturns.length})
+                                </h4>
+                                <p className="text-[11px] text-slate-500">
+                                    Live status of your return, inspection, and refund process
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={refreshReturns}
+                            disabled={loadingReturns}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800 hover:bg-amber-50 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                        >
+                            <RefreshCw size={11} className={loadingReturns ? 'animate-spin' : ''} />
+                            <span>{loadingReturns ? 'Syncing...' : 'Refresh'}</span>
+                        </button>
+                    </div>
+
+                    <div className="space-y-3">
+                        {orderReturns.map((ret) => {
+                            const matchedItem = items.find(i => String(i.id) === String(ret.orderItemId)) || items[0]
+                            const rStatus = String(ret.status || 'REQUESTED').toUpperCase()
+                            const isRejected = rStatus === 'REJECTED' || rStatus === 'CANCELLED'
+                            const isReplacement = String(ret.type || '').toUpperCase() === 'REPLACEMENT'
+                            const stepIdx = getReturnStepIndex(rStatus)
+                            const steps = isReplacement
+                                ? RETURN_STEPS.map((s, idx) => idx === 3 ? { ...s, label: 'Replaced', description: 'Replacement dispatched' } : s)
+                                : RETURN_STEPS
+
+                            return (
+                                <div key={ret.id} className="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3 shadow-2xs">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            {matchedItem?.thumbnail && (
+                                                <div className="size-11 rounded-xl bg-slate-50 border border-slate-200 p-1 shrink-0 overflow-hidden flex items-center justify-center">
+                                                    <Image
+                                                        src={matchedItem.thumbnail}
+                                                        alt={matchedItem.productName || 'Item'}
+                                                        width={40}
+                                                        height={40}
+                                                        className="w-full h-full object-contain mix-blend-multiply"
+                                                        unoptimized
+                                                    />
+                                                </div>
+                                            )}
+                                            <div className="min-w-0">
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span className="font-bold text-slate-800 truncate max-w-[240px]">
+                                                        {matchedItem?.productName || (isReplacement ? 'Item Replacement' : 'Item Return')}
+                                                    </span>
+                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                        isReplacement
+                                                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                                    }`}>
+                                                        {ret.type || 'RETURN'}
+                                                    </span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                                                    Reason: <span className="text-slate-700 font-medium">&ldquo;{ret.reason}&rdquo;</span>
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                                            {ret.refundAmount > 0 && (
+                                                <span className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
+                                                    Refund: {formatPrice(ret.refundAmount)}
+                                                </span>
+                                            )}
+                                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                                isRejected
+                                                    ? 'bg-rose-100 text-rose-800'
+                                                    : stepIdx === 3
+                                                    ? 'bg-emerald-100 text-emerald-800'
+                                                    : 'bg-amber-100 text-amber-800'
+                                            }`}>
+                                                {rStatus.replace(/_/g, ' ')}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {isRejected ? (
+                                        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px]">
+                                            <XCircle size={14} className="shrink-0 mt-0.5" />
+                                            <div>
+                                                <span className="font-bold">Request {rStatus.toLowerCase()}</span>
+                                                {(ret.rejectionReason || ret.verification?.notes) && (
+                                                    <span className="block text-rose-600 mt-0.5">
+                                                        {ret.rejectionReason || ret.verification?.notes}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="relative pt-1 pb-1">
+                                            <div className="absolute top-[15px] left-4 right-4 h-1 bg-slate-100 z-0 rounded-full" />
+                                            <div
+                                                className="absolute top-[15px] left-4 h-1 bg-amber-500 z-0 rounded-full transition-all duration-500"
+                                                style={{
+                                                    width: `calc(${(stepIdx / (steps.length - 1)) * 100}% - 32px * ${stepIdx / (steps.length - 1)})`
+                                                }}
+                                            />
+                                            <div className="relative z-10 grid grid-cols-4 gap-1">
+                                                {steps.map((step, idx) => {
+                                                    const done = idx < stepIdx
+                                                    const current = idx === stepIdx
+                                                    const dateVal = idx === 0
+                                                        ? ret.requestedAt
+                                                        : idx === 1
+                                                        ? ret.approvedAt
+                                                        : idx === 2
+                                                        ? ret.verification?.verifiedAt
+                                                        : ret.completedAt
+
+                                                    return (
+                                                        <div key={step.key} className="flex flex-col items-center text-center">
+                                                            <div
+                                                                className={`size-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
+                                                                    done
+                                                                        ? 'bg-amber-500 text-white'
+                                                                        : current
+                                                                        ? 'bg-amber-500 text-white ring-4 ring-amber-100'
+                                                                        : 'bg-white border-2 border-slate-200 text-slate-400'
+                                                                }`}
+                                                            >
+                                                                {done ? <Check size={11} strokeWidth={3} /> : idx + 1}
+                                                            </div>
+                                                            <span className={`text-[10px] mt-1 font-bold ${
+                                                                current ? 'text-amber-700' : done ? 'text-slate-700' : 'text-slate-400'
+                                                            }`}>
+                                                                {step.label}
+                                                            </span>
+                                                            {dateVal && (
+                                                                <span className="text-[9px] text-slate-400">
+                                                                    {new Date(dateVal).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {ret.verification && (
+                                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+                                            <ShieldCheck size={13} className="text-emerald-600 shrink-0" />
+                                            <span>
+                                                Inspection: <strong className="text-slate-800">{ret.verification.condition || (ret.verification.isApproved ? 'Approved' : 'Checked')}</strong>
+                                            </span>
+                                            {ret.verification.notes && (
+                                                <span className="text-slate-500">• {ret.verification.notes}</span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* Live Delivery Tracking Drawer */}
             {showTracking && (
                 <div className="px-5 py-3.5 bg-emerald-50/40 border-t border-emerald-100 space-y-2.5 text-xs">
                     {loadingTracking ? (
-                        <p className="text-slate-500">Loading delivery & return details...</p>
+                        <p className="text-slate-500">Loading delivery details...</p>
                     ) : deliveryInfo ? (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-xl border border-emerald-200/70">
                             <div>
@@ -627,23 +866,6 @@ const OrderItem = ({ order, onRatingSubmitted }) => {
                         </div>
                     ) : (
                         <p className="text-slate-500 italic">Shipment dispatch details are not yet generated for this order.</p>
-                    )}
-
-                    {orderReturns.length > 0 && (
-                        <div className="space-y-1.5">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Return / Replacement Requests</span>
-                            {orderReturns.map((ret) => (
-                                <div key={ret.id} className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200">
-                                    <div>
-                                        <span className="font-bold text-slate-800">{ret.type}</span>
-                                        <span className="text-slate-500 ml-2">"{ret.reason}"</span>
-                                    </div>
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                        {ret.status}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
                     )}
                 </div>
             )}

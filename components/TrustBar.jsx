@@ -38,7 +38,7 @@ export default function TrustBar() {
         },
     ]
     return (
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-10 sm:my-14 select-none">
+        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-10 sm:my-14 select-none">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50 p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs">
                 {PERKS.map((perk, i) => {
                     const Icon = perk.icon

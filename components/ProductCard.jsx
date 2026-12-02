@@ -67,7 +67,7 @@ const ProductCard = ({ product }) => {
         }
 
         // 1. Verifiable low inventory urgency from variants stock
-        if (totalStock !== null && totalStock > 0 && totalStock <= 5) {
+        if (totalStock !== null && totalStock > 0 && totalStock < 10) {
             return {
                 text: `Only ${totalStock} left in stock`,
                 className: 'text-amber-800 bg-amber-50/90 border-amber-200/70',

@@ -4,7 +4,7 @@ import OrderSummary from "@/components/OrderSummary";
 import PageTitle from "@/components/PageTitle";
 import { promptLoginModal } from "@/components/AuthModalContext";
 import { deleteItemFromCart, clearCart, setCart } from "@/lib/features/cart/cartSlice";
-import { Trash2Icon, LogIn, ShoppingCart, ArrowRight, UserCheck, Sparkles } from "lucide-react";
+import { Trash2Icon, LogIn, ShoppingCart, ArrowRight, UserCheck, Sparkles, CheckCircle2, XCircle, Clock, Package, MapPin, Truck, CreditCard } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -25,6 +25,7 @@ export default function Cart() {
 
     const [cartArray, setCartArray] = useState([]);
     const [totalPrice, setTotalPrice] = useState(0);
+    const [orderOutcome, setOrderOutcome] = useState(null);
 
     const createCartArray = () => {
         setTotalPrice(0);
@@ -80,9 +81,169 @@ export default function Cart() {
 
     return (
         <>
-            {cartArray.length > 0 ? (
-                <div className="min-h-screen mx-6 text-slate-800">
-                    <div className="max-w-7xl mx-auto">
+            {orderOutcome ? (
+                <div className="min-h-[75vh] mx-6 py-10 flex items-center justify-center text-slate-800">
+                    <div className="w-full max-w-2xl bg-white border border-slate-200/90 rounded-3xl shadow-lg p-6 sm:p-8 space-y-6">
+                        {/* Status Header */}
+                        <div className="flex flex-col items-center text-center space-y-3">
+                            <div
+                                className={`w-16 h-16 rounded-2xl flex items-center justify-center border ${
+                                    orderOutcome.status === 'success'
+                                        ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                                        : orderOutcome.status === 'pending'
+                                        ? 'bg-amber-50 text-amber-600 border-amber-200'
+                                        : 'bg-rose-50 text-rose-600 border-rose-200'
+                                }`}
+                            >
+                                {orderOutcome.status === 'success' ? (
+                                    <CheckCircle2 size={34} />
+                                ) : orderOutcome.status === 'pending' ? (
+                                    <Clock size={34} />
+                                ) : (
+                                    <XCircle size={34} />
+                                )}
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-bold text-slate-900">
+                                    {orderOutcome.status === 'success'
+                                        ? 'Order Placed Successfully!'
+                                        : orderOutcome.status === 'pending'
+                                        ? 'Order Created — Payment Pending'
+                                        : 'Order Could Not Be Completed'}
+                                </h1>
+                                <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+                                    {orderOutcome.status === 'success'
+                                        ? 'Thank you for shopping with GoCart. Your order has been confirmed and is being prepared.'
+                                        : orderOutcome.message || 'Something went wrong while placing your order.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Order Details Summary */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs">
+                            <div>
+                                <p className="text-slate-400 font-medium">Order Number</p>
+                                <p className="font-bold text-slate-800 mt-0.5 font-mono truncate">
+                                    {orderOutcome.order?.orderNumber
+                                        ? `#${orderOutcome.order.orderNumber}`
+                                        : orderOutcome.order?.id
+                                        ? `#${String(orderOutcome.order.id).slice(0, 8)}`
+                                        : 'Not Created'}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-slate-400 font-medium flex items-center gap-1">
+                                    <CreditCard size={12} /> Payment
+                                </p>
+                                <p className="font-bold text-slate-800 mt-0.5">
+                                    {orderOutcome.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Razorpay'}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-slate-400 font-medium flex items-center gap-1">
+                                    <Truck size={12} /> Delivery
+                                </p>
+                                <p className="font-bold text-slate-800 mt-0.5 truncate">
+                                    {orderOutcome.deliveryPartner?.name || 'Standard Delivery'}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-slate-400 font-medium">Total Amount</p>
+                                <p className="font-bold text-emerald-700 mt-0.5">
+                                    {formatPrice(orderOutcome.order?.totalAmount ?? orderOutcome.totalAmount ?? 0)}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Shipping Address */}
+                        {orderOutcome.shippingAddress && (
+                            <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-slate-50/60 border border-slate-200/70 rounded-2xl px-4 py-3">
+                                <MapPin size={15} className="text-slate-400 shrink-0 mt-0.5" />
+                                <div>
+                                    <span className="font-semibold text-slate-800">
+                                        {orderOutcome.shippingAddress.name}
+                                    </span>
+                                    {' — '}
+                                    {[
+                                        orderOutcome.shippingAddress.street,
+                                        orderOutcome.shippingAddress.city,
+                                        orderOutcome.shippingAddress.state,
+                                        orderOutcome.shippingAddress.zip,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(', ')}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Ordered Items with Product Images */}
+                        {orderOutcome.items?.length > 0 && (
+                            <div className="space-y-2.5">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    Order Items ({orderOutcome.items.length})
+                                </p>
+                                <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
+                                    {orderOutcome.items.map((item, idx) => (
+                                        <div key={item.id || idx} className="flex items-center justify-between gap-3 p-3.5 bg-white">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="flex items-center justify-center bg-slate-50 border border-slate-200/80 size-14 rounded-xl p-1 shrink-0 overflow-hidden">
+                                                    <Image
+                                                        src={item.image || assets.product_img1}
+                                                        alt={item.name || 'Product'}
+                                                        width={48}
+                                                        height={48}
+                                                        className="w-full h-full object-contain mix-blend-multiply"
+                                                        unoptimized
+                                                    />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-slate-800 truncate">
+                                                        {item.name}
+                                                    </p>
+                                                    <p className="text-xs text-slate-500">
+                                                        {item.category ? `${item.category} • ` : ''}Qty: {item.quantity}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <p className="text-sm font-bold text-slate-800 shrink-0">
+                                                {formatPrice(item.price * item.quantity)}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                            <Link
+                                href="/orders"
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-sm shadow-sm transition active:scale-95"
+                            >
+                                <Package size={16} /> Go to My Orders
+                            </Link>
+                            {orderOutcome.status === 'error' && cartArray.length > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setOrderOutcome(null)}
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition cursor-pointer"
+                                >
+                                    Back to Cart & Retry
+                                </button>
+                            ) : (
+                                <Link
+                                    href="/shop"
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition"
+                                >
+                                    Continue Shopping <ArrowRight size={15} />
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : cartArray.length > 0 ? (
+                <div className="min-h-screen px-4 sm:px-8 lg:px-12 xl:px-16 text-slate-800">
+                    <div className="w-full">
                         {/* Guest Notice Banner */}
                         {!isAuthenticated && (
                             <div className="mt-4 p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-green-50 to-teal-50 border border-green-200/70 flex items-center justify-between text-xs text-slate-700 shadow-xs">
@@ -167,7 +328,7 @@ export default function Cart() {
                                     </button>
                                 </div>
                             </div>
-                            <OrderSummary totalPrice={totalPrice} items={cartArray} />
+                            <OrderSummary totalPrice={totalPrice} items={cartArray} onOrderComplete={setOrderOutcome} />
                         </div>
                     </div>
                 </div>

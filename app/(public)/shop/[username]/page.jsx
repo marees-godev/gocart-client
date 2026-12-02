@@ -30,7 +30,7 @@ import toast from "react-hot-toast"
 import ProductCard from "@/components/ProductCard"
 import Loading from "@/components/Loading"
 import CustomSelect from "@/components/CustomSelect"
-import { dummyStoreData, assets } from "@/assets/assets"
+import { assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
@@ -111,7 +111,7 @@ export default function StoreShop() {
                 }
             }
 
-            // 4. If store still not found but products exist or vice versa
+            // 4. Populate real store info without dummyStoreData fallbacks
             if (isMounted) {
                 const fallbackName = cleanUsername
                     .split('-')
@@ -119,18 +119,16 @@ export default function StoreShop() {
                     .join(' ')
 
                 setStoreInfo({
-                    ...dummyStoreData,
                     ...resolvedStore,
-                    name: resolvedStore?.name || fallbackName || dummyStoreData.name,
-                    description: resolvedStore?.description || dummyStoreData.description || "Official seller featuring verified catalog products with prompt door delivery.",
-                    logo: resolvedStore?.logoUrl || resolvedStore?.logo || dummyStoreData.logo,
-                    address: resolvedStore?.address || dummyStoreData.address,
-                    email: resolvedStore?.businessEmail || dummyStoreData.email,
-                    phone: resolvedStore?.businessPhone || dummyStoreData.phone,
+                    name: resolvedStore?.name || fallbackName || 'Storefront',
+                    description: resolvedStore?.description || "Official seller on GoCart.",
+                    logo: resolvedStore?.logoUrl || resolvedStore?.logo || null,
+                    address: resolvedStore?.address || null,
+                    email: resolvedStore?.businessEmail || null,
+                    phone: resolvedStore?.businessPhone || null,
                 })
 
-                // If no specific store products exist, fallback gracefully to Redux products
-                setProducts(resolvedProducts.length > 0 ? resolvedProducts : reduxProducts)
+                setProducts(resolvedProducts)
                 setLoading(false)
             }
         }
@@ -227,19 +225,25 @@ export default function StoreShop() {
                     }}
                 />
 
-                <div className="relative max-w-7xl mx-auto px-6 py-12 md:py-16">
+                <div className="relative w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-12 md:py-16">
                     <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
                         {/* Store Avatar Logo */}
                         <div className="relative group shrink-0">
                             <div className="size-28 sm:size-36 rounded-3xl overflow-hidden border-4 border-white/20 bg-white shadow-2xl flex items-center justify-center p-2 backdrop-blur-xs">
-                                <Image
-                                    src={storeInfo?.logo || assets.happy_store || assets.gs_logo}
-                                    alt={storeInfo?.name || "Merchant Store"}
-                                    className="size-full object-contain rounded-2xl group-hover:scale-105 transition-transform duration-300"
-                                    width={180}
-                                    height={180}
-                                    unoptimized
-                                />
+                                {storeInfo?.logo ? (
+                                    <Image
+                                        src={storeInfo.logo}
+                                        alt={storeInfo?.name || "Merchant Store"}
+                                        className="size-full object-contain rounded-2xl group-hover:scale-105 transition-transform duration-300"
+                                        width={180}
+                                        height={180}
+                                        unoptimized
+                                    />
+                                ) : (
+                                    <div className="size-full rounded-2xl bg-gradient-to-br from-emerald-600 to-slate-800 text-white flex items-center justify-center text-4xl font-extrabold">
+                                        {(storeInfo?.name || 'S').charAt(0).toUpperCase()}
+                                    </div>
+                                )}
                             </div>
                             <div
                                 className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-full shadow-lg border-2 border-slate-900"
@@ -255,12 +259,21 @@ export default function StoreShop() {
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                                     <Sparkles size={13} /> Official Merchant
                                 </span>
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                    <Star size={13} className="fill-amber-400 text-amber-400" /> 4.9 Rating (120+ reviews)
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                                    <Clock size={13} /> Fast Dispatch &bull; 24h SLA
-                                </span>
+                                {(() => {
+                                    const ratedProducts = products.filter(p => Number(p.avgRating) > 0)
+                                    const computedAvg = ratedProducts.length > 0
+                                        ? (ratedProducts.reduce((sum, p) => sum + Number(p.avgRating), 0) / ratedProducts.length).toFixed(1)
+                                        : (storeInfo?.avgStoreRating ? Number(storeInfo.avgStoreRating).toFixed(1) : null)
+                                    return computedAvg ? (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                            <Star size={13} className="fill-amber-400 text-amber-400" /> {computedAvg} Rating
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-200 border border-white/15">
+                                            <Package size={13} /> {products.length} {products.length === 1 ? 'Product' : 'Products'}
+                                        </span>
+                                    )
+                                })()}
                             </div>
 
                             <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">
@@ -330,7 +343,7 @@ export default function StoreShop() {
             </div>
 
             {/* 2. Interactive Store Explorer, Search & Filter Bar */}
-            <div className="max-w-7xl mx-auto px-6 mt-8 space-y-6">
+            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 mt-8 space-y-6">
                 <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         {/* Search in Store */}

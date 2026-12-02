@@ -15,6 +15,7 @@ import {
 } from "@/lib/graphql/store"
 import { graphqlRequest } from "@/lib/apiClient"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
+import ImageCropModal from "@/components/ImageCropModal"
 import {
     Store as StoreIcon,
     Send,
@@ -82,6 +83,7 @@ export default function CreateStore() {
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
     const [message, setMessage] = useState("")
+    const [cropLogoFile, setCropLogoFile] = useState(null)
 
     const [storeInfo, setStoreInfo] = useState({
         name: "",
@@ -127,6 +129,21 @@ export default function CreateStore() {
             const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
             if (!token) {
                 router.push('/login?redirect=/create-store')
+                return
+            }
+
+            let tokenRole = String(user?.role || '').toUpperCase()
+            if (!tokenRole) {
+                try {
+                    const base64Url = token.split('.')[1]
+                    if (base64Url) {
+                        const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
+                        tokenRole = String(payload.role || '').toUpperCase()
+                    }
+                } catch {}
+            }
+            if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
+                setLoading(false)
                 return
             }
 
@@ -390,7 +407,12 @@ export default function CreateStore() {
                             <input
                                 type="file"
                                 accept="image/*"
-                                onChange={(e) => setStoreInfo({ ...storeInfo, image: e.target.files[0] })}
+                                onChange={(e) => {
+                                    if (e.target.files?.[0]) {
+                                        setCropLogoFile(e.target.files[0])
+                                        e.target.value = ''
+                                    }
+                                }}
                                 hidden
                             />
                         </label>
@@ -565,6 +587,21 @@ export default function CreateStore() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {cropLogoFile && (
+                <ImageCropModal
+                    file={cropLogoFile}
+                    title="Crop Store Logo"
+                    shape="rect"
+                    aspect={1}
+                    outputWidth={500}
+                    onCancel={() => setCropLogoFile(null)}
+                    onCrop={(croppedFile) => {
+                        setStoreInfo(prev => ({ ...prev, image: croppedFile }))
+                        setCropLogoFile(null)
+                    }}
+                />
             )}
         </>
     ) : (<Loading />)

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
     TrendingUp,
     TrendingDown,
@@ -14,80 +14,151 @@ import {
     Eye
 } from 'lucide-react'
 import OrdersAreaChart from '@/components/OrdersAreaChart'
-import { orderDummyData } from '@/assets/assets'
+import Loading from '@/components/Loading'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { useStore } from '@/components/store/StoreLayout'
+import { graphqlRequest } from '@/lib/apiClient'
+import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
+import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
 
 export default function MerchantAnalytics() {
     const { formatPrice } = useCurrency()
+    const { storeInfo } = useStore()
     const [timeframe, setTimeframe] = useState('month') // 'week' | 'month' | 'year'
+    const [orders, setOrders] = useState([])
+    const [products, setProducts] = useState([])
+    const [loading, setLoading] = useState(true)
 
-    // Mock KPI metrics
-    const metrics = [
-        {
-            title: 'Total Gross Revenue',
-            value: formatPrice(24850),
-            change: '+14.2%',
-            isPositive: true,
-            subtitle: 'vs. previous period'
-        },
-        {
-            title: 'Total Units Sold',
-            value: '1,420',
-            change: '+8.7%',
-            isPositive: true,
-            subtitle: 'across 18 products'
-        },
-        {
-            title: 'Average Order Value (AOV)',
-            value: formatPrice(86.5),
-            change: '+3.1%',
-            isPositive: true,
-            subtitle: 'per paying customer'
-        },
-        {
-            title: 'Store Conversion Rate',
-            value: '3.42%',
-            change: '-0.4%',
-            isPositive: false,
-            subtitle: 'visitors to checkout'
+    useEffect(() => {
+        if (!storeInfo?.id) return
+        let cancelled = false
+        const fetchAnalyticsData = async () => {
+            setLoading(true)
+            try {
+                const [prodRes, ordRes] = await Promise.allSettled([
+                    graphqlRequest(GET_PRODUCTS_QUERY, { storeId: storeInfo.id, limit: 100 }),
+                    graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }),
+                ])
+                if (cancelled) return
+                const storeProducts = prodRes.status === 'fulfilled' ? (prodRes.value?.products?.products || []) : []
+                const rawOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.listMyOrders?.orders || []) : []
+                const storeOrders = rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
+                setProducts(storeProducts)
+                setOrders(storeOrders)
+            } catch (err) {
+                console.warn('Analytics fetch error:', err)
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
         }
-    ]
+        fetchAnalyticsData()
+        return () => { cancelled = true }
+    }, [storeInfo?.id])
 
-    // Mock top selling products data
-    const topProducts = [
-        {
-            id: 'prod_1',
-            name: 'Noise-Canceling Wireless Headphones',
-            category: 'Headphones',
-            sales: 382,
-            revenue: formatPrice(11460),
-            stock: 45
-        },
-        {
-            id: 'prod_2',
-            name: 'Portable Bluetooth Stereo Speaker',
-            category: 'Speakers',
-            sales: 245,
-            revenue: formatPrice(7350),
-            stock: 18
-        },
-        {
-            id: 'prod_3',
-            name: 'Ergonomic Wireless Gaming Mouse',
-            category: 'Mouse',
-            sales: 198,
-            revenue: formatPrice(3960),
-            stock: 82
-        },
-        {
-            id: 'prod_4',
-            name: 'Minimalist Smart Fitness Watch',
-            category: 'Watch',
-            sales: 112,
-            revenue: formatPrice(2080),
-            stock: 12
-        }
-    ]
+    const filteredOrders = useMemo(() => {
+        const now = Date.now()
+        const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : 365
+        const cutoff = now - days * 86400000
+        return orders.filter(o => {
+            if (!o.createdAt) return true
+            const ts = new Date(o.createdAt).getTime()
+            return isNaN(ts) || ts >= cutoff
+        })
+    }, [orders, timeframe])
+
+    const { metrics, topProducts } = useMemo(() => {
+        let grossRevenue = 0
+        let unitsSold = 0
+        const productSalesMap = new Map()
+
+        filteredOrders.forEach(o => {
+            const st = String(o.orderStatus || o.status || '').toUpperCase()
+            if (st === 'CANCELLED') return
+            grossRevenue += Number(o.totalAmount ?? o.total ?? 0)
+            const items = o.items || o.orderItems || []
+            items.forEach(it => {
+                const qty = Number(it.quantity) || 1
+                const lineRev = Number(it.totalPrice ?? (Number(it.unitPrice ?? it.price ?? 0) * qty))
+                unitsSold += qty
+                const pid = String(it.productId || it.id || it.productName || 'unknown')
+                const prev = productSalesMap.get(pid) || {
+                    id: pid,
+                    name: it.productName || 'Product',
+                    category: 'Catalog',
+                    sales: 0,
+                    revenueRaw: 0,
+                    stock: null,
+                }
+                prev.sales += qty
+                prev.revenueRaw += lineRev
+                productSalesMap.set(pid, prev)
+            })
+        })
+
+        // Enrich with catalog product details (category, stock)
+        products.forEach(p => {
+            const existing = productSalesMap.get(String(p.id))
+            const totalStock = Array.isArray(p.variants) && p.variants.length > 0
+                ? p.variants.reduce((s, v) => s + (Number(v.stock) || 0), 0)
+                : (p.stock ?? 0)
+            if (existing) {
+                existing.name = p.name || existing.name
+                existing.category = p.category?.name || p.category || existing.category
+                existing.stock = totalStock
+            }
+        })
+
+        const validOrdersCount = filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() !== 'CANCELLED').length
+        const aov = validOrdersCount > 0 ? grossRevenue / validOrdersCount : 0
+        const deliveredCount = filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() === 'DELIVERED').length
+        const fulfillmentRate = validOrdersCount > 0 ? ((deliveredCount / validOrdersCount) * 100).toFixed(1) : '0.0'
+
+        const computedMetrics = [
+            {
+                title: 'Total Gross Revenue',
+                value: formatPrice(grossRevenue),
+                change: `${validOrdersCount} orders`,
+                isPositive: true,
+                subtitle: `in selected ${timeframe === 'week' ? '7 days' : timeframe === 'month' ? '30 days' : '12 months'}`
+            },
+            {
+                title: 'Total Units Sold',
+                value: String(unitsSold),
+                change: `${products.length} products`,
+                isPositive: true,
+                subtitle: 'across active catalog'
+            },
+            {
+                title: 'Average Order Value (AOV)',
+                value: formatPrice(aov),
+                change: `${validOrdersCount} paid`,
+                isPositive: true,
+                subtitle: 'per completed order'
+            },
+            {
+                title: 'Order Fulfillment Rate',
+                value: `${fulfillmentRate}%`,
+                change: `${deliveredCount} delivered`,
+                isPositive: Number(fulfillmentRate) >= 50 || validOrdersCount === 0,
+                subtitle: 'delivered vs. active orders'
+            }
+        ]
+
+        const sortedTop = Array.from(productSalesMap.values())
+            .sort((a, b) => b.revenueRaw - a.revenueRaw)
+            .slice(0, 8)
+            .map(item => ({
+                ...item,
+                revenue: formatPrice(item.revenueRaw),
+                stock: item.stock ?? '—',
+            }))
+
+        return { metrics: computedMetrics, topProducts: sortedTop }
+    }, [filteredOrders, products, formatPrice, timeframe])
+
+    if (loading) {
+        return <Loading variant="merchant" title="Loading Sales Analytics" subtitle="Calculating live revenue, order trends & product performance..." />
+    }
 
     return (
         <div className="w-full text-slate-600 mb-28 space-y-8">
@@ -177,7 +248,7 @@ export default function MerchantAnalytics() {
                 </div>
 
                 <div className="w-full pt-4">
-                    <OrdersAreaChart allOrders={orderDummyData} />
+                    <OrdersAreaChart allOrders={filteredOrders} />
                 </div>
             </div>
 

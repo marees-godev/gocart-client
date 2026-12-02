@@ -28,6 +28,7 @@ import { graphqlRequest } from '@/lib/apiClient'
 import {
     GET_DELIVERY_BY_ORDER_QUERY,
     GET_DELIVERY_BY_TRACKING_QUERY,
+    GET_DELIVERIES_QUERY,
     UPDATE_DELIVERY_STATUS_MUTATION
 } from '@/lib/graphql/delivery'
 import { LIST_RETURNS_QUERY } from '@/lib/graphql/return'
@@ -44,8 +45,31 @@ export default function DeliveryDashboardPage() {
     const [activeDelivery, setActiveDelivery] = useState(null)
     const [isSearching, setIsSearching] = useState(false)
     const [returnsCount, setReturnsCount] = useState(0)
+    const [deliveriesList, setDeliveriesList] = useState([])
+    const [deliveriesTotal, setDeliveriesTotal] = useState(0)
+    const [loadingDeliveries, setLoadingDeliveries] = useState(true)
+    const [statusFilter, setStatusFilter] = useState('ALL')
 
-    // Load recent return orders count for metrics
+    const fetchDeliveries = async (st = statusFilter) => {
+        setLoadingDeliveries(true)
+        try {
+            const res = await graphqlRequest(GET_DELIVERIES_QUERY, {
+                status: st !== 'ALL' ? st : undefined,
+                limit: 25,
+                offset: 0,
+            })
+            if (res?.deliveries) {
+                setDeliveriesList(res.deliveries.deliveries || [])
+                setDeliveriesTotal(res.deliveries.total || 0)
+            }
+        } catch {
+            // silent fallback
+        } finally {
+            setLoadingDeliveries(false)
+        }
+    }
+
+    // Load recent return orders count & assigned deliveries
     useEffect(() => {
         graphqlRequest(LIST_RETURNS_QUERY, { limit: 50 })
             .then((data) => {
@@ -55,6 +79,10 @@ export default function DeliveryDashboardPage() {
             })
             .catch(() => {})
     }, [])
+
+    useEffect(() => {
+        fetchDeliveries(statusFilter)
+    }, [statusFilter])
 
     const handleRefresh = async () => {
         setRefreshing(true)
@@ -413,6 +441,79 @@ export default function DeliveryDashboardPage() {
                                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                 ● Operational
                                             </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            {/* Assigned Deliveries & Orders Table */}
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <Package size={18} className="text-amber-600" /> Assigned Deliveries ({deliveriesTotal})
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Live deliveries assigned to your carrier account. Click any row to inspect or advance its stage.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        {['ALL', 'CREATED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED'].map((st) => (
+                            <button
+                                key={st}
+                                type="button"
+                                onClick={() => setStatusFilter(st)}
+                                className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                                    statusFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                }`}
+                            >
+                                {st === 'ALL' ? 'All' : st.replace(/_/g, ' ')}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {loadingDeliveries ? (
+                    <p className="text-xs text-slate-400 py-8 text-center">Loading assigned deliveries...</p>
+                ) : deliveriesList.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-8 text-center">No deliveries found for this filter.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold">
+                                <tr>
+                                    <th className="px-4 py-3">Order ID</th>
+                                    <th className="px-4 py-3">Tracking #</th>
+                                    <th className="px-4 py-3">Partner</th>
+                                    <th className="px-4 py-3">Contact</th>
+                                    <th className="px-4 py-3">Status</th>
+                                    <th className="px-4 py-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {deliveriesList.map((del) => (
+                                    <tr key={del.id} className="hover:bg-slate-50/80 transition">
+                                        <td className="px-4 py-3 font-mono font-bold text-slate-800">{del.orderId?.slice(0, 10)}...</td>
+                                        <td className="px-4 py-3 font-mono text-slate-600">{del.trackingNumber || 'Pending'}</td>
+                                        <td className="px-4 py-3 font-semibold text-slate-700">{del.deliveryPartner}</td>
+                                        <td className="px-4 py-3 text-slate-500">{del.contactNumber || '-'}</td>
+                                        <td className="px-4 py-3">
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                                {del.status}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3 text-right">
+                                            <button
+                                                type="button"
+                                                onClick={() => setActiveDelivery(del)}
+                                                className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] cursor-pointer"
+                                            >
+                                                Manage
+                                            </button>
                                         </td>
                                     </tr>
                                 ))}

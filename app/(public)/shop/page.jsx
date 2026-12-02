@@ -582,7 +582,7 @@ function ShopContent() {
 
     return (
         <div className="min-h-[70vh]">
-            <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 py-6">
+            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-6">
                 {/* Top Search & Sort Bar */}
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
                     <div>

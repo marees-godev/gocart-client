@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useSelector, useDispatch } from 'react-redux'
 import {
@@ -31,7 +32,13 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
 
     const [dropdownOpen, setDropdownOpen] = useState(false)
     const [gstinModalOpen, setGstinModalOpen] = useState(false)
+    const [avatarError, setAvatarError] = useState(false)
     const dropdownRef = useRef(null)
+    const avatarSrc = !avatarError ? (user?.avatarUrl || user?.avatar || null) : null
+
+    useEffect(() => {
+        setAvatarError(false)
+    }, [user?.avatarUrl, user?.avatar])
 
     // Close profile dropdown on outside click
     useEffect(() => {
@@ -150,8 +157,20 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                             aria-expanded={dropdownOpen}
                             aria-haspopup="true"
                         >
-                            <div className="size-6 rounded-lg bg-amber-600/10 text-amber-700 flex items-center justify-center font-bold text-xs">
-                                <User size={14} />
+                            <div className="size-6 rounded-lg bg-amber-600/10 text-amber-700 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                                {avatarSrc ? (
+                                    <Image
+                                        src={avatarSrc}
+                                        alt={partnerName}
+                                        width={24}
+                                        height={24}
+                                        unoptimized
+                                        onError={() => setAvatarError(true)}
+                                        className="w-full h-full object-cover"
+                                    />
+                                ) : (
+                                    <User size={14} />
+                                )}
                             </div>
                             <span className="font-semibold text-xs max-w-[140px] truncate text-slate-800">
                                 {partnerName}
@@ -169,13 +188,32 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                             <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                                 {/* Carrier Profile Header */}
                                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
-                                    <p className="font-bold text-xs text-slate-800 truncate">{partnerName}</p>
-                                    <p className="text-[11px] text-slate-500 truncate">{user?.email || profile?.email}</p>
-                                    {partnerId && (
-                                        <p className="text-[9px] font-mono text-slate-400 truncate mt-0.5">
-                                            ID: {partnerId}
-                                        </p>
-                                    )}
+                                    <div className="flex items-center gap-3">
+                                        <div className="size-9 rounded-xl bg-amber-600/10 text-amber-700 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200/80">
+                                            {avatarSrc ? (
+                                                <Image
+                                                    src={avatarSrc}
+                                                    alt={partnerName}
+                                                    width={36}
+                                                    height={36}
+                                                    unoptimized
+                                                    onError={() => setAvatarError(true)}
+                                                    className="w-full h-full object-cover"
+                                                />
+                                            ) : (
+                                                <User size={16} />
+                                            )}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-bold text-xs text-slate-800 truncate">{partnerName}</p>
+                                            <p className="text-[11px] text-slate-500 truncate">{user?.email || profile?.email}</p>
+                                            {partnerId && (
+                                                <p className="text-[9px] font-mono text-slate-400 truncate mt-0.5">
+                                                    ID: {partnerId}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
                                     <div className="mt-2 flex items-center gap-1.5">
                                         <span
                                             className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${

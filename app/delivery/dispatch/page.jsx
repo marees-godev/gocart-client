@@ -21,6 +21,7 @@ import { graphqlRequest } from '@/lib/apiClient'
 import {
     GET_DELIVERY_BY_ORDER_QUERY,
     GET_DELIVERY_BY_TRACKING_QUERY,
+    GET_DELIVERIES_QUERY,
     CREATE_DELIVERY_MUTATION,
     UPDATE_DELIVERY_STATUS_MUTATION,
     CANCEL_DELIVERY_MUTATION
@@ -58,6 +59,26 @@ export default function DeliveryDispatchPage() {
     const [isCreating, setIsCreating] = useState(false)
     const [lookingUpOrder, setLookingUpOrder] = useState(false)
     const [lookedUpOrder, setLookedUpOrder] = useState(null)
+    const [deliveriesQueue, setDeliveriesQueue] = useState([])
+    const [loadingQueue, setLoadingQueue] = useState(true)
+
+    const fetchDeliveriesQueue = async () => {
+        setLoadingQueue(true)
+        try {
+            const res = await graphqlRequest(GET_DELIVERIES_QUERY, { limit: 30, offset: 0 })
+            if (Array.isArray(res?.deliveries?.deliveries)) {
+                setDeliveriesQueue(res.deliveries.deliveries)
+            }
+        } catch {
+            // silent fallback
+        } finally {
+            setLoadingQueue(false)
+        }
+    }
+
+    React.useEffect(() => {
+        fetchDeliveriesQueue()
+    }, [])
 
     const handleLookupOrderForDispatch = async () => {
         const oid = createForm.orderId.trim()
@@ -449,6 +470,50 @@ export default function DeliveryDispatchPage() {
                     </p>
                 </div>
             )}
+
+            {/* Assigned Deliveries Queue */}
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 className="text-sm font-bold text-slate-800">All Assigned Deliveries ({deliveriesQueue.length})</h3>
+                        <p className="text-xs text-slate-500">Click any shipment below to load it into the dispatch console above.</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={fetchDeliveriesQueue}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <RefreshCw size={12} /> Refresh
+                    </button>
+                </div>
+                {loadingQueue ? (
+                    <p className="text-xs text-slate-400 py-6 text-center">Loading deliveries...</p>
+                ) : deliveriesQueue.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-6 text-center">No deliveries assigned yet.</p>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {deliveriesQueue.map((del) => (
+                            <button
+                                key={del.id}
+                                type="button"
+                                onClick={() => setActiveDelivery(del)}
+                                className={`text-left p-3.5 rounded-2xl border transition cursor-pointer ${
+                                    activeDelivery?.id === del.id
+                                        ? 'border-amber-500 bg-amber-50/60'
+                                        : 'border-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <span className="font-mono font-bold text-xs text-slate-800">{del.trackingNumber || del.id.slice(0, 8)}</span>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">{del.status}</span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-1 font-mono">Order: {del.orderId?.slice(0, 12)}...</p>
+                                <p className="text-[11px] text-slate-400 mt-0.5">{del.contactNumber || 'No phone'}</p>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
 
             {/* CREATE DISPATCH MODAL */}
             {createModal && (

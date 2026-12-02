@@ -61,7 +61,7 @@ const loadRazorpayScript = () => {
     });
 };
 
-const OrderSummary = ({ totalPrice, items = [] }) => {
+const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     const { formatPrice, code = 'INR' } = useCurrency();
     const currencyCode = code;
 
@@ -227,6 +227,22 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
             return;
         }
 
+        const orderSnapshot = {
+            items: (items || []).map(it => ({
+                id: it.id || it.productId,
+                name: it.name,
+                category: it.category,
+                price: Number(it.price) || 0,
+                quantity: Number(it.quantity) || 1,
+                image: (Array.isArray(it.images) && it.images[0]) || it.imageUrl || it.image || null,
+            })),
+            paymentMethod,
+            totalAmount: finalTotal,
+            shippingAddress: selectedAddress,
+            deliveryPartner: DELIVERY_PARTNERS.find(p => p.id === selectedDeliveryPartner) || DELIVERY_PARTNERS[0],
+        };
+
+        let createdOrder = null;
         setIsSubmitting(true);
         const loadingToastId = toast.loading('Creating order...');
 
@@ -260,7 +276,7 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
 
             // 1. Create authoritative order on backend
             const createOrderRes = await graphqlRequest(CREATE_ORDER_MUTATION, { input: orderInput });
-            const createdOrder = createOrderRes?.createOrder;
+            createdOrder = createOrderRes?.createOrder;
 
             if (!createdOrder?.id) {
                 throw new Error('Order creation did not return a valid order ID');
@@ -292,7 +308,15 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
                         await graphqlRequest(CLEAR_CART_MUTATION, { userId: userId ? String(userId) : undefined });
                     } catch {}
                     toast.success(`Order placed successfully! Order #${createdOrder.orderNumber || createdOrder.id.slice(0, 8)}`);
-                    router.push('/orders');
+                    if (onOrderComplete) {
+                        onOrderComplete({
+                            status: 'success',
+                            order: createdOrder,
+                            ...orderSnapshot,
+                        });
+                    } else {
+                        router.push('/orders');
+                    }
                 } else {
                     throw new Error('Failed to confirm Cash on Delivery payment');
                 }
@@ -354,20 +378,52 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
                                     await graphqlRequest(CLEAR_CART_MUTATION, { userId: userId ? String(userId) : undefined });
                                 } catch {}
                                 toast.success('Payment verified! Order placed successfully.');
-                                router.push('/orders');
+                                if (onOrderComplete) {
+                                    onOrderComplete({
+                                        status: 'success',
+                                        order: createdOrder,
+                                        ...orderSnapshot,
+                                    });
+                                } else {
+                                    router.push('/orders');
+                                }
                             } else {
-                                toast.error(payRes?.processPayment?.failureReason || 'Payment processing failed');
+                                const errMsg = payRes?.processPayment?.failureReason || 'Payment processing failed';
+                                toast.error(errMsg);
+                                onOrderComplete?.({
+                                    status: 'error',
+                                    message: errMsg,
+                                    order: createdOrder,
+                                    ...orderSnapshot,
+                                });
                             }
                         } catch (err) {
                             toast.dismiss(verifyToastId);
                             console.error('Razorpay processPayment error:', err);
-                            toast.error(err.message || 'Payment confirmation failed');
+                            const errMsg = err.message || 'Payment confirmation failed';
+                            toast.error(errMsg);
+                            onOrderComplete?.({
+                                status: 'error',
+                                message: errMsg,
+                                order: createdOrder,
+                                ...orderSnapshot,
+                            });
                         }
                     },
                     modal: {
                         ondismiss: function () {
-                            toast('Payment window closed. You can complete payment anytime from My Orders.', { icon: 'ℹ️' });
-                            router.push('/orders');
+                            const msg = 'Payment window was closed before completion. You can complete payment anytime from My Orders.';
+                            toast(msg, { icon: 'ℹ️' });
+                            if (onOrderComplete) {
+                                onOrderComplete({
+                                    status: 'pending',
+                                    message: msg,
+                                    order: createdOrder,
+                                    ...orderSnapshot,
+                                });
+                            } else {
+                                router.push('/orders');
+                            }
                         }
                     }
                 };
@@ -377,13 +433,26 @@ const OrderSummary = ({ totalPrice, items = [] }) => {
                     const desc = resp.error?.description || resp.error?.reason || 'Transaction declined';
                     console.error('Razorpay payment failed:', resp.error);
                     toast.error(`Razorpay: ${desc}`);
+                    onOrderComplete?.({
+                        status: 'error',
+                        message: `Payment failed: ${desc}`,
+                        order: createdOrder,
+                        ...orderSnapshot,
+                    });
                 });
                 rzp.open();
             }
         } catch (error) {
             toast.dismiss(loadingToastId);
             console.error('Checkout error:', error);
-            toast.error(error.message || 'Failed to complete order. Please try again.');
+            const errMsg = error.message || 'Failed to complete order. Please try again.';
+            toast.error(errMsg);
+            onOrderComplete?.({
+                status: 'error',
+                message: errMsg,
+                order: createdOrder,
+                ...orderSnapshot,
+            });
         } finally {
             setIsSubmitting(false);
         }

@@ -35,7 +35,7 @@ export default function PromoBanner() {
     const pad = (n) => String(n).padStart(2, '0')
 
     return (
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-8 lg:px-10 my-14 sm:my-20 select-none">
+        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-14 sm:my-20 select-none">
             <div className="relative bg-gradient-to-r from-slate-950 via-emerald-950 to-slate-900 text-white rounded-3xl p-8 sm:p-12 overflow-hidden shadow-2xl border border-emerald-900/60">
                 {/* Background Ambient Glow */}
                 <div className="absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />

@@ -1,6 +1,7 @@
 'use client'
 import React, { useState, useRef, useEffect } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useSelector, useDispatch } from "react-redux"
 import {
@@ -24,7 +25,13 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
     const dispatch = useDispatch()
     const user = useSelector((state) => state.auth.user)
     const [dropdownOpen, setDropdownOpen] = useState(false)
+    const [avatarError, setAvatarError] = useState(false)
     const dropdownRef = useRef(null)
+    const avatarSrc = !avatarError ? (user?.avatarUrl || user?.avatar || null) : null
+
+    useEffect(() => {
+        setAvatarError(false)
+    }, [user?.avatarUrl, user?.avatar])
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -61,15 +68,14 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                 </Link>
 
                 <div className="hidden md:flex items-center gap-2 pl-4 border-l border-slate-200">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
-                        (approvalStatus === 'APPROVED' || approvalStatus === 'approved')
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${(approvalStatus === 'APPROVED' || approvalStatus === 'approved')
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : (approvalStatus === 'DRAFT' || approvalStatus === 'draft')
-                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : (approvalStatus === 'REJECTED' || approvalStatus === 'rejected')
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-blue-50 text-blue-700 border border-blue-200'
-                    }`}>
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : (approvalStatus === 'REJECTED' || approvalStatus === 'rejected')
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }`}>
                         {approvalStatus === 'APPROVED' ? '● Live Store' : `Status: ${approvalStatus}`}
                     </span>
                 </div>
@@ -95,36 +101,64 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                         aria-expanded={dropdownOpen}
                         aria-haspopup="true"
                     >
-                        <div className="size-6 rounded-lg bg-green-600/10 text-green-700 flex items-center justify-center font-bold text-xs">
-                            <User size={14} />
+                        <div className="size-6 rounded-lg bg-green-600/10 text-green-700 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                            {avatarSrc ? (
+                                <Image
+                                    src={avatarSrc}
+                                    alt={user?.name || storeInfo?.name || "Merchant"}
+                                    width={24}
+                                    height={24}
+                                    unoptimized
+                                    onError={() => setAvatarError(true)}
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <User size={14} />
+                            )}
                         </div>
                         <span className="font-semibold text-xs max-w-[140px] truncate text-slate-800">
                             {user?.name || storeInfo?.name || "Merchant"}
                         </span>
                         <ChevronDown
                             size={14}
-                            className={`text-slate-400 group-hover:text-slate-600 transition-transform duration-200 ${
-                                dropdownOpen ? 'rotate-180' : ''
-                            }`}
+                            className={`text-slate-400 group-hover:text-slate-600 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''
+                                }`}
                         />
                     </button>
 
                     {dropdownOpen && (
                         <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
-                                <p className="font-bold text-xs text-slate-800 truncate">
-                                    {user?.name || storeInfo?.name || "Merchant"}
-                                </p>
-                                {(user?.email || storeInfo?.businessEmail) && (
-                                    <p className="text-[11px] text-slate-500 truncate">
-                                        {user?.email || storeInfo?.businessEmail}
+                            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl flex items-center gap-3">
+                                <div className="size-9 rounded-xl bg-green-600/10 text-green-700 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200/80">
+                                    {avatarSrc ? (
+                                        <Image
+                                            src={avatarSrc}
+                                            alt={user?.name || storeInfo?.name || "Merchant"}
+                                            width={36}
+                                            height={36}
+                                            unoptimized
+                                            onError={() => setAvatarError(true)}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        <User size={16} />
+                                    )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-bold text-xs text-slate-800 truncate">
+                                        {user?.name || storeInfo?.name || "Merchant"}
                                     </p>
-                                )}
-                                {storeInfo?.name && (
-                                    <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                                        Store: {storeInfo.name}
-                                    </p>
-                                )}
+                                    {(user?.email || storeInfo?.businessEmail) && (
+                                        <p className="text-[11px] text-slate-500 truncate">
+                                            {user?.email || storeInfo?.businessEmail}
+                                        </p>
+                                    )}
+                                    {storeInfo?.name && (
+                                        <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                                            Store: {storeInfo.name}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="p-1 space-y-0.5 text-xs">
@@ -203,4 +237,4 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
     )
 }
 
-export default StoreNavbar
+export default StoreNavbar

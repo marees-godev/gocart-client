@@ -32,6 +32,7 @@ import { assets } from '@/assets/assets'
 import toast from 'react-hot-toast'
 import { useDialog } from '@/components/DialogProvider'
 import AddressModal, { resolveUserId } from '@/components/AddressModal'
+import ImageCropModal from '@/components/ImageCropModal'
 import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
 import { useDispatch, useSelector } from 'react-redux'
 import {
@@ -56,6 +57,8 @@ import {
 import {
     CHANGE_PASSWORD_MUTATION
 } from '@/lib/graphql/auth'
+import { GET_USER_STORE_QUERY } from '@/lib/graphql/store'
+import { GET_DELIVERY_PARTNER_PROFILE_QUERY } from '@/lib/graphql/delivery'
 import { setAuth } from '@/lib/features/auth/authSlice'
 
 // Helper to compress and downscale user avatar images on client before storing/uploading
@@ -109,49 +112,89 @@ export default function ProfilePage() {
     const [activeTab, setActiveTab] = useState('profile') // 'profile' | 'addresses' | 'security' | 'preferences'
     const [showAddressModal, setShowAddressModal] = useState(false)
     const [editingAddress, setEditingAddress] = useState(null)
+    const [cropAvatarFile, setCropAvatarFile] = useState(null)
 
     // Addresses state from backend
     const [addresses, setAddressesList] = useState([])
     const [loadingAddresses, setLoadingAddresses] = useState(true)
     const [actionId, setActionId] = useState(null) // for showing spinner on specific delete/default actions
+    const [userStore, setUserStore] = useState(null)
+    const [deliveryPartner, setDeliveryPartner] = useState(null)
 
-    // Profile form state (Initialized cleanly without any placeholder name)
-    const [profileData, setProfileData] = useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const cached = JSON.parse(localStorage.getItem('user') || '{}')
-                const dedicatedAvatar = cached?.id ? localStorage.getItem(`user_avatar_${cached.id}`) : null
-                const effectiveAvatar = cached.avatarUrl || cached.avatar || dedicatedAvatar || null
-                if (cached && (cached.email || cached.firstName || cached.name)) {
-                    const parts = (cached.name || '').trim().split(' ')
-                    return {
-                        firstName: cached.firstName || parts[0] || '',
-                        lastName: cached.lastName || parts.slice(1).join(' ') || '',
-                        email: cached.email || '',
-                        phone: cached.phone || '',
-                        gender: cached.gender === 'female' || cached.gender === 'others' ? cached.gender : 'male',
-                        dob: (cached.dateOfBirth || cached.dob || '').split('T')[0],
-                        bio: cached.bio || '',
-                        avatar: effectiveAvatar,
-                        memberSince: cached.createdAt
-                            ? new Date(cached.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-                            : ''
-                    }
-                }
-            } catch {}
-        }
-        return {
-            firstName: '',
-            lastName: '',
-            email: '',
-            phone: '',
-            gender: 'male',
-            dob: '',
-            bio: '',
-            avatar: null,
-            memberSince: ''
-        }
+    useEffect(() => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+        if (!token) return
+
+        let tokenRole = ''
+        try {
+            const base64Url = token.split('.')[1]
+            if (base64Url) {
+                const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
+                tokenRole = String(payload.role || '').toUpperCase()
+            }
+        } catch {}
+
+        const effectiveRole = tokenRole || String(reduxUser?.role || '').toUpperCase()
+        if (!effectiveRole) return
+
+        const canQueryStore = effectiveRole === 'MERCHANT' || effectiveRole === 'SELLER'
+        const canQueryDelivery = effectiveRole === 'DELIVERY_PARTNER'
+
+        if (!canQueryStore && !canQueryDelivery) return
+
+        let cancelled = false
+        Promise.allSettled([
+            canQueryStore ? graphqlRequest(GET_USER_STORE_QUERY) : Promise.resolve(null),
+            canQueryDelivery ? graphqlRequest(GET_DELIVERY_PARTNER_PROFILE_QUERY) : Promise.resolve(null),
+        ]).then(([storeRes, delRes]) => {
+            if (cancelled) return
+            if (storeRes.status === 'fulfilled' && storeRes.value?.myStore?.id) {
+                setUserStore(storeRes.value.myStore)
+            }
+            if (delRes.status === 'fulfilled' && delRes.value?.deliveryPartnerProfile?.id) {
+                setDeliveryPartner(delRes.value.deliveryPartnerProfile)
+            }
+        })
+        return () => { cancelled = true }
+    }, [effectiveUserId, reduxUser?.role])
+
+    // Profile form state (SSR-safe defaults; localStorage hydrated after mount to avoid hydration mismatch)
+    const [profileData, setProfileData] = useState({
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        gender: 'male',
+        dob: '',
+        bio: '',
+        avatar: null,
+        memberSince: ''
     })
+
+    useEffect(() => {
+        try {
+            const cached = JSON.parse(localStorage.getItem('user') || '{}')
+            const dedicatedAvatar = cached?.id ? localStorage.getItem(`user_avatar_${cached.id}`) : null
+            const effectiveAvatar = cached.avatarUrl || cached.avatar || dedicatedAvatar || null
+            if (cached && (cached.email || cached.firstName || cached.name)) {
+                const parts = (cached.name || '').trim().split(' ')
+                setProfileData(prev => ({
+                    ...prev,
+                    firstName: prev.firstName || cached.firstName || parts[0] || '',
+                    lastName: prev.lastName || cached.lastName || parts.slice(1).join(' ') || '',
+                    email: prev.email || cached.email || '',
+                    phone: prev.phone || cached.phone || '',
+                    gender: cached.gender === 'female' || cached.gender === 'others' ? cached.gender : prev.gender,
+                    dob: prev.dob || (cached.dateOfBirth || cached.dob || '').split('T')[0],
+                    bio: prev.bio || cached.bio || '',
+                    avatar: prev.avatar || effectiveAvatar,
+                    memberSince: prev.memberSince || (cached.createdAt
+                        ? new Date(cached.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                        : '')
+                }))
+            }
+        } catch {}
+    }, [])
 
     const [loadingProfile, setLoadingProfile] = useState(true)
     const [savingProfile, setSavingProfile] = useState(false)
@@ -341,9 +384,10 @@ export default function ProfilePage() {
         setProfileData((prev) => ({ ...prev, [name]: value }))
     }
 
-    const handleAvatarChange = async (e) => {
+    const handleAvatarChange = (e) => {
         const file = e.target.files?.[0]
         if (!file) return
+        e.target.value = ''
 
         if (!file.type.startsWith('image/')) {
             toast.error('Please select an image file')
@@ -360,6 +404,13 @@ export default function ProfilePage() {
             toast.error('Please log in to update your profile photo')
             return
         }
+
+        setCropAvatarFile(file)
+    }
+
+    const saveAvatarFile = async (file) => {
+        const targetUserId = effectiveUserId || reduxUser?.id
+        if (!file || !targetUserId) return
 
         setUploadingAvatar(true)
         const toastId = toast.loading('Saving profile picture...')
@@ -431,9 +482,6 @@ export default function ProfilePage() {
             toast.error('Failed to update profile picture', { id: toastId })
         } finally {
             setUploadingAvatar(false)
-            if (e.target) {
-                e.target.value = ''
-            }
         }
     }
 
@@ -713,7 +761,7 @@ export default function ProfilePage() {
 
     return (
         <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-7xl mx-auto space-y-8">
+            <div className="w-full px-2 sm:px-6 lg:px-10 xl:px-14 space-y-8">
                 
                 {/* 1. Profile Hero Header Banner */}
                 {loadingProfile && !profileData.firstName && !profileData.email ? (
@@ -916,19 +964,104 @@ export default function ProfilePage() {
                             </button>
                         </div>
 
-                        {/* Quick link to Seller Store Creation */}
-                        <div className="hidden lg:block bg-gradient-to-br from-green-600 to-emerald-700 text-white p-5 rounded-2xl shadow-sm space-y-3">
-                            <h3 className="font-semibold text-lg">Become a Seller</h3>
-                            <p className="text-xs text-green-100 leading-relaxed">
-                                Open your own storefront on GoCart and start selling your products today.
-                            </p>
-                            <Link
-                                href="/create-store"
-                                className="inline-block w-full text-center py-2 px-4 bg-white text-green-800 font-medium text-xs rounded-xl shadow hover:bg-green-50 transition"
-                            >
-                                Create Your Store
-                            </Link>
-                        </div>
+                        {/* Dynamic Seller Store Banner */}
+                        {(() => {
+                            const storeApproval = String(userStore?.approvalStatus || '').toUpperCase()
+                            if (userStore?.id) {
+                                const isApproved = storeApproval === 'APPROVED'
+                                const isPending = storeApproval === 'PENDING'
+                                return (
+                                    <div className="hidden lg:block bg-gradient-to-br from-emerald-700 to-slate-900 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="font-semibold text-base truncate">
+                                                {isApproved ? 'Your Store is Live' : isPending ? 'Store Under Review' : 'Complete Your Store'}
+                                            </h3>
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/15 text-emerald-100 shrink-0">
+                                                {storeApproval || 'DRAFT'}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-emerald-100/90 leading-relaxed">
+                                            {isApproved
+                                                ? `${userStore.name} is active. Manage products, fulfill orders, and view analytics.`
+                                                : isPending
+                                                ? `${userStore.name} is awaiting admin approval. You can manage your catalog in the meantime.`
+                                                : `Finish setting up ${userStore.name || 'your store'} and submit it for review.`}
+                                        </p>
+                                        <Link
+                                            href="/store"
+                                            className="inline-block w-full text-center py-2 px-4 bg-white text-emerald-900 font-semibold text-xs rounded-xl shadow hover:bg-emerald-50 transition"
+                                        >
+                                            {isApproved ? 'Open Seller Portal' : isPending ? 'View Store Status' : 'Continue Store Setup'}
+                                        </Link>
+                                    </div>
+                                )
+                            }
+                            return (
+                                <div className="hidden lg:block bg-gradient-to-br from-green-600 to-emerald-700 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                    <h3 className="font-semibold text-lg">Become a Seller</h3>
+                                    <p className="text-xs text-green-100 leading-relaxed">
+                                        Open your own storefront on GoCart and start selling your products today.
+                                    </p>
+                                    <Link
+                                        href="/create-store"
+                                        className="inline-block w-full text-center py-2 px-4 bg-white text-green-800 font-medium text-xs rounded-xl shadow hover:bg-green-50 transition"
+                                    >
+                                        Create Your Store
+                                    </Link>
+                                </div>
+                            )
+                        })()}
+
+                        {/* Dynamic Delivery Partner Banner */}
+                        {(() => {
+                            const isPartner = Boolean(deliveryPartner?.id) || reduxUser?.role === 'DELIVERY_PARTNER'
+                            const delApproval = String(deliveryPartner?.approvalStatus || '').toUpperCase()
+                            if (isPartner) {
+                                const isApproved = delApproval === 'APPROVED'
+                                const isPending = delApproval === 'PENDING'
+                                return (
+                                    <div className="hidden lg:block bg-gradient-to-br from-amber-600 to-slate-900 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="font-semibold text-base truncate">
+                                                {isApproved ? 'Delivery Partner Hub' : isPending ? 'Carrier Under Review' : 'Delivery Portal'}
+                                            </h3>
+                                            {delApproval && (
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/15 text-amber-100 shrink-0">
+                                                    {delApproval}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-xs text-amber-100/90 leading-relaxed">
+                                            {isApproved
+                                                ? `${deliveryPartner?.companyName || 'Your carrier account'} is verified. Manage dispatches, warehouses, and return pickups.`
+                                                : isPending
+                                                ? 'Your delivery partner application is under review. Check your portal for updates.'
+                                                : 'Manage your carrier credentials, dispatch routes, and compliance status.'}
+                                        </p>
+                                        <Link
+                                            href="/delivery"
+                                            className="inline-block w-full text-center py-2 px-4 bg-white text-amber-900 font-semibold text-xs rounded-xl shadow hover:bg-amber-50 transition"
+                                        >
+                                            Open Delivery Portal
+                                        </Link>
+                                    </div>
+                                )
+                            }
+                            return (
+                                <div className="hidden lg:block bg-gradient-to-br from-amber-500 to-orange-600 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                    <h3 className="font-semibold text-lg">Become a Delivery Partner</h3>
+                                    <p className="text-xs text-amber-50 leading-relaxed">
+                                        Join GoCart Logistics to handle dispatches, manage pickup hubs, and earn per delivery.
+                                    </p>
+                                    <Link
+                                        href="/delivery/login"
+                                        className="inline-block w-full text-center py-2 px-4 bg-white text-amber-900 font-semibold text-xs rounded-xl shadow hover:bg-amber-50 transition"
+                                    >
+                                        Join as Delivery Partner
+                                    </Link>
+                                </div>
+                            )
+                        })()}
                     </div>
 
                     {/* Content Panel Area */}
@@ -1529,6 +1662,21 @@ export default function ProfilePage() {
                     editAddress={editingAddress}
                     userId={effectiveUserId}
                     onSuccess={handleAddressSaved}
+                />
+            )}
+
+            {cropAvatarFile && (
+                <ImageCropModal
+                    file={cropAvatarFile}
+                    title="Crop Profile Picture"
+                    shape="circle"
+                    aspect={1}
+                    outputWidth={400}
+                    onCancel={() => setCropAvatarFile(null)}
+                    onCrop={(croppedFile) => {
+                        setCropAvatarFile(null)
+                        saveAvatarFile(croppedFile)
+                    }}
                 />
             )}
         </div>

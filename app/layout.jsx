@@ -3,7 +3,7 @@ import { Toaster } from "react-hot-toast";
 import StoreProvider from "@/app/StoreProvider";
 import "./globals.css";
 
-const outfit = Outfit({ subsets: ["latin"], weight: ["400", "500", "600"] });
+const outfit = Outfit({ subsets: ["latin"] });
 
 export const metadata = {
     title: "GoCart. - Shop smarter",
