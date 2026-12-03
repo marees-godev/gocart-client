@@ -110,19 +110,26 @@ export default function MerchantPortalLanding() {
 
     return (
         <div className="min-h-screen bg-slate-50/50 py-12 px-4 sm:px-6 lg:px-8">
-            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 space-y-16">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
                 
                 {/* Hero Section */}
-                <div className="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-green-950 p-8 sm:p-14 text-white shadow-xl overflow-hidden">
-                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-green-500/20 rounded-full blur-3xl pointer-events-none" />
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+                <div className="relative rounded-3xl bg-gradient-to-bl from-green-800 via-neutral-950 to-black p-6 sm:p-8 text-white shadow-lg border border-green-700/40 overflow-hidden">
+                    <div
+                        className="absolute inset-0 opacity-30 pointer-events-none"
+                        style={{
+                            backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(34,197,94,0.22) 1px, transparent 0)',
+                            backgroundSize: '24px 24px',
+                        }}
+                    />
+                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-green-600/20 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-green-500/15 rounded-full blur-3xl pointer-events-none" />
 
                     <div className="relative max-w-2xl space-y-6">
-                        <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-300 border border-green-400/30">
+                        <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold bg-green-600 text-white shadow-2xs">
                             <Sparkles size={14} /> GoCart Merchant Network
                         </span>
                         
-                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
+                        <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight text-white">
                             Grow your business with the <span className="text-green-400">GoCart Seller Hub</span>.
                         </h1>
 

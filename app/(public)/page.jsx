@@ -11,7 +11,7 @@ import Newsletter from "@/components/Newsletter"
 
 export default function Home() {
     return (
-        <div className="space-y-6 sm:space-y-12 pb-12">
+        <div className="space-y-6 sm:space-y-8 pb-10">
             <Hero />
             <TrustBar />
             <LatestProducts />

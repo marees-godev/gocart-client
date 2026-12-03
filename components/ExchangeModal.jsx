@@ -124,8 +124,14 @@ export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+            onClick={onClose}
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4"
+            >
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
                         <RefreshCw size={18} className="text-emerald-600" /> Device Exchange Estimator

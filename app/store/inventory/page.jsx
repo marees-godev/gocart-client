@@ -301,9 +301,10 @@ export default function StoreInventoryPage() {
             totalAvailable += avail
             totalReserved += reserved
 
-            if (avail === 0) {
+            if (avail <= 0) {
                 outOfStockCount++
-            } else if (avail <= threshold) {
+            }
+            if (avail <= threshold) {
                 lowStockCount++
             }
         }
@@ -337,8 +338,8 @@ export default function StoreInventoryPage() {
             const avail = row.inv.availableQuantity || 0
             const threshold = row.inv.lowStockThreshold || 5
 
-            if (statusFilter === "OUT_OF_STOCK") return avail === 0
-            if (statusFilter === "LOW_STOCK") return avail > 0 && avail <= threshold
+            if (statusFilter === "OUT_OF_STOCK") return avail <= 0
+            if (statusFilter === "LOW_STOCK") return avail <= threshold
             if (statusFilter === "IN_STOCK") return avail > threshold
 
             return true
@@ -424,7 +425,11 @@ export default function StoreInventoryPage() {
                     <p className="text-2xl sm:text-3xl font-bold text-rose-600">
                         {metrics.lowStockCount}
                     </p>
-                    <p className="text-xs text-slate-500 mt-1">At or below threshold</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                        {metrics.outOfStockCount > 0
+                            ? `At or below threshold (${metrics.outOfStockCount} out of stock)`
+                            : 'At or below threshold'}
+                    </p>
                 </div>
 
                 <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
@@ -637,8 +642,14 @@ export default function StoreInventoryPage() {
 
             {/* Restock Modal */}
             {restockModalItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in"
+                    onClick={() => setRestockModalItem(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+                    >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
                                 <PlusCircle className="text-emerald-600 size-5" /> Restock Inventory
@@ -717,8 +728,14 @@ export default function StoreInventoryPage() {
 
             {/* Set Stock / Adjust Modal */}
             {adjustModalItem && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in"
+                    onClick={() => setAdjustModalItem(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+                    >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
                                 <SlidersHorizontal className="text-slate-800 size-5" /> Set Authoritative Stock

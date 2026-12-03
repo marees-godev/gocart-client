@@ -17,10 +17,13 @@ import {
     ArrowLeftRight,
     Tag,
     DollarSign,
-    Save
+    Save,
+    Search,
+    ImagePlus
 } from "lucide-react"
 import Loading from "@/components/Loading"
 import { graphqlRequest } from "@/lib/apiClient"
+import { tryPresignedStoreUpload, isPersistentImageUrl } from "@/lib/imageUpload"
 import {
     GET_PRODUCTS_QUERY,
     UPDATE_PRODUCT_MUTATION,
@@ -42,7 +45,7 @@ const PRODUCT_STATUSES = [
 ]
 
 export default function StoreManageProducts() {
-    const { formatPrice } = useCurrency()
+    const { formatPrice, symbol } = useCurrency()
     const { storeInfo } = useStore()
     const { confirm: confirmDialog } = useDialog()
 
@@ -51,17 +54,22 @@ export default function StoreManageProducts() {
     const [products, setProducts] = useState([])
     const [categories, setCategories] = useState([])
     const [deletingId, setDeletingId] = useState(null)
+    const [searchFilter, setSearchFilter] = useState('')
+    const [statusFilter, setStatusFilter] = useState('')
 
     // Edit Product Modal State
     const [editingProduct, setEditingProduct] = useState(null)
+    const [editImageFile, setEditImageFile] = useState(null)
     const [editForm, setEditForm] = useState({
         name: '',
+        brand: '',
         description: '',
         price: '',
         mrp: '',
         tax: '',
         weight: '',
         status: 'PUBLISHED',
+        imageUrl: '',
         isExchangeEligible: false,
         maxExchangeDiscount: '',
         categoryId: ''
@@ -92,7 +100,7 @@ export default function StoreManageProducts() {
         }
     }
 
-    const fetchProducts = async () => {
+    const fetchProducts = async (searchOverride = searchFilter, statusOverride = statusFilter) => {
         if (!storeInfo?.id) {
             setLoading(false)
             setRefreshing(false)
@@ -102,6 +110,8 @@ export default function StoreManageProducts() {
         try {
             const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
                 storeId: storeInfo.id,
+                search: searchOverride.trim() || undefined,
+                status: statusOverride || undefined,
                 limit: 100
             })
             if (data?.products?.products) {
@@ -121,10 +131,16 @@ export default function StoreManageProducts() {
     }
 
     useEffect(() => {
-        fetchProducts()
         fetchCategories()
         fetchReports()
     }, [storeInfo?.id])
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchProducts(searchFilter, statusFilter)
+        }, searchFilter ? 250 : 0)
+        return () => clearTimeout(timer)
+    }, [storeInfo?.id, searchFilter, statusFilter])
 
     const handleRefresh = () => {
         setRefreshing(true)
@@ -133,14 +149,17 @@ export default function StoreManageProducts() {
 
     const openEditModal = (product) => {
         setEditingProduct(product)
+        setEditImageFile(null)
         setEditForm({
             name: product.name || '',
+            brand: product.brand || '',
             description: product.description || '',
             price: product.price?.toString() || '',
             mrp: product.mrp?.toString() || '',
             tax: (product.tax ?? '0.00').toString(),
             weight: (product.weight ?? '0.50').toString(),
             status: product.status || 'PUBLISHED',
+            imageUrl: product.imageUrl || (Array.isArray(product.images) && product.images[0]) || '',
             isExchangeEligible: Boolean(product.isExchangeEligible),
             maxExchangeDiscount: (product.maxExchangeDiscount ?? '0.00').toString(),
             categoryId: product.categoryId || ''
@@ -173,6 +192,7 @@ export default function StoreManageProducts() {
 
         const input = {
             name: editForm.name.trim(),
+            brand: editForm.brand.trim() || null,
             description: editForm.description.trim() || null,
             price: parseFloat(editForm.price),
             mrp: parseFloat(editForm.mrp),
@@ -182,6 +202,23 @@ export default function StoreManageProducts() {
             isExchangeEligible: Boolean(editForm.isExchangeEligible),
             maxExchangeDiscount: editForm.isExchangeEligible ? (parseFloat(editForm.maxExchangeDiscount) || 0) : 0,
             categoryId: editForm.categoryId || undefined
+        }
+
+        if (editImageFile) {
+            try {
+                const publicUrl = await tryPresignedStoreUpload(editImageFile, 'product')
+                if (publicUrl) {
+                    input.imageUrl = publicUrl
+                } else {
+                    input.imagesUpload = [editImageFile]
+                }
+            } catch (uploadErr) {
+                toast.error(uploadErr.message || 'Invalid image file', { id: toastId })
+                setIsSavingEdit(false)
+                return
+            }
+        } else if (isPersistentImageUrl(editForm.imageUrl)) {
+            input.imageUrl = editForm.imageUrl.trim()
         }
 
         try {
@@ -292,6 +329,30 @@ export default function StoreManageProducts() {
                         <Plus size={16} /> Add Product
                     </Link>
                 </div>
+            </div>
+
+            {/* Backend Search & Status Filter Bar */}
+            <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                        type="text"
+                        value={searchFilter}
+                        onChange={(e) => setSearchFilter(e.target.value)}
+                        placeholder="Search store products by name, SKU, or brand..."
+                        className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:border-emerald-500 outline-none"
+                    />
+                </div>
+                <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 focus:border-emerald-500 outline-none cursor-pointer"
+                >
+                    <option value="">All Statuses</option>
+                    {PRODUCT_STATUSES.map(s => (
+                        <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                </select>
             </div>
 
             {products.length === 0 ? (
@@ -447,8 +508,14 @@ export default function StoreManageProducts() {
 
             {/* Edit Product Modal */}
             {editingProduct && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in">
-                    <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-in fade-in"
+                    onClick={() => setEditingProduct(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6"
+                    >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <div>
                                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -481,6 +548,52 @@ export default function StoreManageProducts() {
                                 />
                             </div>
 
+                            {/* Brand & Image Upload */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                        Brand
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={editForm.brand}
+                                        onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+                                        placeholder="e.g. Sony, Apple"
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-slate-900 text-xs"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                                        Primary Image
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="text"
+                                            value={editImageFile ? editImageFile.name : editForm.imageUrl}
+                                            onChange={(e) => {
+                                                setEditImageFile(null)
+                                                setEditForm({ ...editForm, imageUrl: e.target.value })
+                                            }}
+                                            placeholder="https://... or upload file"
+                                            className="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-slate-900 text-xs"
+                                        />
+                                        <label className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer shrink-0">
+                                            <ImagePlus size={14} /> Upload
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                    const f = e.target.files?.[0]
+                                                    if (f) setEditImageFile(f)
+                                                    e.target.value = ''
+                                                }}
+                                            />
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
                             {/* Description */}
                             <div>
                                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
@@ -498,7 +611,7 @@ export default function StoreManageProducts() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
                                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1">
-                                        Offer Price ($) *
+                                        Offer Price ({symbol}) *
                                     </label>
                                     <input
                                         type="number"
@@ -512,7 +625,7 @@ export default function StoreManageProducts() {
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1">
-                                        MRP ($) *
+                                        MRP ({symbol}) *
                                     </label>
                                     <input
                                         type="number"
@@ -526,7 +639,7 @@ export default function StoreManageProducts() {
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1">
-                                        Tax ($)
+                                        Tax ({symbol})
                                     </label>
                                     <input
                                         type="number"
@@ -613,7 +726,7 @@ export default function StoreManageProducts() {
                                 {editForm.isExchangeEligible && (
                                     <div className="pt-2 border-t border-slate-200/80 animate-in fade-in">
                                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                            Max Exchange Discount ($)
+                                            Max Exchange Discount ({symbol})
                                         </label>
                                         <input
                                             type="number"

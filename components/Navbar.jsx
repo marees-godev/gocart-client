@@ -197,7 +197,7 @@ const Navbar = () => {
 
     return (
         <nav className="relative bg-white">
-            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between gap-4 py-4">
 
                     <Link href="/" className="relative text-3xl sm:text-4xl font-semibold text-slate-700 shrink-0">

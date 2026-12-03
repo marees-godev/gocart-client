@@ -13,15 +13,31 @@ export default function Banner() {
     };
 
     return isOpen && (
-        <div className="w-full px-4 sm:px-8 lg:px-10 py-1 font-medium text-sm text-white text-center bg-gradient-to-r from-violet-500 via-[#9938CA] to-[#E0724A]">
-            <div className='flex items-center justify-between w-full px-2 sm:px-4'>
-                <p>Get 20% OFF on Your First Order!</p>
-                <div className="flex items-center space-x-6">
-                    <button onClick={handleClaim} type="button" className="font-normal text-gray-800 bg-white px-7 py-2 rounded-full max-sm:hidden">Claim Offer</button>
-                    <button onClick={() => setIsOpen(false)} type="button" className="font-normal text-gray-800 py-2 rounded-full">
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect y="12.532" width="17.498" height="2.1" rx="1.05" transform="rotate(-45.74 0 12.532)" fill="#fff" />
-                            <rect x="12.533" y="13.915" width="17.498" height="2.1" rx="1.05" transform="rotate(-135.74 12.533 13.915)" fill="#fff" />
+        <div className="w-full py-1.5 text-xs sm:text-sm text-white bg-gradient-to-r from-black via-neutral-900 to-green-900 border-b border-green-700/50">
+            <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3'>
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2.5 py-0.5 rounded-full bg-green-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                        NEW20
+                    </span>
+                    <p className="font-medium text-slate-100 truncate">Unlock 20% OFF your first order — use code NEW20 at checkout</p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                    <button
+                        onClick={handleClaim}
+                        type="button"
+                        className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs transition active:scale-95 cursor-pointer max-sm:hidden"
+                    >
+                        Claim Offer
+                    </button>
+                    <button
+                        onClick={() => setIsOpen(false)}
+                        type="button"
+                        aria-label="Dismiss offer banner"
+                        className="p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                    >
+                        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect y="12.532" width="17.498" height="2.1" rx="1.05" transform="rotate(-45.74 0 12.532)" fill="currentColor" />
+                            <rect x="12.533" y="13.915" width="17.498" height="2.1" rx="1.05" transform="rotate(-135.74 12.533 13.915)" fill="currentColor" />
                         </svg>
                     </button>
                 </div>

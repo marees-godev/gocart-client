@@ -883,8 +883,14 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
             {/* Return / Replacement Modal */}
             {returnModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                    <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+                    onClick={() => setReturnModal(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+                    >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <h3 className="text-base font-bold text-slate-800">
                                 {returnModal.mode === 'REPLACEMENT' ? 'Request Replacement' : 'Request Return'}
@@ -935,8 +941,14 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
             {/* 6. Printable Invoice Modal */}
             {showInvoice && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-[fade-in_0.2s_ease-out]">
-                    <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-[fade-in_0.2s_ease-out]"
+                    onClick={() => setShowInvoice(false)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto"
+                    >
                         <div className="flex items-start justify-between pb-5 border-b border-slate-200">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">

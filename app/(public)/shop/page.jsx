@@ -12,6 +12,7 @@ import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY, SEARCH_PRODUCTS_QUERY } from 
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { categories as defaultCategories } from "@/assets/assets"
+import { useCurrency } from "@/lib/features/currency/useCurrency"
 
 // Keyword matching helper for related products (e.g. Headphones matches Earbuds & Headsets)
 function isProductRelatedToCategory(product, categoryName) {
@@ -53,6 +54,7 @@ function isProductRelatedToCategory(product, categoryName) {
 function ShopContent() {
     const searchParams = useSearchParams()
     const router = useRouter()
+    const { formatPrice } = useCurrency()
 
     const search = searchParams.get('search') || ''
     const categoryParam = searchParams.get('category') || ''
@@ -401,11 +403,11 @@ function ShopContent() {
                 <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Price</h3>
                 <div className="space-y-1">
                     {[
-                        { label: 'Under ₹500', min: '', max: '500' },
-                        { label: '₹500 – ₹1,000', min: '500', max: '1000' },
-                        { label: '₹1,000 – ₹5,000', min: '1000', max: '5000' },
-                        { label: '₹5,000 – ₹20,000', min: '5000', max: '20000' },
-                        { label: 'Over ₹20,000', min: '20000', max: '' },
+                        { label: `Under ${formatPrice(500)}`, min: '', max: '500' },
+                        { label: `${formatPrice(500)} – ${formatPrice(1000)}`, min: '500', max: '1000' },
+                        { label: `${formatPrice(1000)} – ${formatPrice(5000)}`, min: '1000', max: '5000' },
+                        { label: `${formatPrice(5000)} – ${formatPrice(20000)}`, min: '5000', max: '20000' },
+                        { label: `Over ${formatPrice(20000)}`, min: '20000', max: '' },
                     ].map((range) => {
                         const active = minPrice === range.min && maxPrice === range.max
                         return (
@@ -582,7 +584,7 @@ function ShopContent() {
 
     return (
         <div className="min-h-[70vh]">
-            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-6">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
                 {/* Top Search & Sort Bar */}
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
                     <div>
@@ -599,7 +601,7 @@ function ShopContent() {
                                 <>All <span className="text-slate-900 font-bold">Products</span></>
                             )}
                         </h1>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-400 mt-0.5" suppressHydrationWarning>
                             Showing {displayedProducts.length} product{displayedProducts.length === 1 ? '' : 's'}
                         </p>
                     </div>

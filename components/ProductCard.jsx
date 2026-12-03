@@ -19,8 +19,73 @@ import { addToCart, removeFromCart } from '@/lib/features/cart/cartSlice'
 import { enqueueCartSync } from '@/lib/features/cart/cartSync'
 import { graphqlRequest } from '@/lib/apiClient'
 import { ADD_TO_CART_MUTATION, REMOVE_FROM_CART_MUTATION } from '@/lib/graphql/cart'
+import { GET_STOCK_QUERY, GET_INVENTORY_QUERY } from '@/lib/graphql/inventory'
 import { triggerCartPopup } from './CartAddedPopup'
 import toast from 'react-hot-toast'
+
+const STOCK_CACHE_TTL_MS = 60 * 1000
+const stockCache = new Map()
+const pendingStockRequests = new Map()
+
+async function fetchProductStockCached(productId, variantIds = []) {
+    const key = `${productId}:${variantIds.join(',')}`
+    const cached = stockCache.get(key)
+    if (cached && Date.now() - cached.ts < STOCK_CACHE_TTL_MS) {
+        return cached.data
+    }
+    if (pendingStockRequests.has(key)) {
+        return pendingStockRequests.get(key)
+    }
+
+    const fetchPromise = (async () => {
+        if (variantIds.length > 0) {
+            const results = await Promise.allSettled(
+                variantIds.map((vid) =>
+                    graphqlRequest(GET_INVENTORY_QUERY, { productId: String(productId), variantId: String(vid) })
+                )
+            )
+            const validInvs = results
+                .filter((r) => r.status === 'fulfilled' && r.value?.inventory && typeof r.value.inventory.availableQuantity === 'number')
+                .map((r) => r.value.inventory)
+
+            if (validInvs.length > 0) {
+                const qty = validInvs.reduce((sum, inv) => sum + inv.availableQuantity, 0)
+                const threshold = validInvs.reduce(
+                    (max, inv) => Math.max(max, typeof inv.lowStockThreshold === 'number' ? inv.lowStockThreshold : 5),
+                    5
+                )
+                const data = { qty, threshold }
+                stockCache.set(key, { data, ts: Date.now() })
+                return data
+            }
+        } else {
+            const invRes = await graphqlRequest(GET_INVENTORY_QUERY, { productId: String(productId) }).catch(() => null)
+            if (invRes?.inventory && typeof invRes.inventory.availableQuantity === 'number') {
+                const data = {
+                    qty: invRes.inventory.availableQuantity,
+                    threshold: typeof invRes.inventory.lowStockThreshold === 'number'
+                        ? invRes.inventory.lowStockThreshold
+                        : 5,
+                }
+                stockCache.set(key, { data, ts: Date.now() })
+                return data
+            }
+        }
+
+        const stockRes = await graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }).catch(() => null)
+        const qty = stockRes?.stock?.availableQuantity
+        const data = typeof qty === 'number' ? { qty, threshold: 5 } : null
+        stockCache.set(key, { data, ts: Date.now() })
+        return data
+    })()
+        .catch(() => null)
+        .finally(() => {
+            pendingStockRequests.delete(key)
+        })
+
+    pendingStockRequests.set(key, fetchPromise)
+    return fetchPromise
+}
 
 const ProductCard = ({ product }) => {
     const router = useRouter()
@@ -54,24 +119,49 @@ const ProductCard = ({ product }) => {
         return null
     }, [product?.variants, product?.stock])
 
+    const [liveInventory, setLiveInventory] = useState(null)
+
+    const variantIdsKey = useMemo(
+        () => (Array.isArray(product?.variants) ? product.variants.map((v) => v.id).filter(Boolean).join(',') : ''),
+        [product?.variants]
+    )
+
+    useEffect(() => {
+        if (!product?.id) return
+        let cancelled = false
+        const variantIds = variantIdsKey ? variantIdsKey.split(',') : []
+        fetchProductStockCached(product.id, variantIds).then((data) => {
+            if (!cancelled && data) {
+                setLiveInventory(data)
+            }
+        })
+        return () => { cancelled = true }
+    }, [product?.id, variantIdsKey])
+
+    const effectiveStock = liveInventory !== null ? liveInventory.qty : totalStock
+    const lowStockThreshold = liveInventory?.threshold ?? 5
+    const statusUpper = String(product?.status || '').toUpperCase()
+    const isOutOfStock = statusUpper === 'OUT_OF_STOCK' || (effectiveStock !== null && effectiveStock <= 0)
+
     // Authentic shopper signal derived strictly from verified API data (no unproven marketing claims)
     const proofTag = useMemo(() => {
-        const isOutOfStock = product.status === 'OUT_OF_STOCK' || (totalStock !== null && totalStock <= 0)
-
         if (isOutOfStock) {
             return {
                 text: 'Out of Stock',
                 className: 'text-rose-700 bg-rose-50/90 border-rose-200/70',
                 dotClassName: 'bg-rose-500',
+                isUrgent: true,
             }
         }
 
-        // 1. Verifiable low inventory urgency from variants stock
-        if (totalStock !== null && totalStock > 0 && totalStock < 10) {
+        // 1. Verifiable low inventory urgency from live inventory, variants, or LOW_STOCK status
+        const isLowByQty = effectiveStock !== null && effectiveStock > 0 && (effectiveStock < 10 || effectiveStock <= lowStockThreshold)
+        if (isLowByQty || statusUpper === 'LOW_STOCK') {
             return {
-                text: `Only ${totalStock} left in stock`,
+                text: effectiveStock !== null && effectiveStock > 0 ? `Only ${effectiveStock} left in stock` : 'Low Stock',
                 className: 'text-amber-800 bg-amber-50/90 border-amber-200/70',
                 dotClassName: 'bg-amber-500 animate-pulse',
+                isUrgent: true,
             }
         }
 
@@ -81,6 +171,7 @@ const ProductCard = ({ product }) => {
                 text: `In Stock • ${product.variants.length} Options`,
                 className: 'text-emerald-800 bg-emerald-50/90 border-emerald-200/70',
                 dotClassName: 'bg-emerald-500',
+                isUrgent: false,
             }
         }
 
@@ -89,8 +180,9 @@ const ProductCard = ({ product }) => {
             text: 'In Stock',
             className: 'text-emerald-800 bg-emerald-50/90 border-emerald-200/70',
             dotClassName: 'bg-emerald-500',
+            isUrgent: false,
         }
-    }, [totalStock, product?.status, product?.variants])
+    }, [effectiveStock, isOutOfStock, lowStockThreshold, statusUpper, product?.variants])
 
     // Resolve product image safely
     const imageSrc = (Array.isArray(product?.images) && product.images[0]) || product?.imageUrl || assets.product_img1
@@ -162,9 +254,9 @@ const ProductCard = ({ product }) => {
     }
 
     return (
-        <div className='group relative flex flex-col bg-white rounded-2xl border border-slate-200/80 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-200/60 transition-all duration-300 overflow-hidden select-none w-full'>
+        <div className='group relative flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm shadow-slate-200/60 hover:border-emerald-300 hover:shadow-xl hover:shadow-slate-200/80 transition-all duration-300 overflow-hidden select-none w-full'>
             {/* Top Media Showcase Container */}
-            <div className='relative h-44 sm:h-52 w-full overflow-hidden bg-slate-50/90 p-4 flex items-center justify-center'>
+            <div className='relative h-48 sm:h-52 w-full overflow-hidden bg-gradient-to-b from-slate-100 via-slate-100/80 to-slate-200/50 border-b border-slate-100 p-3 flex items-center justify-center'>
                 <Link href={`/product/${product.id}`} className='flex items-center justify-center w-full h-full'>
                     {/* Shimmer background placeholder */}
                     {!loaded && (
@@ -188,14 +280,20 @@ const ProductCard = ({ product }) => {
                         unoptimized
                         onLoad={() => setLoaded(true)}
                         onError={() => setLoaded(true)}
-                        className="max-h-full max-w-full w-auto h-auto object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-500 ease-out"
+                        className={`max-h-full max-w-full w-auto h-auto object-contain rounded-xl drop-shadow-sm transition-transform duration-500 ease-out ${
+                            isOutOfStock ? 'opacity-45 grayscale-[60%]' : 'group-hover:scale-105'
+                        }`}
                         src={imageSrc}
                         alt={product.name || "Product"}
                     />
                 </Link>
 
-                {/* Vibrant Modern Discount Badge */}
-                {discount > 0 && (
+                {/* Subtle top-left status or discount badge */}
+                {isOutOfStock ? (
+                    <div className='absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-900/75 text-white backdrop-blur-xs select-none pointer-events-none'>
+                        Sold Out
+                    </div>
+                ) : discount > 0 && (
                     <div className='absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-tight bg-gradient-to-r from-rose-600 via-rose-500 to-red-500 text-white shadow-md shadow-rose-600/30 ring-1 ring-white/30 backdrop-blur-xs select-none pointer-events-none transition-transform group-hover:scale-105 duration-200'>
                         <span>{discount}% OFF</span>
                     </div>
@@ -206,7 +304,20 @@ const ProductCard = ({ product }) => {
                     className="absolute inset-x-2.5 bottom-2.5 z-20 flex items-center gap-1.5 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 ease-out"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                 >
-                    {cartQty > 0 ? (
+                    {isOutOfStock ? (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                router.push(`/product/${product.id}`)
+                            }}
+                            className="flex-1 py-1.5 sm:py-2 px-3 bg-white/95 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition backdrop-blur-md cursor-pointer"
+                        >
+                            <span>View Details</span>
+                            <ArrowRight size={13} />
+                        </button>
+                    ) : cartQty > 0 ? (
                         <div className="flex-1 flex items-center justify-between bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-md">
                             <button
                                 type="button"
@@ -238,49 +349,52 @@ const ProductCard = ({ product }) => {
                             <span>Add</span>
                         </button>
                     )}
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            router.push(`/product/${product.id}`)
-                        }}
-                        className="py-1.5 sm:py-2 px-2 bg-white/95 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center shadow-md active:scale-95 transition backdrop-blur-md cursor-pointer shrink-0"
-                        title="View details"
-                    >
-                        <ArrowRight size={13} />
-                    </button>
+                    {!isOutOfStock && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                router.push(`/product/${product.id}`)
+                            }}
+                            className="py-1.5 sm:py-2 px-2 bg-white/95 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center shadow-md active:scale-95 transition backdrop-blur-md cursor-pointer shrink-0"
+                            title="View details"
+                        >
+                            <ArrowRight size={13} />
+                        </button>
+                    )}
                 </div>
             </div>
 
             {/* Product Meta & Pricing */}
-            <div className='p-3 sm:p-4 flex flex-col flex-1 justify-between gap-3'>
+            <div className='p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3 bg-white'>
                 <div className='space-y-1.5'>
-                    {/* Authentic Verification Pill / Rating */}
-                    {rating > 0 ? (
-                        <div className='flex items-center gap-1.5'>
-                            <div className='flex items-center gap-0.5'>
-                                {Array(5).fill('').map((_, index) => (
-                                    <StarIcon
-                                        key={index}
-                                        size={11}
-                                        className='text-transparent'
-                                        fill={Math.round(rating) >= index + 1 ? "#00C950" : "#D1D5DB"}
-                                    />
-                                ))}
+                    {/* Authentic Verification Pill / Rating + Urgent Stock Badge */}
+                    <div className='flex items-center justify-between gap-2 flex-wrap'>
+                        {rating > 0 && (
+                            <div className='flex items-center gap-1.5'>
+                                <div className='flex items-center gap-0.5'>
+                                    {Array(5).fill('').map((_, index) => (
+                                        <StarIcon
+                                            key={index}
+                                            size={11}
+                                            className='text-transparent'
+                                            fill={Math.round(rating) >= index + 1 ? "#00C950" : "#D1D5DB"}
+                                        />
+                                    ))}
+                                </div>
+                                <span className='text-[11px] font-semibold text-slate-500'>
+                                    ({rating.toFixed(1)})
+                                </span>
                             </div>
-                            <span className='text-[11px] font-semibold text-slate-500'>
-                                ({rating.toFixed(1)})
-                            </span>
-                        </div>
-                    ) : proofTag ? (
-                        <div className='flex items-center'>
+                        )}
+                        {(rating <= 0 || proofTag?.isUrgent) && proofTag && (
                             <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium px-2 py-0.5 rounded-full border ${proofTag.className}`}>
                                 <span className={`size-1.5 rounded-full ${proofTag.dotClassName}`} />
                                 {proofTag.text}
                             </span>
-                        </div>
-                    ) : null}
+                        )}
+                    </div>
 
                     {/* Product Name (2-line clamp for full legibility) */}
                     <Link href={`/product/${product.id}`} className='block group-hover:text-emerald-600 transition-colors'>
@@ -291,9 +405,9 @@ const ProductCard = ({ product }) => {
                 </div>
 
                 {/* Price Row */}
-                <div className='pt-2 border-t border-slate-100 flex items-baseline justify-between gap-2 flex-wrap'>
+                <div className='pt-2.5 px-1 border-t border-slate-100 flex items-baseline justify-between gap-2 flex-wrap'>
                     <div className='flex items-baseline gap-1.5 flex-wrap'>
-                        <span className='font-bold text-slate-900 text-sm sm:text-base'>
+                        <span className={`font-bold text-sm sm:text-base ${isOutOfStock ? 'text-slate-500' : 'text-slate-900'}`}>
                             {formatPrice(product.price)}
                         </span>
                         {discount > 0 && (
@@ -302,7 +416,7 @@ const ProductCard = ({ product }) => {
                             </span>
                         )}
                     </div>
-                    {discount > 0 && (
+                    {discount > 0 && !isOutOfStock && (
                         <span className='inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70 shadow-2xs'>
                             Save {formatPrice(mrp - price)}
                         </span>

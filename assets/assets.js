@@ -4,6 +4,10 @@ import upload_area from "./upload_area.svg"
 import hero_model_img from "./hero_model_img.png"
 import hero_product_img1 from "./hero_product_img1.png"
 import hero_product_img2 from "./hero_product_img2.png"
+import top_rated_gear from "./top_rated_gear.jpg"
+import flash_deals_gear from "./flash_deals_gear.jpg"
+import model_top_rated from "./model_top_rated.jpg"
+import model_flash_deals from "./model_flash_deals.jpg"
 import product_img1 from "./product_img1.png"
 import product_img2 from "./product_img2.png"
 import product_img3 from "./product_img3.png"
@@ -23,7 +27,7 @@ import profile_pic3 from "./profile_pic3.jpg"
 
 export const assets = {
     upload_area, hero_model_img,
-    hero_product_img1, hero_product_img2, gs_logo,
+    hero_product_img1, hero_product_img2, top_rated_gear, flash_deals_gear, model_top_rated, model_flash_deals, gs_logo,
     product_img1, product_img2, product_img3, product_img4, product_img5, product_img6,
     product_img7, product_img8, product_img9, product_img10, product_img11, product_img12,
 }

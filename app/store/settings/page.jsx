@@ -43,6 +43,7 @@ import {
 } from '@/lib/graphql/merchant'
 import { useDialog } from '@/components/DialogProvider'
 import ImageCropModal from '@/components/ImageCropModal'
+import { tryPresignedStoreUpload, isPersistentImageUrl } from '@/lib/imageUpload'
 import toast from 'react-hot-toast'
 
 export default function MerchantStoreSettings() {
@@ -52,6 +53,8 @@ export default function MerchantStoreSettings() {
     const [saving, setSaving] = useState(false)
     const [togglingPublish, setTogglingPublish] = useState(false)
     const [cropLogoFile, setCropLogoFile] = useState(null)
+    const [logoFile, setLogoFile] = useState(null)
+    const [uploadingLogo, setUploadingLogo] = useState(false)
     const [merchantProfile, setMerchantProfile] = useState(null)
     const [merchantForm, setMerchantForm] = useState({
         businessName: '',
@@ -178,19 +181,33 @@ export default function MerchantStoreSettings() {
                 .replace(/[^a-z0-9]/g, '-')
                 .replace(/-+/g, '-')
 
-            await graphqlRequest(UPDATE_STORE_MUTATION, {
-                input: {
-                    id: storeInfo.id,
-                    name: storeData.name.trim(),
-                    slug: cleanSlug,
-                    description: storeData.description.trim(),
-                    businessEmail: storeData.email.trim(),
-                    businessPhone: storeData.contact.trim(),
-                    address: storeData.address.trim(),
-                    logoUrl: typeof storeData.logo === 'string' ? storeData.logo : "",
-                    isVacationMode: Boolean(storeData.isVacationMode)
+            const input = {
+                id: storeInfo.id,
+                name: storeData.name.trim(),
+                slug: cleanSlug,
+                description: storeData.description.trim(),
+                businessEmail: storeData.email.trim(),
+                businessPhone: storeData.contact.trim(),
+                address: storeData.address.trim(),
+                isVacationMode: Boolean(storeData.isVacationMode),
+            }
+
+            if (logoFile) {
+                const publicUrl = await tryPresignedStoreUpload(logoFile, 'logo')
+                if (publicUrl) {
+                    input.logoUrl = publicUrl
+                } else {
+                    input.logo = logoFile
                 }
-            })
+            } else if (isPersistentImageUrl(storeData.logo)) {
+                input.logoUrl = storeData.logo.trim()
+            }
+
+            const res = await graphqlRequest(UPDATE_STORE_MUTATION, { input })
+            if (res?.updateStore?.logoUrl) {
+                setStoreData(prev => ({ ...prev, logo: res.updateStore.logoUrl }))
+                setLogoFile(null)
+            }
 
             toast.success("Store settings updated successfully!")
             if (refetchStore) await refetchStore()
@@ -940,9 +957,22 @@ export default function MerchantStoreSettings() {
                     aspect={1}
                     outputWidth={500}
                     onCancel={() => setCropLogoFile(null)}
-                    onCrop={(_, previewUrl) => {
-                        setStoreData(prev => ({ ...prev, logo: previewUrl }))
+                    onCrop={async (croppedFile, previewUrl) => {
                         setCropLogoFile(null)
+                        setLogoFile(croppedFile)
+                        setStoreData(prev => ({ ...prev, logo: previewUrl }))
+                        setUploadingLogo(true)
+                        try {
+                            const publicUrl = await tryPresignedStoreUpload(croppedFile, 'logo')
+                            if (publicUrl) {
+                                setStoreData(prev => ({ ...prev, logo: publicUrl }))
+                                setLogoFile(null)
+                            }
+                        } catch (err) {
+                            toast.error(err.message || 'Invalid logo file')
+                        } finally {
+                            setUploadingLogo(false)
+                        }
                     }}
                 />
             )}
