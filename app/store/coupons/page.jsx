@@ -12,8 +12,10 @@ import {
     Copy,
     Tag
 } from 'lucide-react'
+import { useCurrency } from '@/lib/features/currency/useCurrency'
 
 export default function MerchantCoupons() {
+    const { formatPrice, symbol } = useCurrency()
     const [isModalOpen, setIsModalOpen] = useState(false)
 
     // Mock store coupons list
@@ -142,10 +144,10 @@ export default function MerchantCoupons() {
                         {/* Discount Value */}
                         <div className="space-y-1">
                             <div className="text-3xl font-extrabold text-slate-800">
-                                {coupon.type === 'PERCENTAGE' ? `${coupon.discount}% OFF` : `$${coupon.discount} OFF`}
+                                {coupon.type === 'PERCENTAGE' ? `${coupon.discount}% OFF` : `${formatPrice(coupon.discount)} OFF`}
                             </div>
                             <p className="text-xs text-slate-400">
-                                Min order: ${coupon.minPurchase} &bull; Usage limit: {coupon.usageLimit}
+                                Min order: {formatPrice(coupon.minPurchase)} &bull; Usage limit: {coupon.usageLimit}
                             </p>
                         </div>
 
@@ -184,8 +186,14 @@ export default function MerchantCoupons() {
 
             {/* Create Coupon Modal */}
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative space-y-6">
+                <div
+                    className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+                    onClick={() => setIsModalOpen(false)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative space-y-6"
+                    >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                             <h3 className="text-lg font-bold text-slate-900">Create New Coupon</h3>
                             <button
@@ -223,7 +231,7 @@ export default function MerchantCoupons() {
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm bg-white"
                                     >
                                         <option value="PERCENTAGE">Percentage (%)</option>
-                                        <option value="FIXED">Flat ($)</option>
+                                        <option value="FIXED">Flat ({symbol})</option>
                                     </select>
                                 </div>
                                 <div>
@@ -245,7 +253,7 @@ export default function MerchantCoupons() {
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Min Purchase ($)
+                                        Min Purchase ({symbol})
                                     </label>
                                     <input
                                         type="number"

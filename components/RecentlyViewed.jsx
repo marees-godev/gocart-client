@@ -57,7 +57,7 @@ export default function RecentlyViewed() {
     return (
         <>
             {purchasedProducts.length > 0 && (
-                <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-10 sm:my-14 select-none">
+                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
                     <Title
                         title="Buy Again"
                         description="Products you have previously ordered"
@@ -72,7 +72,7 @@ export default function RecentlyViewed() {
             )}
 
             {recentProducts.length > 0 && (
-                <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 my-10 sm:my-14 select-none">
+                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
                     <Title
                         title="Recently Viewed"
                         description="Pick up right where you left off"

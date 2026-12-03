@@ -440,22 +440,29 @@ export default function ProfilePage() {
             }
             dispatch(setAuth({ user: updatedUserObj, token }))
 
-            // 4. Persist to backend via UPDATE_USER_MUTATION
+            // 4. Persist to backend via UPDATE_USER_MUTATION (send File via Upload scalar first, fallback to optimizedDataUrl)
             try {
-                const input = {
+                const baseInput = {
                     firstName: profileData.firstName?.trim() || reduxUser?.firstName || reduxUser?.name?.split(' ')[0] || 'User',
                     lastName: profileData.lastName?.trim() || reduxUser?.lastName || '',
                     phone: profileData.phone?.trim() || null,
                     gender: profileData.gender || 'male',
                     dateOfBirth: profileData.dob || null,
                     bio: profileData.bio?.trim() || null,
-                    avatarUrl: optimizedDataUrl
                 }
 
-                const res = await graphqlRequest(UPDATE_USER_MUTATION, {
-                    id: targetUserId,
-                    input
-                })
+                let res = null
+                try {
+                    res = await graphqlRequest(UPDATE_USER_MUTATION, {
+                        id: targetUserId,
+                        input: { ...baseInput, avatar: file }
+                    })
+                } catch {
+                    res = await graphqlRequest(UPDATE_USER_MUTATION, {
+                        id: targetUserId,
+                        input: { ...baseInput, avatarUrl: optimizedDataUrl }
+                    })
+                }
 
                 if (res?.updateUser?.avatarUrl) {
                     const serverAvatar = res.updateUser.avatarUrl
@@ -761,7 +768,7 @@ export default function ProfilePage() {
 
     return (
         <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
-            <div className="w-full px-2 sm:px-6 lg:px-10 xl:px-14 space-y-8">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
                 
                 {/* 1. Profile Hero Header Banner */}
                 {loadingProfile && !profileData.firstName && !profileData.email ? (
@@ -971,16 +978,16 @@ export default function ProfilePage() {
                                 const isApproved = storeApproval === 'APPROVED'
                                 const isPending = storeApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-gradient-to-br from-emerald-700 to-slate-900 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                    <div className="hidden lg:block bg-gradient-to-br from-emerald-200 to-green-200 border border-emerald-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base truncate">
+                                            <h3 className="font-semibold text-base truncate text-slate-900">
                                                 {isApproved ? 'Your Store is Live' : isPending ? 'Store Under Review' : 'Complete Your Store'}
                                             </h3>
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/15 text-emerald-100 shrink-0">
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-600 text-white shrink-0">
                                                 {storeApproval || 'DRAFT'}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-emerald-100/90 leading-relaxed">
+                                        <p className="text-xs text-slate-600 leading-relaxed">
                                             {isApproved
                                                 ? `${userStore.name} is active. Manage products, fulfill orders, and view analytics.`
                                                 : isPending
@@ -989,7 +996,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/store"
-                                            className="inline-block w-full text-center py-2 px-4 bg-white text-emerald-900 font-semibold text-xs rounded-xl shadow hover:bg-emerald-50 transition"
+                                            className="inline-block w-full text-center py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
                                         >
                                             {isApproved ? 'Open Seller Portal' : isPending ? 'View Store Status' : 'Continue Store Setup'}
                                         </Link>
@@ -997,14 +1004,14 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-gradient-to-br from-green-600 to-emerald-700 text-white p-5 rounded-2xl shadow-sm space-y-3">
-                                    <h3 className="font-semibold text-lg">Become a Seller</h3>
-                                    <p className="text-xs text-green-100 leading-relaxed">
+                                <div className="hidden lg:block bg-gradient-to-br from-emerald-200 to-green-200 border border-emerald-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
+                                    <h3 className="font-semibold text-lg text-slate-900">Become a Seller</h3>
+                                    <p className="text-xs text-slate-600 leading-relaxed">
                                         Open your own storefront on GoCart and start selling your products today.
                                     </p>
                                     <Link
                                         href="/create-store"
-                                        className="inline-block w-full text-center py-2 px-4 bg-white text-green-800 font-medium text-xs rounded-xl shadow hover:bg-green-50 transition"
+                                        className="inline-block w-full text-center py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
                                     >
                                         Create Your Store
                                     </Link>
@@ -1020,18 +1027,18 @@ export default function ProfilePage() {
                                 const isApproved = delApproval === 'APPROVED'
                                 const isPending = delApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-gradient-to-br from-amber-600 to-slate-900 text-white p-5 rounded-2xl shadow-sm space-y-3">
+                                    <div className="hidden lg:block bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base truncate">
+                                            <h3 className="font-semibold text-base truncate text-slate-900">
                                                 {isApproved ? 'Delivery Partner Hub' : isPending ? 'Carrier Under Review' : 'Delivery Portal'}
                                             </h3>
                                             {delApproval && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/15 text-amber-100 shrink-0">
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-600 text-white shrink-0">
                                                     {delApproval}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-xs text-amber-100/90 leading-relaxed">
+                                        <p className="text-xs text-slate-600 leading-relaxed">
                                             {isApproved
                                                 ? `${deliveryPartner?.companyName || 'Your carrier account'} is verified. Manage dispatches, warehouses, and return pickups.`
                                                 : isPending
@@ -1040,7 +1047,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/delivery"
-                                            className="inline-block w-full text-center py-2 px-4 bg-white text-amber-900 font-semibold text-xs rounded-xl shadow hover:bg-amber-50 transition"
+                                            className="inline-block w-full text-center py-2 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
                                         >
                                             Open Delivery Portal
                                         </Link>
@@ -1048,14 +1055,14 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-gradient-to-br from-amber-500 to-orange-600 text-white p-5 rounded-2xl shadow-sm space-y-3">
-                                    <h3 className="font-semibold text-lg">Become a Delivery Partner</h3>
-                                    <p className="text-xs text-amber-50 leading-relaxed">
+                                <div className="hidden lg:block bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
+                                    <h3 className="font-semibold text-lg text-slate-900">Become a Delivery Partner</h3>
+                                    <p className="text-xs text-slate-600 leading-relaxed">
                                         Join GoCart Logistics to handle dispatches, manage pickup hubs, and earn per delivery.
                                     </p>
                                     <Link
                                         href="/delivery/login"
-                                        className="inline-block w-full text-center py-2 px-4 bg-white text-amber-900 font-semibold text-xs rounded-xl shadow hover:bg-amber-50 transition"
+                                        className="inline-block w-full text-center py-2 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
                                     >
                                         Join as Delivery Partner
                                     </Link>

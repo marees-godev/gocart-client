@@ -1,6 +1,6 @@
 'use client'
 
-import { Star, XIcon, Loader2, CheckCircle2 } from 'lucide-react';
+import { Star, XIcon, Loader2, CheckCircle2, ImagePlus, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useDispatch } from 'react-redux';
@@ -12,9 +12,36 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
     const [rating, setRating] = useState(5);
     const [hoverRating, setHoverRating] = useState(0);
     const [review, setReview] = useState('');
+    const [reviewFiles, setReviewFiles] = useState([]);
+    const [reviewPreviews, setReviewPreviews] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const dispatch = useDispatch();
+
+    const handlePhotoSelect = (e) => {
+        const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
+        e.target.value = '';
+        if (files.length === 0) return;
+
+        const remaining = Math.max(0, 4 - reviewFiles.length);
+        const accepted = files.slice(0, remaining);
+        if (files.length > remaining) {
+            toast.error('You can attach up to 4 photos per review');
+        }
+        if (accepted.length === 0) return;
+
+        setReviewFiles(prev => [...prev, ...accepted]);
+        setReviewPreviews(prev => [...prev, ...accepted.map(f => URL.createObjectURL(f))]);
+    };
+
+    const removePhoto = (index) => {
+        setReviewFiles(prev => prev.filter((_, i) => i !== index));
+        setReviewPreviews(prev => {
+            const target = prev[index];
+            if (target) URL.revokeObjectURL(target);
+            return prev.filter((_, i) => i !== index);
+        });
+    };
 
     const handleSubmit = async (e) => {
         e?.preventDefault();
@@ -39,6 +66,7 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
                 productId: String(ratingModal.productId),
                 rating: Number(rating),
                 review: review.trim(),
+                ...(reviewFiles.length > 0 ? { imagesUpload: reviewFiles } : {}),
             };
 
             const res = await graphqlRequest(CREATE_RATING_MUTATION, { input });
@@ -76,8 +104,14 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
     };
 
     return (
-        <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150'>
-            <div className='bg-white p-6 sm:p-7 rounded-2xl shadow-2xl w-full max-w-md relative border border-slate-100'>
+        <div
+            className='fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150'
+            onClick={() => setRatingModal(null)}
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className='bg-white p-6 sm:p-7 rounded-2xl shadow-2xl w-full max-w-md relative border border-slate-100'
+            >
                 <button
                     type="button"
                     onClick={() => setRatingModal(null)}
@@ -134,6 +168,43 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
                             onChange={(e) => setReview(e.target.value)}
                             disabled={isSubmitting}
                         />
+                    </div>
+
+                    {/* Optional review photos */}
+                    <div>
+                        <div className='flex items-center justify-between mb-1.5'>
+                            <label className='block text-xs font-semibold text-slate-700'>
+                                Add Photos (Optional, up to 4)
+                            </label>
+                            <label className='inline-flex items-center gap-1 text-xs font-semibold text-green-700 hover:text-green-800 cursor-pointer'>
+                                <ImagePlus size={14} /> Upload Photos
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={handlePhotoSelect}
+                                    disabled={isSubmitting || reviewFiles.length >= 4}
+                                    className="hidden"
+                                />
+                            </label>
+                        </div>
+                        {reviewPreviews.length > 0 && (
+                            <div className='flex flex-wrap gap-2'>
+                                {reviewPreviews.map((url, idx) => (
+                                    <div key={url} className='relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200'>
+                                        <img src={url} alt={`Review preview ${idx + 1}`} className='w-full h-full object-cover' />
+                                        <button
+                                            type="button"
+                                            onClick={() => removePhoto(idx)}
+                                            className='absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/65 text-white hover:bg-rose-600 cursor-pointer'
+                                            title="Remove photo"
+                                        >
+                                            <Trash2 size={10} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
 
                     <div className='flex gap-2 pt-1'>

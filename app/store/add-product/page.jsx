@@ -30,14 +30,19 @@ import {
 } from "lucide-react"
 
 import { graphqlRequest } from "@/lib/apiClient"
+import { tryPresignedStoreUpload, isPersistentImageUrl } from "@/lib/imageUpload"
 import ImageCropModal, { DEFAULT_ASPECT_OPTIONS } from "@/components/ImageCropModal"
-import { CREATE_PRODUCT_MUTATION, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
+import {
+    CREATE_PRODUCT_MUTATION,
+    GET_CATEGORIES_QUERY,
+    VALIDATE_CATEGORY_FOR_ASSIGNMENT_QUERY
+} from "@/lib/graphql/product"
 import { CREATE_INVENTORY_MUTATION } from "@/lib/graphql/inventory"
 import {
     GET_USER_STORE_QUERY,
     GET_MERCHANT_STORES_QUERY,
-    GENERATE_STORE_UPLOAD_URL_MUTATION
 } from "@/lib/graphql/store"
+import { useCurrency } from "@/lib/features/currency/useCurrency"
 
 const PRODUCT_STATUSES = [
     { value: 'DRAFT', label: 'Draft', desc: 'Saved privately, not visible on storefront' },
@@ -48,6 +53,7 @@ const PRODUCT_STATUSES = [
 
 export default function StoreAddProduct() {
     const router = useRouter()
+    const { symbol } = useCurrency()
 
     const [loading, setLoading] = useState(false)
     const [fetchingInitial, setFetchingInitial] = useState(true)
@@ -60,6 +66,7 @@ export default function StoreAddProduct() {
     // Device upload state
     const [uploadingMain, setUploadingMain] = useState(false)
     const [uploadingGallery, setUploadingGallery] = useState(false)
+    const [pendingImageFiles, setPendingImageFiles] = useState({})
     const [cropProductFile, setCropProductFile] = useState(null)
     const [mainDragActive, setMainDragActive] = useState(false)
     const [imageInputMode, setImageInputMode] = useState('device') // 'device' | 'url'
@@ -178,53 +185,24 @@ export default function StoreAddProduct() {
         setFormData(prev => ({ ...prev, storeId }))
     }
 
-    // Helper: Upload a file from device (tries presigned S3 URL, falls back to base64 Data URL)
+    // Helper: Upload a file from device (tries presigned S3 URL, otherwise keeps File for GraphQL Upload scalar)
     const uploadFileFromDevice = async (file) => {
         if (!file) return null
 
-        if (!file.type.startsWith('image/')) {
-            toast.error(`${file.name} is not a valid image file`)
-            return null
-        }
-
-        if (file.size > 10 * 1024 * 1024) {
-            toast.error(`Image ${file.name} exceeds 10MB limit`)
-            return null
-        }
-
-        // Try presigned upload via backend
         try {
-            const presignRes = await graphqlRequest(GENERATE_STORE_UPLOAD_URL_MUTATION, {
-                input: {
-                    imageType: 'product',
-                    filename: file.name.replace(/[^a-zA-Z0-9.-]/g, '_'),
-                    contentType: file.type || 'image/jpeg'
-                }
-            })
-
-            const uploadPayload = presignRes?.generateStoreUploadUrl
-            if (uploadPayload?.uploadUrl && uploadPayload?.publicUrl) {
-                const putRes = await fetch(uploadPayload.uploadUrl, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': file.type || 'image/jpeg' },
-                    body: file
-                })
-
-                if (putRes.ok) {
-                    return uploadPayload.publicUrl
-                }
+            const publicUrl = await tryPresignedStoreUpload(file, 'product')
+            if (publicUrl) {
+                return publicUrl
             }
-        } catch (uploadErr) {
-            // Presigned upload error or project paused; seamlessly fall back to Data URL
+        } catch (validationErr) {
+            toast.error(validationErr.message || 'Invalid image file')
+            return null
         }
 
-        // Fallback: Read file as Data URL
-        return new Promise((resolve) => {
-            const reader = new FileReader()
-            reader.onload = (e) => resolve(e.target?.result || null)
-            reader.onerror = () => resolve(null)
-            reader.readAsDataURL(file)
-        })
+        // Fallback: keep File for multipart GraphQL imagesUpload and use blob URL only for local UI preview
+        const previewUrl = URL.createObjectURL(file)
+        setPendingImageFiles(prev => ({ ...prev, [previewUrl]: file }))
+        return previewUrl
     }
 
     // Handle Primary Image upload from device (opens cropper first)
@@ -494,14 +472,23 @@ export default function StoreAddProduct() {
             return
         }
 
-        // 2. Build clean images array
-        const validImages = formData.images.map(img => (img || '').trim()).filter(Boolean)
-        const primaryImageUrl = formData.imageUrl?.trim() || validImages[0] || ''
+        // 2. Build clean images array & pending File uploads (never send blob: URLs to backend)
+        const rawImages = formData.images.map(img => (img || '').trim()).filter(Boolean)
+        const allPreviewEntries = [
+            ...(formData.imageUrl?.trim() ? [formData.imageUrl.trim()] : []),
+            ...rawImages.filter(img => img !== formData.imageUrl?.trim())
+        ]
 
-        if (!primaryImageUrl && validImages.length === 0) {
+        if (allPreviewEntries.length === 0) {
             toast.error('Please upload at least one product image from your device or provide an image URL.')
             return
         }
+
+        const validImages = allPreviewEntries.filter(isPersistentImageUrl)
+        const primaryImageUrl = validImages[0] || null
+        const uploadFiles = allPreviewEntries
+            .map(url => pendingImageFiles[url])
+            .filter(Boolean)
 
 
         // 3. Build variants payload
@@ -546,10 +533,11 @@ export default function StoreAddProduct() {
             tax: formData.tax ? parseFloat(formData.tax) : 0,
             weight: parseFloat(formData.weight) || 0.5,
             status: formData.status,
-            imageUrl: primaryImageUrl || null,
+            imageUrl: primaryImageUrl,
             isExchangeEligible: Boolean(formData.isExchangeEligible),
             maxExchangeDiscount: formData.isExchangeEligible ? (parseFloat(formData.maxExchangeDiscount) || 0) : 0,
             images: validImages.length > 0 ? validImages : null,
+            imagesUpload: uploadFiles.length > 0 ? uploadFiles : null,
             variants: formattedVariants.length > 0 ? formattedVariants : null,
         }
 
@@ -748,7 +736,19 @@ export default function StoreAddProduct() {
                             <select
                                 required
                                 value={formData.categoryId}
-                                onChange={e => setFormData({ ...formData, categoryId: e.target.value })}
+                                onChange={async e => {
+                                    const nextCategoryId = e.target.value
+                                    setFormData({ ...formData, categoryId: nextCategoryId })
+                                    if (!nextCategoryId) return
+                                    try {
+                                        const res = await graphqlRequest(VALIDATE_CATEGORY_FOR_ASSIGNMENT_QUERY, { categoryId: nextCategoryId })
+                                        if (res?.validateCategoryForAssignment && !res.validateCategoryForAssignment.isValid) {
+                                            toast.error(res.validateCategoryForAssignment.message || 'Category is not valid for product assignment')
+                                        }
+                                    } catch {
+                                        // silent if endpoint unavailable
+                                    }
+                                }}
                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm bg-white text-slate-900 cursor-pointer"
                             >
                                 <option value="">-- Select Category --</option>
@@ -864,10 +864,10 @@ export default function StoreAddProduct() {
                         {/* Offer Price */}
                         <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                Offer Price ($) <span className="text-rose-500">*</span>
+                                Offer Price ({symbol}) <span className="text-rose-500">*</span>
                             </label>
                             <div className="relative">
-                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">$</span>
+                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">{symbol}</span>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -885,10 +885,10 @@ export default function StoreAddProduct() {
                         {/* MRP */}
                         <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                Actual MRP ($) <span className="text-rose-500">*</span>
+                                Actual MRP ({symbol}) <span className="text-rose-500">*</span>
                             </label>
                             <div className="relative">
-                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">$</span>
+                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">{symbol}</span>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -906,10 +906,10 @@ export default function StoreAddProduct() {
                         {/* Tax */}
                         <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                Tax ($)
+                                Tax ({symbol})
                             </label>
                             <div className="relative">
-                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">$</span>
+                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">{symbol}</span>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -970,10 +970,10 @@ export default function StoreAddProduct() {
                         {formData.isExchangeEligible && (
                             <div className="animate-in fade-in duration-150">
                                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                    Max Exchange Discount ($)
+                                    Max Exchange Discount ({symbol})
                                 </label>
                                 <div className="relative">
-                                    <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">$</span>
+                                    <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">{symbol}</span>
                                     <input
                                         type="number"
                                         step="0.01"
@@ -1390,7 +1390,7 @@ export default function StoreAddProduct() {
                                         {/* Price */}
                                         <div>
                                             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                                                Price ($)
+                                                Price ({symbol})
                                             </label>
                                             <input
                                                 type="number"

@@ -32,7 +32,7 @@ import Loading from "@/components/Loading"
 import CustomSelect from "@/components/CustomSelect"
 import { assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_PRODUCTS_QUERY, SEARCH_PRODUCTS_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 
@@ -47,9 +47,40 @@ export default function StoreShop() {
 
     // Filtering, Search & Sorting state
     const [searchQuery, setSearchQuery] = useState('')
+    const [backendSearchProducts, setBackendSearchProducts] = useState(null)
     const [selectedCategory, setSelectedCategory] = useState('ALL')
     const [sortBy, setSortBy] = useState('FEATURED')
     const [onlyInStock, setOnlyInStock] = useState(false)
+
+    // Backend search within store when searchQuery >= 2 chars
+    useEffect(() => {
+        const trimmed = searchQuery.trim()
+        if (trimmed.length < 2 || !storeInfo?.id) {
+            setBackendSearchProducts(null)
+            return
+        }
+        let cancelled = false
+        const timer = setTimeout(() => {
+            graphqlRequest(SEARCH_PRODUCTS_QUERY, {
+                query: trimmed,
+                storeId: storeInfo.id,
+                limit: 50,
+                offset: 0,
+            })
+                .then((res) => {
+                    if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
+                        setBackendSearchProducts(res.searchProducts.products.filter(p => !p.deletedAt).map(normalizeProduct))
+                    }
+                })
+                .catch(() => {
+                    if (!cancelled) setBackendSearchProducts(null)
+                })
+        }, 250)
+        return () => {
+            cancelled = true
+            clearTimeout(timer)
+        }
+    }, [searchQuery, storeInfo?.id])
 
     useEffect(() => {
         let isMounted = true
@@ -154,12 +185,13 @@ export default function StoreShop() {
         }))
     }, [products])
 
-    // Filter and sort products
+    // Filter and sort products (prefer backend search results when available)
     const filteredProducts = useMemo(() => {
-        return products
+        const sourceList = Array.isArray(backendSearchProducts) ? backendSearchProducts : products
+        return sourceList
             .filter((p) => {
-                // Search query match
-                if (searchQuery.trim()) {
+                // Search query match (only needed locally if backendSearchProducts isn't active)
+                if (!Array.isArray(backendSearchProducts) && searchQuery.trim()) {
                     const q = searchQuery.toLowerCase()
                     const matchName = (p.name || '').toLowerCase().includes(q)
                     const matchDesc = (p.description || '').toLowerCase().includes(q)
@@ -215,21 +247,21 @@ export default function StoreShop() {
     return (
         <div className="min-h-screen bg-slate-50/50 pb-28">
             {/* 1. Modern Storefront Hero Header */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white">
+            <div className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-neutral-950 to-black text-white border-b border-green-800/40">
                 {/* Decorative background grid pattern */}
                 <div
-                    className="absolute inset-0 opacity-10 pointer-events-none"
+                    className="absolute inset-0 opacity-30 pointer-events-none"
                     style={{
-                        backgroundImage: `radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)`,
+                        backgroundImage: `radial-gradient(circle at 1px 1px, rgba(34,197,94,0.22) 1px, transparent 0)`,
                         backgroundSize: '24px 24px'
                     }}
                 />
 
-                <div className="relative w-full px-4 sm:px-8 lg:px-12 xl:px-16 py-12 md:py-16">
+                <div className="relative max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12">
                     <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
                         {/* Store Avatar Logo */}
                         <div className="relative group shrink-0">
-                            <div className="size-28 sm:size-36 rounded-3xl overflow-hidden border-4 border-white/20 bg-white shadow-2xl flex items-center justify-center p-2 backdrop-blur-xs">
+                            <div className="size-28 sm:size-36 rounded-3xl overflow-hidden border-4 border-white bg-white shadow-lg flex items-center justify-center p-2">
                                 {storeInfo?.logo ? (
                                     <Image
                                         src={storeInfo.logo}
@@ -240,13 +272,13 @@ export default function StoreShop() {
                                         unoptimized
                                     />
                                 ) : (
-                                    <div className="size-full rounded-2xl bg-gradient-to-br from-emerald-600 to-slate-800 text-white flex items-center justify-center text-4xl font-extrabold">
+                                    <div className="size-full rounded-2xl bg-gradient-to-br from-green-600 to-green-800 text-white flex items-center justify-center text-4xl font-extrabold">
                                         {(storeInfo?.name || 'S').charAt(0).toUpperCase()}
                                     </div>
                                 )}
                             </div>
                             <div
-                                className="absolute -bottom-2 -right-2 bg-emerald-500 text-white p-1.5 rounded-full shadow-lg border-2 border-slate-900"
+                                className="absolute -bottom-2 -right-2 bg-green-600 text-white p-1.5 rounded-full shadow-md border-2 border-white"
                                 title="Verified GoCart Merchant"
                             >
                                 <CheckCircle2 size={18} />
@@ -256,7 +288,7 @@ export default function StoreShop() {
                         {/* Store Info & Credentials */}
                         <div className="flex-1 text-center md:text-left space-y-3">
                             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-green-600 text-white">
                                     <Sparkles size={13} /> Official Merchant
                                 </span>
                                 {(() => {
@@ -265,12 +297,12 @@ export default function StoreShop() {
                                         ? (ratedProducts.reduce((sum, p) => sum + Number(p.avgRating), 0) / ratedProducts.length).toFixed(1)
                                         : (storeInfo?.avgStoreRating ? Number(storeInfo.avgStoreRating).toFixed(1) : null)
                                     return computedAvg ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-amber-300 border border-amber-400/30">
                                             <Star size={13} className="fill-amber-400 text-amber-400" /> {computedAvg} Rating
                                         </span>
                                     ) : (
                                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-slate-200 border border-white/15">
-                                            <Package size={13} /> {products.length} {products.length === 1 ? 'Product' : 'Products'}
+                                            <Package size={13} className="text-green-400" /> {products.length} {products.length === 1 ? 'Product' : 'Products'}
                                         </span>
                                     )
                                 })()}
@@ -285,28 +317,28 @@ export default function StoreShop() {
                             </p>
 
                             {/* Contact & Location Chips */}
-                            <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-4 text-xs text-slate-300">
+                            <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs text-slate-200">
                                 {storeInfo?.address && (
-                                    <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-xl backdrop-blur-xs">
-                                        <MapPin size={14} className="text-emerald-400" />
+                                    <div className="flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1.5 rounded-xl">
+                                        <MapPin size={14} className="text-green-400" />
                                         <span>{storeInfo.address}</span>
                                     </div>
                                 )}
                                 {storeInfo?.email && (
                                     <a
                                         href={`mailto:${storeInfo.email}`}
-                                        className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl backdrop-blur-xs transition"
+                                        className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/15 px-3 py-1.5 rounded-xl transition"
                                     >
-                                        <Mail size={14} className="text-blue-400" />
+                                        <Mail size={14} className="text-green-400" />
                                         <span>{storeInfo.email}</span>
                                     </a>
                                 )}
                                 {storeInfo?.phone && (
                                     <a
                                         href={`tel:${storeInfo.phone}`}
-                                        className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl backdrop-blur-xs transition"
+                                        className="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 border border-white/15 px-3 py-1.5 rounded-xl transition"
                                     >
-                                        <Phone size={14} className="text-amber-400" />
+                                        <Phone size={14} className="text-green-400" />
                                         <span>{storeInfo.phone}</span>
                                     </a>
                                 )}
@@ -343,7 +375,7 @@ export default function StoreShop() {
             </div>
 
             {/* 2. Interactive Store Explorer, Search & Filter Bar */}
-            <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 mt-8 space-y-6">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-6">
                 <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/90 shadow-sm space-y-4">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         {/* Search in Store */}

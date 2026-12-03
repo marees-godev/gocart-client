@@ -121,7 +121,7 @@ export default function Product() {
     }
 
     return (
-        <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16">
+        <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="w-full py-4 sm:py-6">
                 {/* Breadcrumbs */}
                 <nav className="text-slate-500 text-xs sm:text-sm mt-2 mb-6 flex items-center gap-2 flex-wrap">

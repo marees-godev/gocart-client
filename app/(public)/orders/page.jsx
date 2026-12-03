@@ -191,7 +191,7 @@ export default function Orders() {
                     subtitle="Retrieving your live order history, invoice details and delivery timelines..." 
                 />
             ) : orders.length > 0 ? (
-                <div className="w-full px-2 sm:px-6 lg:px-10 xl:px-14 space-y-6">
+                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     {/* Header Bar */}
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
                         <div>

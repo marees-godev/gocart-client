@@ -12,8 +12,43 @@ import {
     Clock,
     AlertCircle,
     Store as StoreIcon,
-    ArrowRight
+    ArrowRight,
+    Flame,
+    TrendingUp,
+    Package,
+    Boxes,
+    ShieldCheck,
+    ExternalLink,
+    Sparkles,
+    Lightbulb
 } from "lucide-react"
+
+function getProductStatusBadge(status) {
+    const s = String(status || 'PUBLISHED').toUpperCase()
+    if (s === 'PUBLISHED' || s === 'IN_STOCK') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    if (s === 'LOW_STOCK') return 'bg-amber-50 text-amber-700 border border-amber-200'
+    if (s === 'OUT_OF_STOCK' || s === 'SUSPENDED' || s === 'DISCONTINUED') return 'bg-rose-50 text-rose-700 border border-rose-200'
+    if (s === 'DRAFT' || s === 'PENDING_REVIEW') return 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+    return 'bg-slate-100 text-slate-700 border border-slate-200'
+}
+
+function getOrderStatusBadge(status) {
+    const s = String(status || 'PENDING').toUpperCase()
+    if (s === 'DELIVERED' || s === 'COMPLETED') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    if (s === 'SHIPPED' || s === 'OUT_FOR_DELIVERY' || s === 'IN_TRANSIT') return 'bg-sky-50 text-sky-700 border border-sky-200'
+    if (s === 'CONFIRMED' || s === 'PROCESSING' || s === 'PACKED') return 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+    if (s === 'PENDING') return 'bg-amber-50 text-amber-700 border border-amber-200'
+    if (s === 'CANCELLED' || s === 'REFUNDED' || s === 'RETURNED') return 'bg-rose-50 text-rose-700 border border-rose-200'
+    return 'bg-slate-100 text-slate-700 border border-slate-200'
+}
+
+function getKycStatusBadge(status) {
+    const s = String(status || 'NOT_SUBMITTED').toUpperCase()
+    if (s === 'APPROVED' || s === 'VERIFIED') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    if (s === 'PENDING' || s === 'IN_REVIEW') return 'bg-amber-50 text-amber-700 border border-amber-200'
+    if (s === 'REJECTED') return 'bg-rose-50 text-rose-700 border border-rose-200'
+    return 'bg-slate-100 text-slate-600 border border-slate-200'
+}
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -21,7 +56,10 @@ import { useStore } from "@/components/store/StoreLayout"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_POPULAR_PRODUCTS_QUERY } from "@/lib/graphql/personalization"
 import { LIST_MY_ORDERS_QUERY } from "@/lib/graphql/order"
+import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
+import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 
 export default function Dashboard() {
@@ -31,11 +69,16 @@ export default function Dashboard() {
 
     const [loading, setLoading] = useState(true)
     const [products, setProducts] = useState([])
+    const [bestSellingProducts, setBestSellingProducts] = useState([])
+    const [lowestRatedProduct, setLowestRatedProduct] = useState(null)
+    const [recentOrders, setRecentOrders] = useState([])
     const [dashboardData, setDashboardData] = useState({
         totalProducts: 0,
         totalEarnings: 0,
         totalOrders: 0,
         ratings: [],
+        liveAvgRating: 0,
+        starBreakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
     })
 
     const fetchRealDashboardData = async () => {
@@ -45,25 +88,50 @@ export default function Dashboard() {
         }
 
         try {
-            // 1. Fetch real products for this merchant's store
-            const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                storeId: storeInfo.id,
-                limit: 100
-            }).catch(() => null)
+            // 1. Fetch real products, popularity rankings, and orders in parallel
+            const [prodRes, popRes, ordersRes] = await Promise.all([
+                graphqlRequest(GET_PRODUCTS_QUERY, {
+                    storeId: storeInfo.id,
+                    limit: 100
+                }).catch(() => null),
+                graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, {
+                    limit: 50,
+                    offset: 0
+                }).catch(() => null),
+                graphqlRequest(LIST_MY_ORDERS_QUERY, {
+                    limit: 100,
+                    offset: 0
+                }).catch(() => null),
+            ])
 
-            const storeProducts = prodRes?.products?.products || []
+            const storeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
             setProducts(storeProducts)
 
-            // 2. Fetch merchant store orders to calculate authentic earnings
-            const ordersRes = await graphqlRequest(LIST_MY_ORDERS_QUERY, {
-                limit: 100,
-                offset: 0
-            }).catch(() => null)
+            const popularList = popRes?.popularProducts?.products || []
+            const scoreMap = new Map(popularList.map((item, idx) => [String(item.productId), { score: Number(item.popularityScore) || 0, rank: idx + 1 }]))
+
+            const rankedStoreProducts = [...storeProducts]
+                .map(p => {
+                    const pop = scoreMap.get(String(p.id))
+                    return {
+                        ...p,
+                        _popularityScore: pop ? pop.score : 0,
+                        _popularityRank: pop ? pop.rank : Number.MAX_SAFE_INTEGER,
+                    }
+                })
+                .sort((a, b) => {
+                    if (a._popularityRank !== b._popularityRank) return a._popularityRank - b._popularityRank
+                    if (b._popularityScore !== a._popularityScore) return b._popularityScore - a._popularityScore
+                    return (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0)
+                })
+                .slice(0, 5)
+            setBestSellingProducts(rankedStoreProducts)
 
             const rawOrders = ordersRes?.listMyOrders?.orders || []
-            const storeOrders = storeInfo?.id 
+            const storeOrders = storeInfo?.id
                 ? rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
                 : rawOrders
+            setRecentOrders(storeOrders.slice(0, 5))
 
             let totalEarnings = 0
             storeOrders.forEach(o => {
@@ -71,13 +139,132 @@ export default function Dashboard() {
                 totalEarnings += amt
             })
 
-            // Extract any reviews / ratings from product ratings if present
+            // Fetch real ratings for the store's products via productRatings query
             const collectedRatings = []
-            storeProducts.forEach(p => {
-                if (Array.isArray(p.ratings)) {
-                    p.ratings.forEach(r => {
-                        collectedRatings.push({ ...r, product: p })
+            const ratingStatsByProductId = new Map()
+            const starBreakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
+
+            if (storeProducts.length > 0) {
+                const ratingResults = await Promise.allSettled(
+                    storeProducts.slice(0, 25).map((p) =>
+                        graphqlRequest(GET_PRODUCT_RATINGS_QUERY, {
+                            productId: p.id,
+                            limit: 20,
+                            offset: 0,
+                        })
+                    )
+                )
+
+                ratingResults.forEach((res, idx) => {
+                    if (res.status === 'fulfilled') {
+                        const pr = res.value?.productRatings
+                        const list = pr?.ratings || []
+                        const product = storeProducts[idx]
+                        const visibleList = list.filter((r) => !r.isHidden)
+
+                        // Prefer live rating-service average/total over potentially stale product.avgRating
+                        const liveCount = typeof pr?.total === 'number' ? pr.total : visibleList.length
+                        const liveAvg = liveCount > 0 && typeof pr?.averageRating === 'number'
+                            ? pr.averageRating
+                            : (visibleList.length > 0
+                                ? visibleList.reduce((acc, r) => acc + Number(r.rating || 0), 0) / visibleList.length
+                                : 0)
+
+                        ratingStatsByProductId.set(String(product.id), {
+                            avg: liveAvg,
+                            count: liveCount,
+                        })
+
+                        if (pr?.stars) {
+                            starBreakdown[5] += pr.stars.fiveStar || 0
+                            starBreakdown[4] += pr.stars.fourStar || 0
+                            starBreakdown[3] += pr.stars.threeStar || 0
+                            starBreakdown[2] += pr.stars.twoStar || 0
+                            starBreakdown[1] += pr.stars.oneStar || 0
+                        } else {
+                            visibleList.forEach((r) => {
+                                const rounded = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 0)))
+                                starBreakdown[rounded] = (starBreakdown[rounded] || 0) + 1
+                            })
+                        }
+
+                        visibleList.forEach((r) => {
+                            collectedRatings.push({ ...r, product })
+                        })
+                    }
+                })
+            }
+
+            // Enrich best-selling products with live ratings from rating-service
+            const maxPopScore = Math.max(
+                0,
+                ...rankedStoreProducts.map((p) => Number(p._popularityScore) || 0)
+            )
+            setBestSellingProducts(
+                rankedStoreProducts.map((p, idx) => {
+                    const stats = ratingStatsByProductId.get(String(p.id))
+                    const demandPercent = maxPopScore > 0
+                        ? Math.max(15, Math.round(((Number(p._popularityScore) || 0) / maxPopScore) * 100))
+                        : Math.max(20, Math.round(((rankedStoreProducts.length - idx) / Math.max(1, rankedStoreProducts.length)) * 100))
+                    return {
+                        ...p,
+                        _liveRating: stats ? stats.avg : 0,
+                        _reviewCount: stats ? stats.count : 0,
+                        _demandPercent: demandPercent,
+                    }
+                })
+            )
+
+            // Find lowest-rated product (only among products with at least 1 review) for constructive insights
+            const ratedProducts = storeProducts
+                .map((p) => {
+                    const stats = ratingStatsByProductId.get(String(p.id))
+                    return stats && stats.count > 0
+                        ? { ...p, _liveRating: stats.avg, _reviewCount: stats.count }
+                        : null
+                })
+                .filter(Boolean)
+                .sort((a, b) => a._liveRating - b._liveRating || b._reviewCount - a._reviewCount)
+            setLowestRatedProduct(ratedProducts.length > 0 ? ratedProducts[0] : null)
+
+            // Sort newest first
+            collectedRatings.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+
+            const totalStarsSum = collectedRatings.reduce((sum, r) => sum + Number(r.rating || 0), 0)
+            const liveAvgRating = collectedRatings.length > 0
+                ? totalStarsSum / collectedRatings.length
+                : Number(storeInfo?.avgStoreRating || 0)
+
+            // Resolve reviewer names & avatars (user(id) is ADMIN-only in backend)
+            const userMap = new Map()
+            const storedUser = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('user') || 'null') } catch { return null } })() : null
+            if (String(storedUser?.role || '').toUpperCase() === 'ADMIN') {
+                const uniqueUserIds = [...new Set(collectedRatings.slice(0, 10).map((r) => r.userId).filter(Boolean))]
+                if (uniqueUserIds.length > 0) {
+                    const userResults = await Promise.allSettled(
+                        uniqueUserIds.map((uid) => graphqlRequest(GET_USER_QUERY, { id: uid }))
+                    )
+                    userResults.forEach((res, idx) => {
+                        if (res.status === 'fulfilled' && res.value?.user) {
+                            const u = res.value.user
+                            const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.username || u.email || 'Customer'
+                            userMap.set(uniqueUserIds[idx], { name: fullName, image: u.avatarUrl || null })
+                        }
                     })
+                }
+            }
+
+            const enrichedRatings = collectedRatings.map((r) => {
+                if (r.user?.name) return r
+                const resolved = userMap.get(r.userId)
+                if (resolved) return { ...r, user: resolved }
+                const cleanId = String(r.userId || '').replace(/[^a-zA-Z0-9]/g, '')
+                return {
+                    ...r,
+                    user: {
+                        name: cleanId ? `Verified Buyer #${cleanId.slice(0, 6)}` : 'Verified Buyer',
+                        image: null,
+                    },
                 }
             })
 
@@ -86,7 +273,9 @@ export default function Dashboard() {
                 totalProducts: storeProducts.length,
                 totalEarnings,
                 totalOrders: storeOrders.length,
-                ratings: collectedRatings
+                ratings: enrichedRatings,
+                liveAvgRating,
+                starBreakdown,
             })
         } catch (err) {
             console.error("Error fetching merchant dashboard data:", err)
@@ -106,11 +295,39 @@ export default function Dashboard() {
     const isDraft = approvalStatus === 'DRAFT' || approvalStatus === 'draft'
     const isPending = approvalStatus === 'PENDING' || approvalStatus === 'pending'
 
+    const avgOrderValue = dashboardData.totalOrders > 0 ? dashboardData.totalEarnings / dashboardData.totalOrders : 0
+
     const dashboardCardsData = [
-        { title: 'Total Products', value: dashboardData.totalProducts, icon: ShoppingBasketIcon },
-        { title: 'Total Earnings', value: formatPrice(dashboardData.totalEarnings), icon: CircleDollarSignIcon },
-        { title: 'Total Orders', value: dashboardData.totalOrders, icon: TagsIcon },
-        { title: 'Total Ratings', value: dashboardData.ratings.length, icon: StarIcon },
+        {
+            title: 'Total Products',
+            value: dashboardData.totalProducts,
+            sub: `${products.filter(p => p.status === 'PUBLISHED' || p.status === 'IN_STOCK').length} live in catalog`,
+            icon: ShoppingBasketIcon,
+            accent: 'bg-blue-50 text-blue-600',
+        },
+        {
+            title: 'Total Earnings',
+            value: formatPrice(dashboardData.totalEarnings),
+            sub: dashboardData.totalOrders > 0 ? `${formatPrice(avgOrderValue)} avg order` : 'Ready for first sale',
+            icon: CircleDollarSignIcon,
+            accent: 'bg-emerald-50 text-emerald-600',
+        },
+        {
+            title: 'Total Orders',
+            value: dashboardData.totalOrders,
+            sub: `${recentOrders.filter(o => o.orderStatus === 'PENDING' || o.status === 'PENDING').length} awaiting action`,
+            icon: TagsIcon,
+            accent: 'bg-amber-50 text-amber-600',
+        },
+        {
+            title: 'Customer Ratings',
+            value: dashboardData.ratings.length,
+            sub: dashboardData.ratings.length > 0
+                ? `★ ${dashboardData.liveAvgRating.toFixed(1)} store average`
+                : 'No verified reviews yet',
+            icon: StarIcon,
+            accent: 'bg-purple-50 text-purple-600',
+        },
     ]
 
     return (
@@ -182,40 +399,303 @@ export default function Dashboard() {
             {/* Metrics Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {dashboardCardsData.map((card, index) => (
-                    <div key={index} className="flex items-center justify-between border border-slate-200 bg-white p-5 rounded-2xl shadow-sm">
-                        <div className="flex flex-col gap-1.5">
-                            <p className="text-xs font-medium text-slate-500">{card.title}</p>
-                            <b className="text-2xl font-bold text-slate-800">{card.value}</b>
+                    <div key={index} className="flex items-center justify-between border border-slate-200/90 bg-white p-5 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
+                        <div className="flex flex-col gap-1">
+                            <p className="text-xs font-semibold text-slate-500">{card.title}</p>
+                            <b className="text-2xl font-extrabold text-slate-900 tracking-tight">{card.value}</b>
+                            <span className="text-[11px] text-slate-400 font-medium">{card.sub}</span>
                         </div>
-                        <card.icon size={44} className="w-11 h-11 p-2.5 text-slate-600 bg-slate-100 rounded-xl" />
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.accent}`}>
+                            <card.icon size={22} />
+                        </div>
                     </div>
                 ))}
             </div>
 
-            {/* Quick Actions / Store Status Summary */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Store Profile</p>
-                    <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-900">{storeInfo?.name}</h3>
-                        <span className="text-xs text-slate-400 font-mono">(@{storeInfo?.slug || 'store'})</span>
+            {/* Store Banner & Quick Actions */}
+            <div className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-3xl p-6 sm:p-7 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+                <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                        {storeInfo?.logoUrl && !storeInfo.logoUrl.startsWith('blob:') ? (
+                            <img src={storeInfo.logoUrl} alt={storeInfo.name} className="w-full h-full object-cover" />
+                        ) : (
+                            <StoreIcon size={24} className="text-emerald-300" />
+                        )}
                     </div>
-                    <p className="text-xs text-slate-500">{storeInfo?.address || 'No physical address provided'}</p>
+                    <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-lg font-bold text-white">{storeInfo?.name || 'Your Store'}</h3>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                storeInfo?.isPublished
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                                    : 'bg-white/10 text-slate-300 border border-white/15'
+                            }`}>
+                                {storeInfo?.isPublished ? 'Live Storefront' : 'Hidden'}
+                            </span>
+                            {dashboardData.ratings.length > 0 && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-bold">
+                                    ★ {dashboardData.liveAvgRating.toFixed(1)} ({dashboardData.ratings.length} reviews)
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-xs text-slate-300">
+                            @{storeInfo?.slug || 'store'} • {storeInfo?.address || 'Configure your store address in Settings'}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {storeInfo?.slug && (
+                        <Link
+                            href={`/shop/${storeInfo.slug}`}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition"
+                        >
+                            <ExternalLink size={13} /> View Storefront
+                        </Link>
+                    )}
                     <Link
                         href="/store/manage-product"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition border border-white/15"
                     >
-                        View Products ({dashboardData.totalProducts})
+                        Catalog ({dashboardData.totalProducts})
                     </Link>
                     <Link
                         href="/store/orders"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition border border-white/15"
                     >
-                        View Orders ({dashboardData.totalOrders})
+                        Orders ({dashboardData.totalOrders})
                     </Link>
+                </div>
+            </div>
+
+            {/* Best Sellers & Recent Orders Grid */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                {/* Best Selling Products in Store */}
+                <div className="xl:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <Flame size={18} className="text-amber-500" />
+                            <h2 className="text-lg font-bold text-slate-800">Best Selling Products</h2>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <Link href="/best-selling" className="text-xs font-semibold text-emerald-600 hover:underline">
+                                Marketplace Leaderboard
+                            </Link>
+                            <Link href="/store/manage-product" className="text-xs font-semibold text-slate-600 hover:underline">
+                                Manage All
+                            </Link>
+                        </div>
+                    </div>
+
+                    {bestSellingProducts.length === 0 ? (
+                        <div className="py-10 text-center space-y-2 border border-dashed border-slate-200 rounded-xl">
+                            <Package size={24} className="mx-auto text-slate-400" />
+                            <p className="text-xs font-semibold text-slate-700">No products in catalog yet</p>
+                            <Link
+                                href="/store/add-product"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:underline"
+                            >
+                                <PackagePlus size={14} /> Add your first product
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="divide-y divide-slate-100">
+                            {bestSellingProducts.map((item, idx) => {
+                                const thumb = item.imageUrl || (Array.isArray(item.images) && item.images[0]) || null
+                                return (
+                                    <div key={item.id || idx} className="py-3 flex items-center justify-between gap-4">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <span className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${idx === 0
+                                                    ? 'bg-amber-100 text-amber-800'
+                                                    : idx === 1
+                                                        ? 'bg-slate-200 text-slate-700'
+                                                        : idx === 2
+                                                            ? 'bg-orange-100 text-orange-800'
+                                                            : 'bg-slate-100 text-slate-500'
+                                                }`}>
+                                                #{idx + 1}
+                                            </span>
+                                            <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                {thumb ? (
+                                                    <img src={thumb} alt={item.name} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <Package size={16} className="text-slate-400" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <Link href={`/product/${item.id}`} className="text-sm font-semibold text-slate-800 hover:text-emerald-700 truncate block">
+                                                    {item.name}
+                                                </Link>
+                                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                                    <span>SKU: {item.sku || 'N/A'}</span>
+                                                    <span>•</span>
+                                                    {item._reviewCount > 0 ? (
+                                                        <span className="inline-flex items-center gap-0.5 text-amber-600 font-semibold">
+                                                            ★ {item._liveRating.toFixed(1)} ({item._reviewCount})
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-slate-400">No reviews yet</span>
+                                                    )}
+                                                    {item._popularityScore > 0 && (
+                                                        <>
+                                                            <span>•</span>
+                                                            <span className="inline-flex items-center gap-0.5 text-emerald-600 font-semibold">
+                                                                <TrendingUp size={11} /> {item._popularityScore.toFixed(1)} demand
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </div>
+                                                <div className="mt-2 flex items-center gap-2.5 max-w-[260px]">
+                                                    <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                                                        Demand Share
+                                                    </span>
+                                                    <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                        <div
+                                                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                                                            style={{ width: `${item._demandPercent || 20}%` }}
+                                                        />
+                                                    </div>
+                                                    <span className="text-[10px] font-bold text-emerald-700 tabular-nums">
+                                                        {item._demandPercent || 20}%
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-right shrink-0 space-y-1">
+                                            <p className="text-sm font-bold text-slate-900">{formatPrice(item.price || 0)}</p>
+                                            <span className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full ${getProductStatusBadge(item.status)}`}>
+                                                {item.status || 'PUBLISHED'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
+                </div>
+
+                {/* Recent Orders & Store Health */}
+                <div className="xl:col-span-5 space-y-6">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-lg font-bold text-slate-800">Recent Store Orders</h2>
+                            <Link href="/store/orders" className="text-xs font-semibold text-emerald-600 hover:underline">
+                                View Orders
+                            </Link>
+                        </div>
+
+                        {recentOrders.length === 0 ? (
+                            <p className="text-xs text-slate-500 py-6 text-center border border-dashed border-slate-200 rounded-xl">
+                                No orders placed for this store yet.
+                            </p>
+                        ) : (
+                            <div className="divide-y divide-slate-100">
+                                {recentOrders.map((order) => (
+                                    <div key={order.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-slate-800 truncate">
+                                                #{order.orderNumber || String(order.id).slice(0, 8)}
+                                            </p>
+                                            <p className="text-[11px] text-slate-400">
+                                                {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'Recent'}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2.5 shrink-0">
+                                            <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${getOrderStatusBadge(order.orderStatus || order.status)}`}>
+                                                {order.orderStatus || order.status || 'PENDING'}
+                                            </span>
+                                            <span className="font-bold text-slate-900">{formatPrice(order.totalAmount || 0)}</span>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Store Health & Quick Links */}
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+                        <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <ShieldCheck size={16} className="text-emerald-600" /> Store Health & Shortcuts
+                        </h3>
+                        <div className="grid grid-cols-2 gap-2.5 text-xs">
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                                <p className="text-[11px] text-slate-400">Live Store Rating</p>
+                                <p className="font-bold text-slate-800 mt-0.5">
+                                    {dashboardData.ratings.length > 0
+                                        ? `★ ${dashboardData.liveAvgRating.toFixed(1)} (${dashboardData.ratings.length})`
+                                        : 'No reviews yet'}
+                                </p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                                <p className="text-[11px] text-slate-400">KYC Status</p>
+                                <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getKycStatusBadge(storeInfo?.kycStatus)}`}>
+                                    {storeInfo?.kycStatus || 'NOT_SUBMITTED'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {lowestRatedProduct && (
+                            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800">
+                                        <Lightbulb size={13} className="text-amber-600" /> Opportunity to Improve
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full bg-white text-amber-700 border border-amber-200 text-[10px] font-bold">
+                                        ★ {lowestRatedProduct._liveRating.toFixed(1)} ({lowestRatedProduct._reviewCount})
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-slate-800 truncate">{lowestRatedProduct.name}</p>
+                                        <p className="text-[11px] text-slate-500">
+                                            Review buyer feedback to see what can make this item shine.
+                                        </p>
+                                    </div>
+                                    <Link
+                                        href="/store/reviews"
+                                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold shrink-0 transition"
+                                    >
+                                        Feedback
+                                    </Link>
+                                </div>
+                            </div>
+                        )}
+
+                        {dashboardData.ratings.length > 0 && (
+                            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                                <p className="text-[11px] font-semibold text-slate-500">Rating Distribution</p>
+                                {[5, 4, 3, 2, 1].map((star) => {
+                                    const count = dashboardData.starBreakdown?.[star] || 0
+                                    const totalStarVotes = Object.values(dashboardData.starBreakdown || {}).reduce((a, b) => a + b, 0)
+                                    const pct = totalStarVotes > 0 ? Math.round((count / totalStarVotes) * 100) : 0
+                                    return (
+                                        <div key={star} className="flex items-center gap-2 text-[11px]">
+                                            <span className="w-7 text-slate-600 font-semibold">{star}★</span>
+                                            <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                                <div className="h-full bg-amber-400 rounded-full" style={{ width: `${pct}%` }} />
+                                            </div>
+                                            <span className="w-7 text-right text-slate-400">{count}</span>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        )}
+                        <div className="flex flex-wrap gap-2 pt-1">
+                            <Link
+                                href="/store/inventory"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                            >
+                                <Boxes size={13} /> Inventory & Warehouses
+                            </Link>
+                            <Link
+                                href="/store/settings"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                            >
+                                <Settings size={13} /> Store Settings
+                            </Link>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -252,12 +732,12 @@ export default function Dashboard() {
                     </div>
                 ) : (
                     <div className="divide-y divide-slate-200 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                        {dashboardData.ratings.map((review, index) => (
-                            <div key={index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-4 text-sm text-slate-600">
+                        {dashboardData.ratings.slice(0, 6).map((review, index) => (
+                            <div key={review.id || index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-4 text-sm text-slate-600">
                                 <div>
                                     <div className="flex gap-3">
                                         {review.user?.image ? (
-                                            <Image src={review.user.image} alt="" className="w-10 aspect-square rounded-full" width={40} height={40} />
+                                            <img src={review.user.image} alt={review.user?.name || 'Reviewer'} className="w-10 h-10 object-cover rounded-full border border-slate-200" />
                                         ) : (
                                             <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-600">
                                                 {review.user?.name?.charAt(0) || 'U'}
@@ -295,4 +775,4 @@ export default function Dashboard() {
             </div>
         </div>
     )
-}
+}

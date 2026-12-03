@@ -18,7 +18,7 @@ import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { graphqlRequest } from "@/lib/apiClient"
 import { ADD_TO_CART_MUTATION } from "@/lib/graphql/cart"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
-import { GET_STOCK_QUERY } from "@/lib/graphql/inventory"
+import { GET_STOCK_QUERY, GET_INVENTORY_QUERY } from "@/lib/graphql/inventory"
 import { GET_LOCATION_BY_PINCODE_QUERY } from "@/lib/graphql/address"
 
 const ProductDetails = ({ product }) => {
@@ -103,12 +103,22 @@ const ProductDetails = ({ product }) => {
             })
             .catch(() => {})
 
-        // Query authoritative real-time stock from inventory-service
+        // Query authoritative real-time stock from inventory-service (include variantId when present)
         setStockLoading(true)
-        graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) })
-            .then(data => {
-                if (data?.stock) {
-                    setLiveStock(data.stock)
+        const invVars = selectedVariant?.id
+            ? { productId: String(productId), variantId: String(selectedVariant.id) }
+            : { productId: String(productId) }
+        Promise.allSettled([
+            graphqlRequest(GET_INVENTORY_QUERY, invVars),
+            graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }),
+        ])
+            .then(([invRes, stockRes]) => {
+                const inv = invRes.status === 'fulfilled' ? invRes.value?.inventory : null
+                const st = stockRes.status === 'fulfilled' ? stockRes.value?.stock : null
+                if (inv && typeof inv.availableQuantity === 'number') {
+                    setLiveStock(inv)
+                } else if (st && typeof st.availableQuantity === 'number') {
+                    setLiveStock(st)
                 }
             })
             .catch(() => {
@@ -117,14 +127,16 @@ const ProductDetails = ({ product }) => {
             .finally(() => {
                 setStockLoading(false)
             })
-    }, [productId])
+    }, [productId, selectedVariant?.id])
 
     // Determine stock availability
     const availableStock = liveStock?.availableQuantity ?? selectedVariant?.stock ?? product?.stock ?? null
+    const lowStockThreshold = typeof liveStock?.lowStockThreshold === 'number' ? liveStock.lowStockThreshold : 5
     const isOutOfStock = liveStock !== null
         ? liveStock.availableQuantity <= 0
         : (product.status === 'OUT_OF_STOCK' || (availableStock !== null && availableStock <= 0))
-    const isLowStock = availableStock !== null && availableStock > 0 && availableStock < 10
+    const isLowStock = (availableStock !== null && availableStock > 0 && (availableStock < 10 || availableStock <= lowStockThreshold)) ||
+        (!isOutOfStock && String(product?.status || '').toUpperCase() === 'LOW_STOCK')
 
     // Pincode lookup state for delivery estimation
     const [pincodeInput, setPincodeInput] = useState('')
@@ -285,7 +297,9 @@ const ProductDetails = ({ product }) => {
                     ) : isLowStock ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
                             <span className="size-1.5 rounded-full bg-amber-600 animate-pulse" />
-                            Only {availableStock} left — order soon
+                            {availableStock !== null && availableStock > 0
+                                ? `Only ${availableStock} left — order soon`
+                                : 'Low Stock — order soon'}
                         </span>
                     ) : availableStock !== null ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -471,7 +485,7 @@ const ProductDetails = ({ product }) => {
                                 Available for Express Delivery to {pincodeLocation.district}, {pincodeLocation.state}
                             </p>
                             <p className="text-[11px] text-emerald-700">
-                                Estimated delivery within 2 - 3 business days • Free Shipping on orders over ₹500
+                                Estimated delivery within 2 - 3 business days • Free Shipping on orders over {formatPrice(500)}
                             </p>
                         </div>
                     )}

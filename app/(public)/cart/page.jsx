@@ -242,7 +242,7 @@ export default function Cart() {
                     </div>
                 </div>
             ) : cartArray.length > 0 ? (
-                <div className="min-h-screen px-4 sm:px-8 lg:px-12 xl:px-16 text-slate-800">
+                <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 text-slate-800">
                     <div className="w-full">
                         {/* Guest Notice Banner */}
                         {!isAuthenticated && (

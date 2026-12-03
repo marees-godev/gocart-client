@@ -17,9 +17,11 @@ import { graphqlRequest } from '@/lib/apiClient'
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery'
 import { GET_LOCATION_BY_PINCODE_QUERY } from '@/lib/graphql/address'
 import toast from 'react-hot-toast'
+import { useCurrency } from '@/lib/features/currency/useCurrency'
 
 export default function DeliveryCalculatorPage() {
     const { profile, warehouses } = useDelivery()
+    const { formatPrice, code } = useCurrency()
 
     const [form, setForm] = useState({
         destinationPostalCode: '',
@@ -248,24 +250,24 @@ export default function DeliveryCalculatorPage() {
                                 </span>
                             </div>
 
-                            <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white space-y-1">
-                                <p className="text-xs text-slate-300">Authoritative Shipping Fee</p>
-                                <p className="text-3xl font-extrabold text-amber-400">
-                                    ₹{(result.shippingFee || 0).toFixed(2)}
+                            <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 space-y-1 shadow-2xs">
+                                <p className="text-xs text-slate-600 font-medium">Authoritative Shipping Fee</p>
+                                <p className="text-3xl font-extrabold text-amber-700">
+                                    {formatPrice(result.shippingFee || 0)}
                                 </p>
-                                <p className="text-[11px] text-slate-400">
-                                    Currency: {result.currency || 'INR'} • Model: {result.calculationModel || 'STANDARD_SLAB'}
+                                <p className="text-[11px] text-slate-500">
+                                    Currency: {code || result.currency || 'INR'} • Model: {result.calculationModel || 'STANDARD_SLAB'}
                                 </p>
                             </div>
 
                             <div className="space-y-2 text-xs divide-y divide-slate-100">
                                 <div className="flex justify-between py-1 text-slate-600">
                                     <span>Base Freight:</span>
-                                    <span className="font-semibold text-slate-800">₹{(result.shippingFee || 0).toFixed(2)}</span>
+                                    <span className="font-semibold text-slate-800">{formatPrice(result.shippingFee || 0)}</span>
                                 </div>
                                 <div className="flex justify-between py-1 text-slate-600">
                                     <span>Platform Fee:</span>
-                                    <span className="font-semibold text-slate-800">₹{(result.platformFee || 7.00).toFixed(2)}</span>
+                                    <span className="font-semibold text-slate-800">{formatPrice(result.platformFee || 7.00)}</span>
                                 </div>
                                 <div className="flex justify-between py-1 text-slate-600">
                                     <span>Billed Package Weight:</span>

@@ -14,6 +14,7 @@ import {
     SUBMIT_STORE_MUTATION
 } from "@/lib/graphql/store"
 import { graphqlRequest } from "@/lib/apiClient"
+import { tryPresignedStoreUpload, isPersistentImageUrl } from "@/lib/imageUpload"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import ImageCropModal from "@/components/ImageCropModal"
 import {
@@ -255,17 +256,27 @@ export default function CreateStore() {
                 .replace(/[^a-z0-9]/g, '-')
                 .replace(/-+/g, '-')
 
-            const response = await graphqlRequest(CREATE_STORE_MUTATION, {
-                input: {
-                    name: storeInfo.name.trim(),
-                    slug: cleanSlug,
-                    description: storeInfo.description.trim(),
-                    businessEmail: storeInfo.email.trim(),
-                    businessPhone: storeInfo.contact.trim(),
-                    address: storeInfo.address.trim(),
-                    logoUrl: typeof storeInfo.image === 'string' ? storeInfo.image : "",
+            const input = {
+                name: storeInfo.name.trim(),
+                slug: cleanSlug,
+                description: storeInfo.description.trim(),
+                businessEmail: storeInfo.email.trim(),
+                businessPhone: storeInfo.contact.trim(),
+                address: storeInfo.address.trim(),
+            }
+
+            if (storeInfo.image instanceof File) {
+                const publicUrl = await tryPresignedStoreUpload(storeInfo.image, 'logo')
+                if (publicUrl) {
+                    input.logoUrl = publicUrl
+                } else {
+                    input.logo = storeInfo.image
                 }
-            })
+            } else if (isPersistentImageUrl(storeInfo.image)) {
+                input.logoUrl = storeInfo.image.trim()
+            }
+
+            const response = await graphqlRequest(CREATE_STORE_MUTATION, { input })
 
             const createdStore = response?.createStore
             if (!createdStore?.id) {
