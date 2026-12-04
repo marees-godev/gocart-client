@@ -154,10 +154,13 @@ function ShopContent() {
         setFetchingFromBE(true)
         graphqlRequest(SEARCH_PRODUCTS_QUERY, {
             query: search.trim(),
-            categoryId: resolvedCategoryId || undefined,
-            storeId: storeIdParam || undefined,
-            limit: 50,
-            offset: 0,
+            filter: {
+                categoryId: resolvedCategoryId || undefined,
+                storeId: storeIdParam || undefined,
+                status: statusParam || undefined,
+                limit: 50,
+                offset: 0,
+            },
         })
             .then((res) => {
                 if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
@@ -192,10 +195,12 @@ function ShopContent() {
                 let beFilteredProducts = []
                 if (resolvedCategoryId || storeIdParam || statusParam) {
                     const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                        categoryId: resolvedCategoryId || undefined,
-                        storeId: storeIdParam || undefined,
-                        status: statusParam || undefined,
-                        limit: 100
+                        filter: {
+                            categoryId: resolvedCategoryId || undefined,
+                            storeId: storeIdParam || undefined,
+                            status: statusParam || undefined,
+                            limit: 100,
+                        },
                     })
                     const fetchedList = data?.products?.products
                     if (Array.isArray(fetchedList)) {

@@ -1,188 +1,302 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
     TicketPercent,
     Plus,
     Trash2,
     Calendar,
-    CheckCircle2,
-    Clock,
+    RefreshCw,
     X,
-    Copy,
-    Tag
+    Tag,
 } from 'lucide-react'
+import { graphqlRequest } from '@/lib/apiClient'
+import {
+    GET_STORE_COUPONS_QUERY,
+    CREATE_COUPON_MUTATION,
+    UPDATE_COUPON_MUTATION,
+    DELETE_COUPON_MUTATION,
+} from '@/lib/graphql/store'
+import { useStore } from '@/components/store/StoreLayout'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { useDialog } from '@/components/DialogProvider'
+import toast from 'react-hot-toast'
 
 export default function MerchantCoupons() {
     const { formatPrice, symbol } = useCurrency()
+    const { storeInfo } = useStore()
+    const { confirm: confirmDialog } = useDialog()
+
+    const [coupons, setCoupons] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [updatingId, setUpdatingId] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
 
-    // Mock store coupons list
-    const [coupons, setCoupons] = useState([
-        {
-            id: 'cp_1',
-            code: 'SUMMER20',
-            discount: 20,
-            type: 'PERCENTAGE', // 'PERCENTAGE' | 'FIXED'
-            minPurchase: 50,
-            usesCount: 142,
-            usageLimit: 500,
-            expiresAt: '2026-10-31',
-            isActive: true
-        },
-        {
-            id: 'cp_2',
-            code: 'FLAT10OFF',
-            discount: 10,
-            type: 'FIXED',
-            minPurchase: 40,
-            usesCount: 89,
-            usageLimit: 200,
-            expiresAt: '2026-11-15',
-            isActive: true
-        },
-        {
-            id: 'cp_3',
-            code: 'WELCOME5',
-            discount: 5,
-            type: 'PERCENTAGE',
-            minPurchase: 25,
-            usesCount: 320,
-            usageLimit: 1000,
-            expiresAt: '2025-12-31',
-            isActive: false
-        }
-    ])
-
-    // New Coupon form state
     const [newCoupon, setNewCoupon] = useState({
         code: '',
-        discount: '',
-        type: 'PERCENTAGE',
-        minPurchase: '',
+        description: '',
+        discountValue: '',
+        discountType: 'PERCENTAGE',
+        minOrderAmount: '',
+        maxDiscountAmount: '',
         usageLimit: '',
-        expiresAt: ''
+        expiresAt: '',
     })
 
-    const handleCreateCoupon = (e) => {
-        e.preventDefault()
-        // TODO: Insert backend API logic for creating coupon
-        const created = {
-            id: `cp_${Date.now()}`,
-            code: newCoupon.code.toUpperCase(),
-            discount: Number(newCoupon.discount),
-            type: newCoupon.type,
-            minPurchase: Number(newCoupon.minPurchase || 0),
-            usesCount: 0,
-            usageLimit: Number(newCoupon.usageLimit || 100),
-            expiresAt: newCoupon.expiresAt,
-            isActive: true
+    const fetchCoupons = useCallback(async () => {
+        if (!storeInfo?.id) {
+            setLoading(false)
+            return
         }
-        setCoupons([created, ...coupons])
-        setIsModalOpen(false)
-        setNewCoupon({ code: '', discount: '', type: 'PERCENTAGE', minPurchase: '', usageLimit: '', expiresAt: '' })
+        setLoading(true)
+        try {
+            const res = await graphqlRequest(GET_STORE_COUPONS_QUERY, {
+                storeId: String(storeInfo.id),
+                activeOnly: false,
+                limit: 50,
+                offset: 0,
+            })
+            setCoupons(Array.isArray(res?.storeCoupons?.coupons) ? res.storeCoupons.coupons : [])
+        } catch (err) {
+            toast.error(err.message || 'Failed to load store coupons')
+        } finally {
+            setLoading(false)
+        }
+    }, [storeInfo?.id])
+
+    useEffect(() => {
+        fetchCoupons()
+    }, [fetchCoupons])
+
+    const handleCreateCoupon = async (e) => {
+        e.preventDefault()
+        if (!storeInfo?.id) {
+            toast.error('Store is not loaded yet')
+            return
+        }
+        setSaving(true)
+        const toastId = toast.loading('Creating coupon...')
+        try {
+            const input = {
+                storeId: String(storeInfo.id),
+                code: newCoupon.code.trim().toUpperCase(),
+                description: newCoupon.description.trim() || `${newCoupon.code.trim().toUpperCase()} promo`,
+                discountType: newCoupon.discountType,
+                discountValue: Number(newCoupon.discountValue),
+                minOrderAmount: newCoupon.minOrderAmount ? Number(newCoupon.minOrderAmount) : 0,
+                ...(newCoupon.maxDiscountAmount ? { maxDiscountAmount: Number(newCoupon.maxDiscountAmount) } : {}),
+                ...(newCoupon.usageLimit ? { usageLimit: parseInt(newCoupon.usageLimit, 10) } : {}),
+                ...(newCoupon.expiresAt ? { expiresAt: new Date(`${newCoupon.expiresAt}T23:59:59Z`).toISOString() } : {}),
+                isActive: true,
+            }
+            const res = await graphqlRequest(CREATE_COUPON_MUTATION, { input })
+            if (res?.createCoupon) {
+                setCoupons((prev) => [res.createCoupon, ...prev])
+                setIsModalOpen(false)
+                setNewCoupon({
+                    code: '',
+                    description: '',
+                    discountValue: '',
+                    discountType: 'PERCENTAGE',
+                    minOrderAmount: '',
+                    maxDiscountAmount: '',
+                    usageLimit: '',
+                    expiresAt: '',
+                })
+                toast.success('Coupon created and activated!', { id: toastId })
+            }
+        } catch (err) {
+            toast.error(err.message || 'Failed to create coupon', { id: toastId })
+        } finally {
+            setSaving(false)
+        }
     }
 
-    const toggleStatus = (id) => {
-        setCoupons((prev) =>
-            prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c))
-        )
+    const toggleStatus = async (coupon) => {
+        setUpdatingId(coupon.id)
+        try {
+            const res = await graphqlRequest(UPDATE_COUPON_MUTATION, {
+                input: {
+                    id: coupon.id,
+                    storeId: String(storeInfo.id),
+                    isActive: !coupon.isActive,
+                },
+            })
+            if (res?.updateCoupon) {
+                setCoupons((prev) => prev.map((c) => (c.id === coupon.id ? { ...c, ...res.updateCoupon } : c)))
+                toast.success(`Coupon ${res.updateCoupon.isActive ? 'activated' : 'deactivated'}`)
+            }
+        } catch (err) {
+            toast.error(err.message || 'Failed to update coupon')
+        } finally {
+            setUpdatingId(null)
+        }
+    }
+
+    const handleDeleteCoupon = async (coupon) => {
+        const ok = await confirmDialog({
+            title: 'Delete Coupon',
+            description: `Delete coupon "${coupon.code}"? This cannot be undone.`,
+            confirmText: 'Delete',
+            variant: 'danger',
+        })
+        if (!ok) return
+        try {
+            const res = await graphqlRequest(DELETE_COUPON_MUTATION, {
+                id: coupon.id,
+                storeId: String(storeInfo.id),
+            })
+            if (res?.deleteCoupon?.success) {
+                setCoupons((prev) => prev.filter((c) => c.id !== coupon.id))
+                toast.success('Coupon deleted')
+            }
+        } catch (err) {
+            toast.error(err.message || 'Failed to delete coupon')
+        }
     }
 
     return (
         <div className="w-full text-slate-600 mb-28 space-y-8">
-            
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl text-slate-500">
-                        Store <span className="text-slate-800 font-medium">Coupons & Discounts</span>
+                        Store <span className="text-slate-800 font-medium">Coupons &amp; Discounts</span>
                     </h1>
                     <p className="text-sm text-slate-400 mt-1">
                         Create promo codes and discount vouchers to boost your storefront sales.
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => setIsModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-medium shadow-sm transition"
-                >
-                    <Plus size={17} /> Create New Coupon
-                </button>
+                <div className="flex items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={fetchCoupons}
+                        className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                        title="Refresh coupons"
+                    >
+                        <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsModalOpen(true)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-medium shadow-sm transition cursor-pointer"
+                    >
+                        <Plus size={17} /> Create New Coupon
+                    </button>
+                </div>
             </div>
 
             {/* Coupons Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {coupons.map((coupon) => (
-                    <div
-                        key={coupon.id}
-                        className={`relative bg-white rounded-2xl border p-5 shadow-sm space-y-4 transition-all ${
-                            coupon.isActive
-                                ? 'border-slate-200 hover:border-green-300'
-                                : 'border-slate-200 opacity-60 bg-slate-50'
-                        }`}
-                    >
-                        {/* Top Code Badge & Status */}
-                        <div className="flex items-center justify-between">
-                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono font-bold text-sm tracking-wider">
-                                <Tag size={14} className="text-green-400" />
-                                {coupon.code}
-                            </div>
-                            <span
-                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+            {loading ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-400">
+                    Loading store coupons...
+                </div>
+            ) : coupons.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+                    <TicketPercent className="mx-auto size-10 text-slate-300" />
+                    <p className="text-base font-semibold text-slate-700">No coupons created yet</p>
+                    <p className="text-xs text-slate-400">Create your first promo code to attract more shoppers.</p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {coupons.map((coupon) => {
+                        const limit = coupon.usageLimit || 0
+                        const used = coupon.usedCount || 0
+                        const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0
+                        return (
+                            <div
+                                key={coupon.id}
+                                className={`relative bg-white rounded-2xl border p-5 shadow-sm space-y-4 transition-all ${
                                     coupon.isActive
-                                        ? 'bg-green-100 text-green-700'
-                                        : 'bg-slate-200 text-slate-600'
+                                        ? 'border-slate-200 hover:border-green-300'
+                                        : 'border-slate-200 opacity-65 bg-slate-50'
                                 }`}
                             >
-                                {coupon.isActive ? 'Active' : 'Disabled'}
-                            </span>
-                        </div>
+                                {/* Top Code Badge & Status */}
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono font-bold text-sm tracking-wider">
+                                        <Tag size={14} className="text-green-400" />
+                                        {coupon.code}
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <span
+                                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                                coupon.isActive
+                                                    ? 'bg-green-100 text-green-700'
+                                                    : 'bg-slate-200 text-slate-600'
+                                            }`}
+                                        >
+                                            {coupon.isActive ? 'Active' : 'Disabled'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDeleteCoupon(coupon)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                            title="Delete coupon"
+                                        >
+                                            <Trash2 size={14} />
+                                        </button>
+                                    </div>
+                                </div>
 
-                        {/* Discount Value */}
-                        <div className="space-y-1">
-                            <div className="text-3xl font-extrabold text-slate-800">
-                                {coupon.type === 'PERCENTAGE' ? `${coupon.discount}% OFF` : `${formatPrice(coupon.discount)} OFF`}
-                            </div>
-                            <p className="text-xs text-slate-400">
-                                Min order: {formatPrice(coupon.minPurchase)} &bull; Usage limit: {coupon.usageLimit}
-                            </p>
-                        </div>
+                                {/* Discount Value */}
+                                <div className="space-y-1">
+                                    <div className="text-3xl font-extrabold text-slate-800">
+                                        {coupon.discountType === 'PERCENTAGE'
+                                            ? `${coupon.discountValue}% OFF`
+                                            : `${formatPrice(coupon.discountValue)} OFF`}
+                                    </div>
+                                    {coupon.description && (
+                                        <p className="text-xs text-slate-500 line-clamp-1">{coupon.description}</p>
+                                    )}
+                                    <p className="text-xs text-slate-400">
+                                        Min order: {formatPrice(coupon.minOrderAmount || 0)}
+                                        {coupon.maxDiscountAmount ? ` • Max: ${formatPrice(coupon.maxDiscountAmount)}` : ''}
+                                    </p>
+                                </div>
 
-                        {/* Usage Progress Bar */}
-                        <div className="space-y-1 pt-1">
-                            <div className="flex justify-between text-xs text-slate-500">
-                                <span>Redeemed</span>
-                                <span className="font-semibold">{coupon.usesCount} / {coupon.usageLimit}</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                <div
-                                    className="h-full bg-green-500 rounded-full"
-                                    style={{ width: `${Math.min(100, (coupon.usesCount / coupon.usageLimit) * 100)}%` }}
-                                />
-                            </div>
-                        </div>
+                                {/* Usage Progress Bar */}
+                                <div className="space-y-1 pt-1">
+                                    <div className="flex justify-between text-xs text-slate-500">
+                                        <span>Redeemed</span>
+                                        <span className="font-semibold">
+                                            {used} {limit > 0 ? `/ ${limit}` : '(Unlimited)'}
+                                        </span>
+                                    </div>
+                                    {limit > 0 && (
+                                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                            <div
+                                                className="h-full bg-green-500 rounded-full"
+                                                style={{ width: `${pct}%` }}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
 
-                        {/* Expiration & Active Toggle */}
-                        <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-400">
-                            <span className="flex items-center gap-1">
-                                <Calendar size={13} /> Exp: {coupon.expiresAt}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => toggleStatus(coupon.id)}
-                                className={`font-semibold hover:underline ${
-                                    coupon.isActive ? 'text-amber-600' : 'text-green-600'
-                                }`}
-                            >
-                                {coupon.isActive ? 'Deactivate' : 'Activate'}
-                            </button>
-                        </div>
-                    </div>
-                ))}
-            </div>
+                                {/* Expiration & Active Toggle */}
+                                <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-400">
+                                    <span className="flex items-center gap-1">
+                                        <Calendar size={13} /> Exp:{' '}
+                                        {coupon.expiresAt ? new Date(coupon.expiresAt).toLocaleDateString() : 'No expiry'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        disabled={updatingId === coupon.id}
+                                        onClick={() => toggleStatus(coupon)}
+                                        className={`font-semibold hover:underline cursor-pointer disabled:opacity-50 ${
+                                            coupon.isActive ? 'text-amber-600' : 'text-green-600'
+                                        }`}
+                                    >
+                                        {coupon.isActive ? 'Deactivate' : 'Activate'}
+                                    </button>
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
+            )}
 
             {/* Create Coupon Modal */}
             {isModalOpen && (
@@ -199,7 +313,7 @@ export default function MerchantCoupons() {
                             <button
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
                             >
                                 <X size={20} />
                             </button>
@@ -220,18 +334,31 @@ export default function MerchantCoupons() {
                                 />
                             </div>
 
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                                    Description
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Weekend flash sale 25% off"
+                                    value={newCoupon.description}
+                                    onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })}
+                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
+                                />
+                            </div>
+
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                         Discount Type
                                     </label>
                                     <select
-                                        value={newCoupon.type}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, type: e.target.value })}
+                                        value={newCoupon.discountType}
+                                        onChange={(e) => setNewCoupon({ ...newCoupon, discountType: e.target.value })}
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm bg-white"
                                     >
                                         <option value="PERCENTAGE">Percentage (%)</option>
-                                        <option value="FIXED">Flat ({symbol})</option>
+                                        <option value="FIXED_AMOUNT">Flat ({symbol})</option>
                                     </select>
                                 </div>
                                 <div>
@@ -242,9 +369,10 @@ export default function MerchantCoupons() {
                                         type="number"
                                         required
                                         min="1"
+                                        step="0.01"
                                         placeholder="e.g. 20"
-                                        value={newCoupon.discount}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, discount: e.target.value })}
+                                        value={newCoupon.discountValue}
+                                        onChange={(e) => setNewCoupon({ ...newCoupon, discountValue: e.target.value })}
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
                                     />
                                 </div>
@@ -253,14 +381,15 @@ export default function MerchantCoupons() {
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Min Purchase ({symbol})
+                                        Min Order ({symbol})
                                     </label>
                                     <input
                                         type="number"
                                         min="0"
+                                        step="0.01"
                                         placeholder="e.g. 50"
-                                        value={newCoupon.minPurchase}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, minPurchase: e.target.value })}
+                                        value={newCoupon.minOrderAmount}
+                                        onChange={(e) => setNewCoupon({ ...newCoupon, minOrderAmount: e.target.value })}
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
                                     />
                                 </div>
@@ -285,7 +414,6 @@ export default function MerchantCoupons() {
                                 </label>
                                 <input
                                     type="date"
-                                    required
                                     value={newCoupon.expiresAt}
                                     onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
@@ -294,9 +422,10 @@ export default function MerchantCoupons() {
 
                             <button
                                 type="submit"
-                                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl shadow-md transition"
+                                disabled={saving}
+                                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
                             >
-                                Save & Activate Coupon
+                                {saving ? 'Creating...' : 'Save & Activate Coupon'}
                             </button>
                         </form>
                     </div>

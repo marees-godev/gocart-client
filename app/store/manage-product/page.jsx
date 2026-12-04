@@ -109,10 +109,12 @@ export default function StoreManageProducts() {
 
         try {
             const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                storeId: storeInfo.id,
-                search: searchOverride.trim() || undefined,
-                status: statusOverride || undefined,
-                limit: 100
+                filter: {
+                    storeId: storeInfo.id,
+                    search: searchOverride.trim() || undefined,
+                    status: statusOverride || undefined,
+                    limit: 100,
+                },
             })
             if (data?.products?.products) {
                 // Filter out soft-deleted products
@@ -244,7 +246,12 @@ export default function StoreManageProducts() {
         const product = products.find(p => p.id === productId)
         if (!product) return
 
-        const currentInStock = product.status === 'IN_STOCK' || product.status === 'PUBLISHED' || product.inStock !== false
+        const statusUpper = String(product.status || '').toUpperCase()
+        const currentInStock = statusUpper === 'OUT_OF_STOCK'
+            ? false
+            : statusUpper
+                ? (statusUpper === 'IN_STOCK' || statusUpper === 'PUBLISHED' || statusUpper === 'LOW_STOCK')
+                : (product.inStock !== false)
         const nextStatus = currentInStock ? 'OUT_OF_STOCK' : 'IN_STOCK'
 
         // Optimistic UI update
@@ -431,15 +438,21 @@ export default function StoreManageProducts() {
                                                 </div>
                                             </td>
                                             <td className="px-4 py-4 hidden sm:table-cell">
-                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                                                    product.status === 'PUBLISHED' || product.status === 'IN_STOCK'
+                                                {(() => {
+                                                    const statusUpper = String(product.status || (product.inStock ? 'IN_STOCK' : 'OUT_OF_STOCK')).toUpperCase()
+                                                    const badgeClass = statusUpper === 'OUT_OF_STOCK'
+                                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                        : statusUpper === 'PUBLISHED' || statusUpper === 'IN_STOCK'
                                                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                        : product.status === 'DRAFT'
+                                                        : statusUpper === 'DRAFT'
                                                         ? 'bg-slate-100 text-slate-600 border border-slate-200'
                                                         : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                                }`}>
-                                                    {product.status || (product.inStock ? 'IN_STOCK' : 'OUT_OF_STOCK')}
-                                                </span>
+                                                    return (
+                                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${badgeClass}`}>
+                                                            {statusUpper}
+                                                        </span>
+                                                    )
+                                                })()}
                                             </td>
                                             <td className="px-4 py-4 text-slate-400 line-through text-xs">
                                                 {formatPrice(product.mrp)}
@@ -464,7 +477,12 @@ export default function StoreManageProducts() {
                                                         type="checkbox"
                                                         className="sr-only peer"
                                                         onChange={() => toggleStock(product.id)}
-                                                        checked={product.status === 'IN_STOCK' || product.status === 'PUBLISHED' || product.inStock !== false}
+                                                        checked={(() => {
+                                                            const statusUpper = String(product.status || '').toUpperCase()
+                                                            if (statusUpper === 'OUT_OF_STOCK') return false
+                                                            if (statusUpper) return statusUpper === 'IN_STOCK' || statusUpper === 'PUBLISHED' || statusUpper === 'LOW_STOCK'
+                                                            return product.inStock !== false
+                                                        })()}
                                                     />
                                                     <div className="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 transition-colors duration-200"></div>
                                                     <span className="dot absolute left-1 top-1 w-3 h-3 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-4"></span>

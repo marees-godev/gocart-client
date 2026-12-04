@@ -19,7 +19,8 @@ import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useStore } from '@/components/store/StoreLayout'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
-import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
+import { GET_STORE_ORDERS_QUERY } from '@/lib/graphql/order'
+import { GET_STORE_ANALYTICS_QUERY } from '@/lib/graphql/store'
 
 export default function MerchantAnalytics() {
     const { formatPrice } = useCurrency()
@@ -27,6 +28,7 @@ export default function MerchantAnalytics() {
     const [timeframe, setTimeframe] = useState('month') // 'week' | 'month' | 'year'
     const [orders, setOrders] = useState([])
     const [products, setProducts] = useState([])
+    const [analyticsData, setAnalyticsData] = useState(null)
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -34,15 +36,19 @@ export default function MerchantAnalytics() {
         let cancelled = false
         const fetchAnalyticsData = async () => {
             setLoading(true)
+            const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : 365
+            const endDate = new Date().toISOString()
+            const startDate = new Date(Date.now() - days * 86400000).toISOString()
             try {
-                const [prodRes, ordRes] = await Promise.allSettled([
-                    graphqlRequest(GET_PRODUCTS_QUERY, { storeId: storeInfo.id, limit: 100 }),
-                    graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }),
+                const [anaRes, prodRes, ordRes] = await Promise.allSettled([
+                    graphqlRequest(GET_STORE_ANALYTICS_QUERY, { storeId: String(storeInfo.id), startDate, endDate }),
+                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { storeId: storeInfo.id, limit: 100 } }),
+                    graphqlRequest(GET_STORE_ORDERS_QUERY, { storeId: String(storeInfo.id), limit: 100, offset: 0 }),
                 ])
                 if (cancelled) return
+                setAnalyticsData(anaRes.status === 'fulfilled' ? anaRes.value?.storeAnalytics || null : null)
                 const storeProducts = prodRes.status === 'fulfilled' ? (prodRes.value?.products?.products || []) : []
-                const rawOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.listMyOrders?.orders || []) : []
-                const storeOrders = rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
+                const storeOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.storeOrders?.orders || []) : []
                 setProducts(storeProducts)
                 setOrders(storeOrders)
             } catch (err) {
@@ -53,7 +59,7 @@ export default function MerchantAnalytics() {
         }
         fetchAnalyticsData()
         return () => { cancelled = true }
-    }, [storeInfo?.id])
+    }, [storeInfo?.id, timeframe])
 
     const filteredOrders = useMemo(() => {
         const now = Date.now()
@@ -108,53 +114,73 @@ export default function MerchantAnalytics() {
             }
         })
 
-        const validOrdersCount = filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() !== 'CANCELLED').length
-        const aov = validOrdersCount > 0 ? grossRevenue / validOrdersCount : 0
-        const deliveredCount = filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() === 'DELIVERED').length
+        const validOrdersCount = analyticsData
+            ? analyticsData.totalOrders
+            : filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() !== 'CANCELLED').length
+        const totalRev = analyticsData ? Number(analyticsData.totalRevenue || 0) : grossRevenue
+        const aov = analyticsData ? Number(analyticsData.averageOrderValue || 0) : (validOrdersCount > 0 ? grossRevenue / validOrdersCount : 0)
+        const deliveredCount = analyticsData
+            ? Number(analyticsData.completedOrders || 0)
+            : filteredOrders.filter(o => String(o.orderStatus || o.status || '').toUpperCase() === 'DELIVERED').length
         const fulfillmentRate = validOrdersCount > 0 ? ((deliveredCount / validOrdersCount) * 100).toFixed(1) : '0.0'
 
         const computedMetrics = [
             {
                 title: 'Total Gross Revenue',
-                value: formatPrice(grossRevenue),
+                value: formatPrice(totalRev),
                 change: `${validOrdersCount} orders`,
                 isPositive: true,
                 subtitle: `in selected ${timeframe === 'week' ? '7 days' : timeframe === 'month' ? '30 days' : '12 months'}`
             },
             {
                 title: 'Total Units Sold',
-                value: String(unitsSold),
-                change: `${products.length} products`,
+                value: String(unitsSold || (analyticsData?.topProducts || []).reduce((s, p) => s + (p.totalQuantity || 0), 0)),
+                change: `${analyticsData?.totalProducts ?? products.length} products`,
                 isPositive: true,
-                subtitle: 'across active catalog'
+                subtitle: `${analyticsData?.activeCoupons ?? 0} active coupons`
             },
             {
                 title: 'Average Order Value (AOV)',
                 value: formatPrice(aov),
-                change: `${validOrdersCount} paid`,
+                change: `${deliveredCount} completed`,
                 isPositive: true,
-                subtitle: 'per completed order'
+                subtitle: 'per order'
             },
             {
                 title: 'Order Fulfillment Rate',
                 value: `${fulfillmentRate}%`,
                 change: `${deliveredCount} delivered`,
                 isPositive: Number(fulfillmentRate) >= 50 || validOrdersCount === 0,
-                subtitle: 'delivered vs. active orders'
+                subtitle: `avg rating ${(analyticsData?.avgStoreRating ?? storeInfo?.avgStoreRating ?? 0).toFixed(1)}★`
             }
         ]
 
-        const sortedTop = Array.from(productSalesMap.values())
-            .sort((a, b) => b.revenueRaw - a.revenueRaw)
-            .slice(0, 8)
-            .map(item => ({
-                ...item,
-                revenue: formatPrice(item.revenueRaw),
-                stock: item.stock ?? '—',
-            }))
+        const sortedTop = (analyticsData?.topProducts?.length > 0)
+            ? analyticsData.topProducts.slice(0, 8).map(item => {
+                const matched = products.find(p => String(p.id) === String(item.productId))
+                const totalStock = matched && Array.isArray(matched.variants) && matched.variants.length > 0
+                    ? matched.variants.reduce((s, v) => s + (Number(v.stock) || 0), 0)
+                    : (matched?.stock ?? '—')
+                return {
+                    id: item.productId,
+                    name: item.productName || matched?.name || 'Product',
+                    category: matched?.category?.name || matched?.category || 'Catalog',
+                    sales: item.totalQuantity || 0,
+                    revenue: formatPrice(item.totalRevenue || 0),
+                    stock: totalStock,
+                }
+            })
+            : Array.from(productSalesMap.values())
+                .sort((a, b) => b.revenueRaw - a.revenueRaw)
+                .slice(0, 8)
+                .map(item => ({
+                    ...item,
+                    revenue: formatPrice(item.revenueRaw),
+                    stock: item.stock ?? '—',
+                }))
 
         return { metrics: computedMetrics, topProducts: sortedTop }
-    }, [filteredOrders, products, formatPrice, timeframe])
+    }, [filteredOrders, products, analyticsData, storeInfo?.avgStoreRating, formatPrice, timeframe])
 
     if (loading) {
         return <Loading variant="merchant" title="Loading Sales Analytics" subtitle="Calculating live revenue, order trends & product performance..." />

@@ -1,12 +1,13 @@
 'use client'
 
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { Suspense, useEffect, useState, useMemo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useSelector } from 'react-redux'
 import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
-import { LIST_MY_ORDERS_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
+import { GET_STORE_ORDERS_QUERY, LIST_MY_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
 import { useStore } from '@/components/store/StoreLayout'
@@ -54,7 +55,9 @@ function parseAddress(shippingAddress) {
     }
 }
 
-export default function StoreOrders() {
+function StoreOrdersContent() {
+    const searchParams = useSearchParams()
+    const targetOrderId = searchParams.get('orderId')
     const { formatPrice } = useCurrency()
     const { storeInfo } = useStore()
     const { prompt: promptDialog } = useDialog()
@@ -66,6 +69,7 @@ export default function StoreOrders() {
     const [updatingId, setUpdatingId] = useState(null)
     const [selectedOrder, setSelectedOrder] = useState(null)
     const [isModalOpen, setIsModalOpen] = useState(false)
+    const [handledQueryOrderId, setHandledQueryOrderId] = useState(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [activeTab, setActiveTab] = useState('ALL') // 'ALL' | 'PENDING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
     const [copiedId, setCopiedId] = useState(null)
@@ -81,14 +85,20 @@ export default function StoreOrders() {
             if (!silent) setLoading(true)
             else setRefreshing(true)
 
-            const data = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }).catch(() => null)
-            const list = data?.listMyOrders?.orders
+            let list = null
+            if (storeInfo?.id) {
+                const data = await graphqlRequest(GET_STORE_ORDERS_QUERY, {
+                    storeId: String(storeInfo.id),
+                    limit: 100,
+                    offset: 0,
+                }).catch(() => null)
+                list = data?.storeOrders?.orders
+            } else {
+                const data = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }).catch(() => null)
+                list = data?.listMyOrders?.orders
+            }
             if (Array.isArray(list)) {
-                // If merchant has a specific storeId, filter to match their store or show all merchant orders
-                const storeOrders = storeInfo?.id 
-                    ? list.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
-                    : list
-                setOrders(storeOrders)
+                setOrders(list)
             } else {
                 setOrders([])
             }
@@ -104,6 +114,23 @@ export default function StoreOrders() {
     useEffect(() => {
         fetchOrders()
     }, [storeInfo?.id])
+
+    useEffect(() => {
+        if (!targetOrderId || loading || handledQueryOrderId === targetOrderId) return
+        setHandledQueryOrderId(targetOrderId)
+        const matched = orders.find((o) => String(o.id) === String(targetOrderId))
+        if (matched) {
+            openModal(matched)
+            return
+        }
+        graphqlRequest(GET_ORDER_QUERY, { id: String(targetOrderId) })
+            .then((res) => {
+                if (res?.order) {
+                    openModal(res.order)
+                }
+            })
+            .catch(() => {})
+    }, [targetOrderId, loading, orders, handledQueryOrderId])
 
     const handleUpdateStatus = async (orderId, newStatus) => {
         setUpdatingId(orderId)
@@ -1070,8 +1097,10 @@ export default function StoreOrders() {
                                         Confirm Order
                                     </button>
                                 )}
-                                {(selectedOrder.orderStatus || selectedOrder.status) !== 'CANCELLED' &&
-                                 (selectedOrder.orderStatus || selectedOrder.status) !== 'DELIVERED' && (
+                                {(selectedOrder.merchantCanCancel !== undefined
+                                    ? selectedOrder.merchantCanCancel
+                                    : ((selectedOrder.orderStatus || selectedOrder.status) !== 'CANCELLED' &&
+                                       (selectedOrder.orderStatus || selectedOrder.status) !== 'DELIVERED')) && (
                                     <button
                                         type="button"
                                         disabled={cancellingOrder}
@@ -1104,5 +1133,13 @@ export default function StoreOrders() {
                 </div>
             )}
         </div>
+    )
+}
+
+export default function StoreOrders() {
+    return (
+        <Suspense fallback={<Loading />}>
+            <StoreOrdersContent />
+        </Suspense>
     )
 }

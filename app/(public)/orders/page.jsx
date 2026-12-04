@@ -9,6 +9,7 @@ import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
 import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
 import { RETURN_ORDERS_BY_ORDER_QUERY } from '@/lib/graphql/return'
+import { GET_PURCHASED_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 import { promptLoginModal } from '@/components/AuthModalContext'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { 
@@ -27,12 +28,14 @@ import {
 export default function Orders() {
     const [orders, setOrders] = useState([])
     const [returnsByOrder, setReturnsByOrder] = useState({})
+    const [purchasedProducts, setPurchasedProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
     const [activeTab, setActiveTab] = useState('ALL') // 'ALL' | 'ACTIVE' | 'DELIVERED' | 'RETURNS' | 'CANCELLED'
 
     const { isAuthenticated } = useSelector(state => state.auth)
+    const catalogProducts = useSelector(state => state.product?.list || [])
     const { formatPrice } = useCurrency()
 
     const fetchOrders = async (silent = false) => {
@@ -87,7 +90,25 @@ export default function Orders() {
 
     useEffect(() => {
         fetchOrders()
+        if (isAuthenticated) {
+            graphqlRequest(GET_PURCHASED_PRODUCTS_QUERY, { limit: 6, offset: 0 })
+                .then((res) => {
+                    const list = res?.purchasedProducts?.products || []
+                    setPurchasedProducts(list)
+                })
+                .catch(() => {})
+        }
     }, [isAuthenticated])
+
+    const buyAgainItems = useMemo(() => {
+        if (!purchasedProducts.length || !catalogProducts.length) return []
+        return purchasedProducts
+            .map((pp) => {
+                const prod = catalogProducts.find((p) => String(p.id) === String(pp.productId))
+                return prod ? { ...prod, purchaseCount: pp.purchaseCount, lastPurchasedAt: pp.lastPurchasedAt } : null
+            })
+            .filter(Boolean)
+    }, [purchasedProducts, catalogProducts])
 
     // Compute category counts
     const counts = useMemo(() => {
@@ -350,6 +371,49 @@ export default function Orders() {
                             >
                                 Clear All Filters
                             </button>
+                        </div>
+                    )}
+
+                    {/* Buy Again (from personalization-service purchasedProducts) */}
+                    {buyAgainItems.length > 0 && (
+                        <div className="mt-10 bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                        <Sparkles size={16} className="text-emerald-600" /> Buy Again
+                                    </h3>
+                                    <p className="text-xs text-slate-500 mt-0.5">Items you&apos;ve previously purchased</p>
+                                </div>
+                                <Link href="/shop" className="text-xs font-semibold text-emerald-700 hover:underline flex items-center gap-1">
+                                    Browse Catalog <ArrowRight size={12} />
+                                </Link>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                                {buyAgainItems.map((item) => (
+                                    <Link
+                                        key={item.id}
+                                        href={`/product/${item.id}`}
+                                        className="group p-2.5 rounded-2xl border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/20 transition flex flex-col gap-2"
+                                    >
+                                        <div className="aspect-square rounded-xl bg-slate-50 overflow-hidden flex items-center justify-center">
+                                            {item.imageUrl || item.images?.[0] ? (
+                                                <img
+                                                    src={item.imageUrl || item.images[0]}
+                                                    alt={item.name}
+                                                    className="w-full h-full object-contain p-2 group-hover:scale-105 transition"
+                                                />
+                                            ) : (
+                                                <ShoppingBag size={20} className="text-slate-300" />
+                                            )}
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            <p className="text-xs font-semibold text-slate-800 line-clamp-1">{item.name}</p>
+                                            <p className="text-xs font-bold text-emerald-700">{formatPrice(item.price || 0)}</p>
+                                            <p className="text-[10px] text-slate-400">Bought {item.purchaseCount}×</p>
+                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </div>

@@ -9,6 +9,7 @@ import { assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCT_RATINGS_QUERY, FLAG_RATING_MUTATION, UPDATE_RATING_MUTATION, DELETE_RATING_MUTATION } from "@/lib/graphql/rating"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
+import { getCachedStock } from "@/lib/stockCache"
 import { useDialog } from "./DialogProvider"
 import toast from "react-hot-toast"
 
@@ -573,9 +574,22 @@ const ProductDescription = ({ product }) => {
                         )}
                         <div className="flex items-center justify-between gap-2">
                             <dt className="text-slate-500">Availability</dt>
-                            <dd className="font-semibold text-emerald-700">
-                                {product?.inStock === false ? 'Out of Stock' : 'In Stock'}
-                            </dd>
+                            {(() => {
+                                const cachedStock = getCachedStock(product?.id, product?.variants?.[0]?.id) || getCachedStock(product?.id, null)
+                                const statusUpper = String(product?.status || '').toUpperCase()
+                                const variantStock = Array.isArray(product?.variants) && product.variants.length > 0
+                                    ? product.variants.reduce((sum, v) => sum + (typeof v.stock === 'number' ? v.stock : (parseInt(v.stock, 10) || 0)), 0)
+                                    : null
+                                const effQty = cachedStock && typeof cachedStock.availableQuantity === 'number'
+                                    ? cachedStock.availableQuantity
+                                    : (typeof product?.stock === 'number' ? product.stock : variantStock)
+                                const isOos = statusUpper === 'OUT_OF_STOCK' || product?.inStock === false || (effQty !== null && effQty <= 0)
+                                return (
+                                    <dd className={`font-semibold ${isOos ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                        {isOos ? 'Out of Stock' : 'In Stock'}
+                                    </dd>
+                                )
+                            })()}
                         </div>
                     </dl>
                 </div>

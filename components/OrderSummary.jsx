@@ -22,6 +22,7 @@ import { GET_USER_ADDRESSES_QUERY } from '@/lib/graphql/address';
 import { CREATE_ORDER_MUTATION } from '@/lib/graphql/order';
 import { PROCESS_PAYMENT_MUTATION } from '@/lib/graphql/payment';
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery';
+import { VALIDATE_COUPON_QUERY } from '@/lib/graphql/store';
 import { CLEAR_CART_MUTATION } from '@/lib/graphql/cart';
 import { clearCart } from '@/lib/features/cart/cartSlice';
 import { setAddresses, normalizeAddress } from '@/lib/features/address/addressSlice';
@@ -184,8 +185,37 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
             toast.error('Please enter a coupon code');
             return;
         }
-        if (couponCodeInput.trim().toUpperCase() === 'GOCART20') {
-            setCoupon({ code: 'GOCART20', discount: 20, description: '20% Special Discount' });
+        const code = couponCodeInput.trim().toUpperCase();
+        const primaryStoreId = items?.find(it => it.storeId)?.storeId;
+        if (primaryStoreId) {
+            try {
+                const res = await graphqlRequest(VALIDATE_COUPON_QUERY, {
+                    storeId: String(primaryStoreId),
+                    code,
+                    orderAmount: Number(totalPrice || 0),
+                });
+                const payload = res?.validateCoupon;
+                if (payload?.valid) {
+                    setCoupon({
+                        code,
+                        storeId: String(primaryStoreId),
+                        discountAmount: Number(payload.discountAmount || 0),
+                        discount: payload.coupon?.discountType === 'PERCENTAGE' ? Number(payload.coupon.discountValue) : 0,
+                        description: payload.message || `${code} applied`,
+                    });
+                    toast.success(payload.message || `Coupon ${code} applied!`);
+                    setCouponCodeInput('');
+                    return;
+                } else if (payload?.message) {
+                    toast.error(payload.message);
+                    return;
+                }
+            } catch {
+                // Fall back to promo check below if store coupon lookup fails
+            }
+        }
+        if (code === 'GOCART20') {
+            setCoupon({ code: 'GOCART20', discount: 20, discountAmount: (20 / 100) * totalPrice, description: '20% Special Discount' });
             toast.success('Coupon GOCART20 applied!');
             setCouponCodeInput('');
             return;
@@ -261,15 +291,23 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 phone: selectedAddress.phone || '',
             });
 
-            const discountAmount = coupon ? (coupon.discount / 100 * totalPrice) : 0;
+            const discountAmount = coupon
+                ? (coupon.discountAmount !== undefined ? Number(coupon.discountAmount) : (coupon.discount / 100 * totalPrice))
+                : 0;
             const orderIdempotencyKey = crypto.randomUUID();
+            const primaryStoreId = items?.find(it => it.storeId)?.storeId;
 
             const orderInput = {
-                deliveryPartnerId: selectedDeliveryPartner,
                 shippingAddress: shippingAddressStr,
                 idempotencyKey: orderIdempotencyKey,
                 currency: currencyCode,
+                orderType: paymentMethod === 'COD' ? 'COD' : 'ONLINE',
                 discountAmount: Number(discountAmount.toFixed(2)),
+                platformFee: Number((platformFee || 7.00).toFixed(2)),
+                shippingFee: Number((shippingFee || 0).toFixed(2)),
+                ...(coupon?.code ? { couponCode: coupon.code } : {}),
+                ...(primaryStoreId ? { storeId: String(primaryStoreId) } : {}),
+                ...(selectedAddress.phone ? { contactNumber: String(selectedAddress.phone) } : {}),
                 ...(shippingAddressId ? { shippingAddressId } : {}),
                 ...(cartId ? { cartId: String(cartId) } : {}),
             };
@@ -474,7 +512,9 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
         }, 0);
     }, [items]);
 
-    const couponDiscount = coupon ? (coupon.discount / 100 * totalPrice) : 0;
+    const couponDiscount = coupon
+        ? (coupon.discountAmount !== undefined ? Number(coupon.discountAmount) : (coupon.discount / 100 * totalPrice))
+        : 0;
     const finalTotal = Math.max(0, Math.round((totalPrice + estimatedTax + (platformFee || 0) - couponDiscount + (shippingFee || 0)) * 100) / 100);
 
     return (
