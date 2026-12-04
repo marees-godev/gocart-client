@@ -57,7 +57,7 @@ import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
 import { GET_POPULAR_PRODUCTS_QUERY } from "@/lib/graphql/personalization"
-import { LIST_MY_ORDERS_QUERY } from "@/lib/graphql/order"
+import { GET_STORE_ORDERS_QUERY } from "@/lib/graphql/order"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
@@ -91,14 +91,17 @@ export default function Dashboard() {
             // 1. Fetch real products, popularity rankings, and orders in parallel
             const [prodRes, popRes, ordersRes] = await Promise.all([
                 graphqlRequest(GET_PRODUCTS_QUERY, {
-                    storeId: storeInfo.id,
-                    limit: 100
+                    filter: {
+                        storeId: storeInfo.id,
+                        limit: 100,
+                    },
                 }).catch(() => null),
                 graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, {
                     limit: 50,
                     offset: 0
                 }).catch(() => null),
-                graphqlRequest(LIST_MY_ORDERS_QUERY, {
+                graphqlRequest(GET_STORE_ORDERS_QUERY, {
+                    storeId: String(storeInfo.id),
                     limit: 100,
                     offset: 0
                 }).catch(() => null),
@@ -127,10 +130,7 @@ export default function Dashboard() {
                 .slice(0, 5)
             setBestSellingProducts(rankedStoreProducts)
 
-            const rawOrders = ordersRes?.listMyOrders?.orders || []
-            const storeOrders = storeInfo?.id
-                ? rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
-                : rawOrders
+            const storeOrders = ordersRes?.storeOrders?.orders || []
             setRecentOrders(storeOrders.slice(0, 5))
 
             let totalEarnings = 0
@@ -139,7 +139,15 @@ export default function Dashboard() {
                 totalEarnings += amt
             })
 
-            // Fetch real ratings for the store's products via productRatings query
+            setDashboardData(prev => ({
+                ...prev,
+                totalProducts: storeProducts.length,
+                totalEarnings,
+                totalOrders: storeOrders.length,
+            }))
+            setLoading(false)
+
+            // Fetch real ratings for the store's products in the background without blocking dashboard render
             const collectedRatings = []
             const ratingStatsByProductId = new Map()
             const starBreakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
@@ -701,11 +709,21 @@ export default function Dashboard() {
 
             {/* Reviews Section */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-slate-800">Recent Customer Reviews</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                        <h2 className="text-lg font-bold text-slate-800">Recent Customer Reviews</h2>
+                        {dashboardData.ratings.length > 0 && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                {dashboardData.ratings.length} {dashboardData.ratings.length === 1 ? 'review' : 'reviews'}
+                            </span>
+                        )}
+                    </div>
                     {dashboardData.ratings.length > 0 && (
-                        <Link href="/store/reviews" className="text-xs font-semibold text-green-600 hover:underline">
-                            View All Reviews
+                        <Link
+                            href="/store/reviews"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
+                        >
+                            View All Reviews <ArrowRight size={13} />
                         </Link>
                     )}
                 </div>
@@ -731,45 +749,120 @@ export default function Dashboard() {
                         )}
                     </div>
                 ) : (
-                    <div className="divide-y divide-slate-200 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                        {dashboardData.ratings.slice(0, 6).map((review, index) => (
-                            <div key={review.id || index} className="flex max-sm:flex-col gap-5 sm:items-center justify-between py-4 text-sm text-slate-600">
-                                <div>
-                                    <div className="flex gap-3">
-                                        {review.user?.image ? (
-                                            <img src={review.user.image} alt={review.user?.name || 'Reviewer'} className="w-10 h-10 object-cover rounded-full border border-slate-200" />
-                                        ) : (
-                                            <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-600">
-                                                {review.user?.name?.charAt(0) || 'U'}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {dashboardData.ratings.slice(0, 6).map((review, index) => {
+                            const ratingVal = Number(review.rating || 0)
+                            const isPositive = ratingVal >= 4
+                            const isNeutral = ratingVal === 3
+                            const ratingPillClass = isPositive
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : isNeutral
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            const starFill = isPositive ? '#10B981' : isNeutral ? '#F59E0B' : '#F43F5E'
+                            const prodThumb = review.product?.imageUrl || (Array.isArray(review.product?.images) && review.product.images[0]) || null
+                            const formattedDate = review.createdAt
+                                ? new Date(review.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                                : 'Recent'
+
+                            return (
+                                <div
+                                    key={review.id || index}
+                                    className="bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition flex flex-col justify-between gap-4"
+                                >
+                                    <div className="space-y-3">
+                                        {/* Top Row: Rating Pill + Stars + Date */}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border ${ratingPillClass}`}>
+                                                    {ratingVal.toFixed(1)} ★
+                                                </span>
+                                                <div className="flex items-center gap-0.5">
+                                                    {Array(5).fill('').map((_, idx) => (
+                                                        <StarIcon
+                                                            key={idx}
+                                                            size={13}
+                                                            className="text-transparent"
+                                                            fill={ratingVal >= idx + 1 ? starFill : '#E2E8F0'}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <span className="text-[11px] text-slate-400 font-medium">{formattedDate}</span>
+                                        </div>
+
+                                        {/* Review Comment */}
+                                        <p className="text-xs text-slate-700 leading-relaxed line-clamp-3 min-h-[3.25rem]">
+                                            {review.review?.trim()
+                                                ? `“${review.review.trim()}”`
+                                                : <span className="italic text-slate-400">Rated without a written comment.</span>}
+                                        </p>
+
+                                        {/* Optional Review Proof Photos */}
+                                        {Array.isArray(review.images) && review.images.length > 0 && (
+                                            <div className="flex items-center gap-1.5 pt-0.5">
+                                                {review.images.slice(0, 3).map((imgUrl, i) => (
+                                                    <img
+                                                        key={i}
+                                                        src={imgUrl}
+                                                        alt="Customer photo"
+                                                        className="w-10 h-10 rounded-lg object-cover border border-slate-200"
+                                                    />
+                                                ))}
                                             </div>
                                         )}
-                                        <div>
-                                            <p className="font-medium">{review.user?.name || "Customer"}</p>
-                                            <p className="font-light text-slate-400 text-xs">
-                                                {review.createdAt ? new Date(review.createdAt).toDateString() : "Recent"}
-                                            </p>
+                                    </div>
+
+                                    {/* Footer: Product Link + Reviewer */}
+                                    <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                                        {review.product && (
+                                            <Link
+                                                href={review.product.id ? `/product/${review.product.id}` : '/store/reviews'}
+                                                className="group flex items-center justify-between gap-2.5 p-2 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/60 transition"
+                                            >
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200/80 overflow-hidden shrink-0 flex items-center justify-center">
+                                                        {prodThumb ? (
+                                                            <img src={prodThumb} alt={review.product.name} className="w-full h-full object-contain p-0.5" />
+                                                        ) : (
+                                                            <Package size={14} className="text-slate-400" />
+                                                        )}
+                                                    </div>
+                                                    <span className="text-xs font-semibold text-slate-800 truncate group-hover:text-emerald-700 transition">
+                                                        {review.product.name}
+                                                    </span>
+                                                </div>
+                                                <ExternalLink size={12} className="text-slate-400 group-hover:text-emerald-600 shrink-0" />
+                                            </Link>
+                                        )}
+
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                {review.user?.image ? (
+                                                    <img
+                                                        src={review.user.image}
+                                                        alt={review.user?.name || 'Reviewer'}
+                                                        className="w-6 h-6 object-cover rounded-full border border-slate-200 shrink-0"
+                                                    />
+                                                ) : (
+                                                    <div className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                                                        {review.user?.name?.charAt(0) || 'V'}
+                                                    </div>
+                                                )}
+                                                <span className="text-[11px] font-semibold text-slate-700 truncate">
+                                                    {review.user?.name || 'Verified Buyer'}
+                                                </span>
+                                            </div>
+                                            {review.isVerifiedPurchase !== false && (
+                                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/70 shrink-0">
+                                                    <ShieldCheck size={10} /> Verified
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
-                                    <p className="mt-2 text-slate-500 max-w-md leading-6 text-xs">{review.review}</p>
                                 </div>
-                                <div className="flex flex-col sm:items-end gap-2">
-                                    <p className="font-medium text-xs text-slate-800">{review.product?.name}</p>
-                                    <div className='flex items-center'>
-                                        {Array(5).fill('').map((_, idx) => (
-                                            <StarIcon key={idx} size={15} className='text-transparent' fill={review.rating >= idx + 1 ? "#00C950" : "#D1D5DB"} />
-                                        ))}
-                                    </div>
-                                    {review.product?.id && (
-                                        <button
-                                            onClick={() => router.push(`/product/${review.product.id}`)}
-                                            className="bg-slate-100 px-3 py-1 text-xs hover:bg-slate-200 rounded-lg transition"
-                                        >
-                                            View Product
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
+                            )
+                        })}
                     </div>
                 )}
             </div>

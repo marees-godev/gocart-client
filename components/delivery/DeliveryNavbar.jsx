@@ -53,13 +53,14 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
 
     const handleLogout = async () => {
         try {
-            await graphqlRequest(LOGOUT_MUTATION)
-        } catch (err) {
-            console.warn('Backend logout notice:', err)
+            await Promise.race([
+                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                new Promise((resolve) => setTimeout(resolve, 400)),
+            ])
         } finally {
             dispatch(logout())
             toast.success('Signed out of delivery portal')
-            router.push('/delivery/login')
+            window.location.replace('/delivery/login')
         }
     }
 

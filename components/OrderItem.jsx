@@ -392,7 +392,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                         <span className="max-sm:hidden">{showTracking ? 'Hide Tracking' : 'Track Delivery'}</span>
                     </button>
 
-                    {(rawStatus === 'CREATED' || rawStatus === 'CONFIRMED' || rawStatus === 'PROCESSING') && (
+                    {(order.canCancel !== undefined ? order.canCancel : (rawStatus === 'CREATED' || rawStatus === 'CONFIRMED' || rawStatus === 'PROCESSING')) && (
                         <button
                             type="button"
                             disabled={cancelling}

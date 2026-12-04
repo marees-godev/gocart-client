@@ -169,13 +169,14 @@ const StoreLayout = ({ children }) => {
 
     const handleLogout = async () => {
         try {
-            await graphqlRequest(LOGOUT_MUTATION)
-        } catch (err) {
-            console.warn('Backend logout notice:', err)
+            await Promise.race([
+                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                new Promise((resolve) => setTimeout(resolve, 400)),
+            ])
         } finally {
             dispatch(logout())
             toast.success("Logged out")
-            router.push("/merchant/login")
+            window.location.replace("/merchant/login")
         }
     }
 

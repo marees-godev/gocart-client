@@ -12,6 +12,7 @@ import { GET_ALL_STORES_QUERY } from '@/lib/graphql/store'
 import { GET_CART_QUERY, ADD_TO_CART_MUTATION } from '@/lib/graphql/cart'
 import { setProduct, setLoading as setProductLoading } from '@/lib/features/product/productSlice'
 import { detectCurrencyCodeFromEnv, setCurrency, CURRENCIES, COUNTRY_TO_CURRENCY } from '@/lib/features/currency/currencySlice'
+import { prefetchBatchStock } from '@/lib/stockCache'
 import { DialogProvider } from '@/components/DialogProvider'
 
 function AuthInitializer() {
@@ -198,6 +199,7 @@ function ProductInitializer() {
           const parsed = JSON.parse(cached)
           if (Array.isArray(parsed) && parsed.length > 0) {
             dispatch(setProduct(parsed))
+            prefetchBatchStock(parsed.map(p => p.id))
           }
         } catch {}
       }
@@ -209,7 +211,7 @@ function ProductInitializer() {
     const loadProducts = async () => {
       try {
         const [prodRes, storesRes] = await Promise.allSettled([
-          graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100 }),
+          graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100 } }),
           graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }),
         ])
         const fetchedList = prodRes.status === 'fulfilled' ? prodRes.value?.products?.products : null
@@ -225,6 +227,7 @@ function ProductInitializer() {
             localStorage.setItem('gocart_cached_products', JSON.stringify(enriched))
           }
           dispatch(setProduct(enriched))
+          prefetchBatchStock(enriched.map(p => p.id))
         } else {
           dispatch(setProductLoading(false))
         }

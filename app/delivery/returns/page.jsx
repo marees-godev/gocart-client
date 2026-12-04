@@ -25,6 +25,7 @@ import {
     VERIFY_EXCHANGE_PRODUCT_MUTATION,
     RESOLVE_EXCHANGE_MISMATCH_MUTATION
 } from '@/lib/graphql/return'
+import { GET_ORDER_QUERY } from '@/lib/graphql/order'
 import toast from 'react-hot-toast'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 
@@ -52,6 +53,26 @@ export default function DeliveryReturnsPage() {
     const [isApproved, setIsApproved] = useState(true)
     const [notes, setNotes] = useState('Doorstep inspection verified by carrier agent.')
     const [isVerifying, setIsVerifying] = useState(false)
+
+    // Order Quick-View Modal State
+    const [orderDetail, setOrderDetail] = useState(null)
+    const [loadingOrderDetail, setLoadingOrderDetail] = useState(false)
+
+    const handleViewOrder = async (orderId) => {
+        if (!orderId) return
+        setOrderDetail({ id: orderId })
+        setLoadingOrderDetail(true)
+        try {
+            const res = await graphqlRequest(GET_ORDER_QUERY, { id: String(orderId) })
+            if (res?.order) {
+                setOrderDetail(res.order)
+            }
+        } catch {
+            toast.error('Could not load order details')
+        } finally {
+            setLoadingOrderDetail(false)
+        }
+    }
 
     // Exchange Verification State
     const [exchangeLookupId, setExchangeLookupId] = useState('')
@@ -216,11 +237,12 @@ export default function DeliveryReturnsPage() {
         }
 
         if (statusFilter === 'ALL') return true
+        const st = String(item.status || '').toUpperCase()
         if (statusFilter === 'PENDING') {
-            return item.status.includes('REQUESTED') || item.status === 'PICKUP_SCHEDULED'
+            return ['APPROVED', 'PICKUP_SCHEDULED'].includes(st)
         }
-        if (statusFilter === 'PICKED_UP') return item.status === 'PICKED_UP'
-        if (statusFilter === 'VERIFIED') return item.status === 'VERIFIED' || item.verification !== null
+        if (statusFilter === 'PICKED_UP') return st === 'PICKED_UP'
+        if (statusFilter === 'VERIFIED') return ['VERIFIED', 'RECEIVED', 'ITEM_RECEIVED', 'REFUND_INITIATED', 'COMPLETED'].includes(st) || item.verification !== null
         return true
     })
 
@@ -320,7 +342,13 @@ export default function DeliveryReturnsPage() {
                                             </td>
 
                                             <td className="px-4 py-3.5">
-                                                <p className="font-mono text-slate-700 font-medium">Order: {item.orderId.slice(0, 8)}...</p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleViewOrder(item.orderId)}
+                                                    className="font-mono text-amber-700 hover:text-amber-800 hover:underline font-semibold cursor-pointer text-left"
+                                                >
+                                                    Order: {item.orderId.slice(0, 8)}...
+                                                </button>
                                                 <p className="text-[10px] text-slate-400">Buyer: {item.userId ? item.userId.slice(0, 8) : 'Customer'}</p>
                                             </td>
 
@@ -357,28 +385,83 @@ export default function DeliveryReturnsPage() {
                                             </td>
 
                                             <td className="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
-                                                {!isVerified ? (
-                                                    <button
-                                                        onClick={() => {
-                                                            setInspectItem(item)
-                                                            setCondition('GOOD')
-                                                            setIsApproved(true)
-                                                            setNotes('Doorstep inspection verified by carrier agent.')
-                                                        }}
-                                                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer shadow-2xs"
-                                                    >
-                                                        Inspect Doorstep
-                                                    </button>
-                                                ) : item.status !== 'PICKED_UP' && item.status !== 'COMPLETED' ? (
-                                                    <button
-                                                        onClick={() => handleUpdateStatus(item.id, 'PICKED_UP')}
-                                                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer"
-                                                    >
-                                                        Mark Picked Up
-                                                    </button>
-                                                ) : (
-                                                    <span className="text-slate-400 text-xs italic">Inspected & In Hub</span>
-                                                )}
+                                                {(() => {
+                                                    const st = String(item.status || '').toUpperCase()
+                                                    if (['RETURN_REQUESTED', 'REQUESTED', 'REPLACEMENT_REQUESTED', 'EXCHANGE_REQUESTED', 'UNDER_REVIEW'].includes(st)) {
+                                                        return (
+                                                            <span className="text-slate-400 text-[11px] italic">
+                                                                Awaiting Merchant Approval
+                                                            </span>
+                                                        )
+                                                    }
+                                                    if (st === 'PICKUP_SCHEDULED') {
+                                                        return (
+                                                            <button
+                                                                onClick={() => handleUpdateStatus(item.id, 'PICKED_UP')}
+                                                                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer"
+                                                            >
+                                                                Mark Picked Up
+                                                            </button>
+                                                        )
+                                                    }
+                                                    if (st === 'APPROVED') {
+                                                        return (
+                                                            <div className="inline-flex items-center gap-1.5">
+                                                                <button
+                                                                    onClick={() => handleUpdateStatus(item.id, 'PICKED_UP')}
+                                                                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer"
+                                                                >
+                                                                    Mark Picked Up
+                                                                </button>
+                                                                {!isVerified && (
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            setInspectItem(item)
+                                                                            setCondition('GOOD')
+                                                                            setIsApproved(true)
+                                                                            setNotes('Doorstep inspection verified by carrier agent.')
+                                                                        }}
+                                                                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer shadow-2xs"
+                                                                    >
+                                                                        Inspect Doorstep
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )
+                                                    }
+                                                    if (['PICKED_UP', 'RECEIVED', 'ITEM_RECEIVED'].includes(st) && !isVerified) {
+                                                        return (
+                                                            <button
+                                                                onClick={() => {
+                                                                    setInspectItem(item)
+                                                                    setCondition('GOOD')
+                                                                    setIsApproved(true)
+                                                                    setNotes('Doorstep inspection verified by carrier agent.')
+                                                                }}
+                                                                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition active:scale-98 cursor-pointer shadow-2xs"
+                                                            >
+                                                                Inspect Doorstep
+                                                            </button>
+                                                        )
+                                                    }
+                                                    if (['VERIFIED', 'REFUND_INITIATED', 'REPLACEMENT_INITIATED', 'EXCHANGE_INITIATED', 'COMPLETED'].includes(st)) {
+                                                        return (
+                                                            <span className="text-emerald-700 text-xs font-semibold">
+                                                                {st === 'COMPLETED' ? 'Completed' : st === 'REFUND_INITIATED' ? 'Verified & Refund Initiated' : 'Inspected & Verified'}
+                                                            </span>
+                                                        )
+                                                    }
+                                                    if (st === 'REJECTED' || st === 'CANCELLED') {
+                                                        return (
+                                                            <span className="text-rose-600 text-xs font-semibold">
+                                                                {st}
+                                                            </span>
+                                                        )
+                                                    }
+                                                    return (
+                                                        <span className="text-slate-400 text-xs italic">Inspected &amp; In Hub</span>
+                                                    )
+                                                })()}
                                             </td>
                                         </tr>
                                     )
@@ -614,6 +697,81 @@ export default function DeliveryReturnsPage() {
                     </div>
                 )}
             </div>
+
+            {/* ORDER QUICK-VIEW MODAL */}
+            {orderDetail && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
+                    onClick={() => setOrderDetail(null)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs"
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 className="text-base font-bold text-slate-800">
+                                Order {orderDetail.orderNumber || `#${orderDetail.id?.slice(0, 8)}`}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setOrderDetail(null)}
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {loadingOrderDetail ? (
+                            <p className="text-slate-500 py-4 text-center">Loading order details...</p>
+                        ) : (
+                            <div className="space-y-3">
+                                <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 uppercase">Order Status</p>
+                                        <p className="font-bold text-slate-800">{orderDetail.orderStatus || orderDetail.status || '—'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 uppercase">Total</p>
+                                        <p className="font-bold text-slate-800">{formatPrice(orderDetail.totalAmount || 0)}</p>
+                                    </div>
+                                </div>
+
+                                {orderDetail.shippingAddress && (
+                                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                        <p className="text-[10px] text-slate-400 uppercase mb-1">Pickup / Shipping Address</p>
+                                        <p className="text-slate-700 font-medium">
+                                            {(() => {
+                                                try {
+                                                    const a = typeof orderDetail.shippingAddress === 'string'
+                                                        ? JSON.parse(orderDetail.shippingAddress)
+                                                        : orderDetail.shippingAddress
+                                                    return [a.fullName, a.street, a.city, a.state, a.postalCode, a.contactNumber || a.phone].filter(Boolean).join(', ')
+                                                } catch {
+                                                    return String(orderDetail.shippingAddress)
+                                                }
+                                            })()}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {Array.isArray(orderDetail.items) && orderDetail.items.length > 0 && (
+                                    <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                                        {orderDetail.items.map((it) => (
+                                            <div key={it.id} className="p-2.5 flex items-center justify-between">
+                                                <div>
+                                                    <p className="font-semibold text-slate-800">{it.productName}</p>
+                                                    <p className="text-[11px] text-slate-500">Qty: {it.quantity}</p>
+                                                </div>
+                                                <span className="font-bold text-slate-800">{formatPrice(it.totalPrice)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

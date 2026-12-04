@@ -9,24 +9,12 @@ import {
     MARK_NOTIFICATION_AS_READ_MUTATION,
     MARK_ALL_NOTIFICATIONS_READ_MUTATION,
     GET_PUSH_SUBSCRIPTIONS_QUERY,
-    GET_VAPID_PUBLIC_KEY_QUERY,
-    REGISTER_PUSH_SUBSCRIPTION_MUTATION,
     DEACTIVATE_PUSH_SUBSCRIPTION_MUTATION
 } from '@/lib/graphql/notification'
 import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
 import { promptLoginModal } from '@/components/AuthModalContext'
+import { enableBrowserPush, isPushSupported } from '@/lib/pushNotifications'
 import toast from 'react-hot-toast'
-
-function urlBase64ToUint8Array(base64String) {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
-    const rawData = window.atob(base64)
-    const outputArray = new Uint8Array(rawData.length)
-    for (let i = 0; i < rawData.length; ++i) {
-        outputArray[i] = rawData.charCodeAt(i)
-    }
-    return outputArray
-}
 
 export default function NotificationsPage() {
     const { isAuthenticated } = useSelector((state) => state.auth)
@@ -64,50 +52,25 @@ export default function NotificationsPage() {
     }
 
     const handleEnableBrowserPush = async () => {
-        if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        if (!isPushSupported()) {
             toast.error('Web Push notifications are not supported in this browser')
             return
         }
         setRegisteringPush(true)
         const toastId = toast.loading('Enabling browser push notifications...')
         try {
-            const permission = await Notification.requestPermission()
+            const { permission, subscription } = await enableBrowserPush({ isAuthenticated })
             if (permission !== 'granted') {
                 toast.error('Browser notification permission was denied', { id: toastId })
                 return
             }
-
-            const vapidRes = await graphqlRequest(GET_VAPID_PUBLIC_KEY_QUERY)
-            const publicKey = vapidRes?.vapidPublicKey?.publicKey
-            if (!publicKey) {
-                throw new Error('Server VAPID public key is not configured')
-            }
-
-            const registration = await navigator.serviceWorker.register('/sw.js')
-            await navigator.serviceWorker.ready
-
-            const pushSub = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(publicKey),
-            })
-
-            const raw = pushSub.toJSON()
-            const regRes = await graphqlRequest(REGISTER_PUSH_SUBSCRIPTION_MUTATION, {
-                input: {
-                    endpoint: raw.endpoint,
-                    p256dh: raw.keys?.p256dh || '',
-                    auth: raw.keys?.auth || '',
-                    userAgent: navigator.userAgent,
-                    deviceName: navigator.platform || 'Web Browser',
-                },
-            })
-            if (regRes?.registerPushSubscription) {
+            if (subscription) {
                 setSubscriptions((prev) => [
-                    regRes.registerPushSubscription,
-                    ...prev.filter((s) => s.id !== regRes.registerPushSubscription.id),
+                    subscription,
+                    ...prev.filter((s) => s.id !== subscription.id),
                 ])
-                toast.success('This device is now registered for push notifications!', { id: toastId })
             }
+            toast.success('This device is now registered for push notifications!', { id: toastId })
         } catch (err) {
             toast.error(err.message || 'Could not register browser push', { id: toastId })
         } finally {

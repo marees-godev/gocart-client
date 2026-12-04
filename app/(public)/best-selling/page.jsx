@@ -30,7 +30,7 @@ export default function BestSellingPage() {
             try {
                 const [popRes, prodRes, catRes] = await Promise.allSettled([
                     graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, { limit: 50, offset: 0 }),
-                    graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100, offset: 0 }),
+                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100, offset: 0 } }),
                     graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
                 ])
 

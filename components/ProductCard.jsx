@@ -21,6 +21,7 @@ import { graphqlRequest } from '@/lib/apiClient'
 import { ADD_TO_CART_MUTATION, REMOVE_FROM_CART_MUTATION } from '@/lib/graphql/cart'
 import { GET_STOCK_QUERY, GET_INVENTORY_QUERY } from '@/lib/graphql/inventory'
 import { triggerCartPopup } from './CartAddedPopup'
+import { getCachedStock, setCachedStock, requestBatchStock } from '@/lib/stockCache'
 import toast from 'react-hot-toast'
 
 const STOCK_CACHE_TTL_MS = 60 * 1000
@@ -38,7 +39,28 @@ async function fetchProductStockCached(productId, variantIds = []) {
     }
 
     const fetchPromise = (async () => {
-        if (variantIds.length > 0) {
+        const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))
+
+        // Coalesce all product stock lookups into a single batched GraphQL query
+        const batchDataPromise = requestBatchStock(productId).then((st) => {
+            if (st && typeof st.availableQuantity === 'number') {
+                return {
+                    qty: st.availableQuantity,
+                    threshold: typeof st.lowStockThreshold === 'number' ? st.lowStockThreshold : 5,
+                }
+            }
+            return null
+        })
+
+        if (!hasToken || variantIds.length === 0) {
+            const batchData = await batchDataPromise
+            if (batchData) {
+                stockCache.set(key, { data: batchData, ts: Date.now() })
+                return batchData
+            }
+        }
+
+        if (variantIds.length > 0 && hasToken) {
             const results = await Promise.allSettled(
                 variantIds.map((vid) =>
                     graphqlRequest(GET_INVENTORY_QUERY, { productId: String(productId), variantId: String(vid) })
@@ -49,34 +71,25 @@ async function fetchProductStockCached(productId, variantIds = []) {
                 .map((r) => r.value.inventory)
 
             if (validInvs.length > 0) {
+                validInvs.forEach((inv, idx) => {
+                    const vid = variantIds[idx]
+                    if (vid) setCachedStock(productId, vid, inv)
+                })
                 const qty = validInvs.reduce((sum, inv) => sum + inv.availableQuantity, 0)
                 const threshold = validInvs.reduce(
                     (max, inv) => Math.max(max, typeof inv.lowStockThreshold === 'number' ? inv.lowStockThreshold : 5),
                     5
                 )
                 const data = { qty, threshold }
-                stockCache.set(key, { data, ts: Date.now() })
-                return data
-            }
-        } else {
-            const invRes = await graphqlRequest(GET_INVENTORY_QUERY, { productId: String(productId) }).catch(() => null)
-            if (invRes?.inventory && typeof invRes.inventory.availableQuantity === 'number') {
-                const data = {
-                    qty: invRes.inventory.availableQuantity,
-                    threshold: typeof invRes.inventory.lowStockThreshold === 'number'
-                        ? invRes.inventory.lowStockThreshold
-                        : 5,
-                }
+                setCachedStock(productId, null, { availableQuantity: qty, lowStockThreshold: threshold })
                 stockCache.set(key, { data, ts: Date.now() })
                 return data
             }
         }
 
-        const stockRes = await graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }).catch(() => null)
-        const qty = stockRes?.stock?.availableQuantity
-        const data = typeof qty === 'number' ? { qty, threshold: 5 } : null
-        stockCache.set(key, { data, ts: Date.now() })
-        return data
+        const fallbackData = await batchDataPromise
+        stockCache.set(key, { data: fallbackData, ts: Date.now() })
+        return fallbackData
     })()
         .catch(() => null)
         .finally(() => {
@@ -119,7 +132,12 @@ const ProductCard = ({ product }) => {
         return null
     }, [product?.variants, product?.stock])
 
-    const [liveInventory, setLiveInventory] = useState(null)
+    const [liveInventory, setLiveInventory] = useState(() => {
+        const cached = getCachedStock(product?.id, null)
+        return cached && typeof cached.availableQuantity === 'number'
+            ? { qty: cached.availableQuantity, threshold: cached.lowStockThreshold ?? 5 }
+            : null
+    })
 
     const variantIdsKey = useMemo(
         () => (Array.isArray(product?.variants) ? product.variants.map((v) => v.id).filter(Boolean).join(',') : ''),
@@ -141,7 +159,7 @@ const ProductCard = ({ product }) => {
     const effectiveStock = liveInventory !== null ? liveInventory.qty : totalStock
     const lowStockThreshold = liveInventory?.threshold ?? 5
     const statusUpper = String(product?.status || '').toUpperCase()
-    const isOutOfStock = statusUpper === 'OUT_OF_STOCK' || (effectiveStock !== null && effectiveStock <= 0)
+    const isOutOfStock = statusUpper === 'OUT_OF_STOCK' || product?.inStock === false || (effectiveStock !== null && effectiveStock <= 0)
 
     // Authentic shopper signal derived strictly from verified API data (no unproven marketing claims)
     const proofTag = useMemo(() => {
@@ -175,7 +193,19 @@ const ProductCard = ({ product }) => {
             }
         }
 
-        // 3. Verifiable in-stock signal
+        // 3. Verifiable in-stock signal (avoid showing green In Stock before stock is confirmed)
+        if (effectiveStock === null && statusUpper !== 'IN_STOCK' && statusUpper !== 'PUBLISHED') {
+            return null
+        }
+        if (effectiveStock === null) {
+            return {
+                text: 'Checking stock',
+                className: 'text-slate-600 bg-slate-100/80 border-slate-200/70',
+                dotClassName: 'bg-slate-400',
+                isUrgent: false,
+            }
+        }
+
         return {
             text: 'In Stock',
             className: 'text-emerald-800 bg-emerald-50/90 border-emerald-200/70',

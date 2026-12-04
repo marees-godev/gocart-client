@@ -63,9 +63,11 @@ export default function StoreShop() {
         const timer = setTimeout(() => {
             graphqlRequest(SEARCH_PRODUCTS_QUERY, {
                 query: trimmed,
-                storeId: storeInfo.id,
-                limit: 50,
-                offset: 0,
+                filter: {
+                    storeId: storeInfo.id,
+                    limit: 50,
+                    offset: 0,
+                },
             })
                 .then((res) => {
                     if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
@@ -112,8 +114,10 @@ export default function StoreShop() {
             const targetStoreId = resolvedStore?.id || cleanUsername
             try {
                 const prodData = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                    storeId: targetStoreId,
-                    limit: 100
+                    filter: {
+                        storeId: targetStoreId,
+                        limit: 100,
+                    },
                 }).catch(() => null)
 
                 const backendList = prodData?.products?.products

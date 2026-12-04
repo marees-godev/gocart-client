@@ -20,6 +20,7 @@ import { ADD_TO_CART_MUTATION } from "@/lib/graphql/cart"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_STOCK_QUERY, GET_INVENTORY_QUERY } from "@/lib/graphql/inventory"
 import { GET_LOCATION_BY_PINCODE_QUERY } from "@/lib/graphql/address"
+import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 
 const ProductDetails = ({ product }) => {
     const productId = product.id
@@ -87,14 +88,23 @@ const ProductDetails = ({ product }) => {
     }
 
     const [realRatings, setRealRatings] = useState({ total: 0, averageRating: 0 })
-    const [liveStock, setLiveStock] = useState(null)
+    const [liveStock, setLiveStock] = useState(() => (
+        getCachedStock(productId, selectedVariant?.id) || getCachedStock(productId, null) || null
+    ))
     const [stockLoading, setStockLoading] = useState(false)
 
     useEffect(() => {
         if (!productId) return
+        let cancelled = false
+
+        const cachedStock = getCachedStock(productId, selectedVariant?.id) || getCachedStock(productId, null)
+        if (cachedStock) {
+            setLiveStock(cachedStock)
+        }
+
         graphqlRequest(GET_PRODUCT_RATINGS_QUERY, { productId: String(productId), limit: 1, offset: 0 })
             .then(data => {
-                if (data?.productRatings) {
+                if (!cancelled && data?.productRatings) {
                     setRealRatings({
                         total: data.productRatings.total || 0,
                         averageRating: data.productRatings.averageRating || 0,
@@ -103,38 +113,45 @@ const ProductDetails = ({ product }) => {
             })
             .catch(() => {})
 
-        // Query authoritative real-time stock from inventory-service (include variantId when present)
-        setStockLoading(true)
+        // Query authoritative real-time stock without racing product-level GET_STOCK_QUERY against variant GET_INVENTORY_QUERY
+        if (!cachedStock) setStockLoading(true)
+        const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))
         const invVars = selectedVariant?.id
             ? { productId: String(productId), variantId: String(selectedVariant.id) }
             : { productId: String(productId) }
-        Promise.allSettled([
-            graphqlRequest(GET_INVENTORY_QUERY, invVars),
-            graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }),
-        ])
-            .then(([invRes, stockRes]) => {
-                const inv = invRes.status === 'fulfilled' ? invRes.value?.inventory : null
-                const st = stockRes.status === 'fulfilled' ? stockRes.value?.stock : null
-                if (inv && typeof inv.availableQuantity === 'number') {
-                    setLiveStock(inv)
-                } else if (st && typeof st.availableQuantity === 'number') {
-                    setLiveStock(st)
+
+        ;(async () => {
+            try {
+                if (hasToken) {
+                    const invRes = await graphqlRequest(GET_INVENTORY_QUERY, invVars).catch(() => null)
+                    const inv = invRes?.inventory
+                    if (inv && typeof inv.availableQuantity === 'number') {
+                        setCachedStock(productId, selectedVariant?.id || null, inv)
+                        if (!cancelled) setLiveStock(inv)
+                        return
+                    }
                 }
-            })
-            .catch(() => {
-                // If inventory-service has no record, fallback to product data
-            })
-            .finally(() => {
-                setStockLoading(false)
-            })
+                const stockRes = await graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }).catch(() => null)
+                const st = stockRes?.stock
+                if (st && typeof st.availableQuantity === 'number') {
+                    setCachedStock(productId, null, st)
+                    if (!cancelled) setLiveStock(st)
+                }
+            } finally {
+                if (!cancelled) setStockLoading(false)
+            }
+        })()
+
+        return () => { cancelled = true }
     }, [productId, selectedVariant?.id])
 
     // Determine stock availability
     const availableStock = liveStock?.availableQuantity ?? selectedVariant?.stock ?? product?.stock ?? null
     const lowStockThreshold = typeof liveStock?.lowStockThreshold === 'number' ? liveStock.lowStockThreshold : 5
-    const isOutOfStock = liveStock !== null
-        ? liveStock.availableQuantity <= 0
-        : (product.status === 'OUT_OF_STOCK' || (availableStock !== null && availableStock <= 0))
+    const statusUpper = String(product?.status || '').toUpperCase()
+    const isOutOfStock = statusUpper === 'OUT_OF_STOCK' ||
+        product?.inStock === false ||
+        (liveStock !== null ? liveStock.availableQuantity <= 0 : (availableStock !== null && availableStock <= 0))
     const isLowStock = (availableStock !== null && availableStock > 0 && (availableStock < 10 || availableStock <= lowStockThreshold)) ||
         (!isOutOfStock && String(product?.status || '').toUpperCase() === 'LOW_STOCK')
 

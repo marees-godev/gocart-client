@@ -99,7 +99,7 @@ const Navbar = () => {
             try {
                 const res = await graphqlRequest(
                     SEARCH_PRODUCTS_QUERY,
-                    { query: q, limit: 6, offset: 0 },
+                    { query: q, filter: { limit: 6, offset: 0 } },
                     { signal: controller.signal }
                 )
                 if (requestId !== latestRequestIdRef.current) return
@@ -186,12 +186,13 @@ const Navbar = () => {
 
     const handleLogout = async () => {
         try {
-            await graphqlRequest(LOGOUT_MUTATION)
-        } catch (err) {
-            console.warn('Backend logout notice:', err)
+            await Promise.race([
+                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                new Promise((resolve) => setTimeout(resolve, 400)),
+            ])
         } finally {
             dispatch(logout())
-            window.location.href = '/'
+            window.location.replace('/')
         }
     }
 

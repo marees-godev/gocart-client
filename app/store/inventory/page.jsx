@@ -24,6 +24,7 @@ import {
 import Loading from "@/components/Loading"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 import {
     GET_INVENTORY_QUERY,
     CREATE_INVENTORY_MUTATION,
@@ -66,47 +67,72 @@ export default function StoreInventoryPage() {
         try {
             // 1. Fetch store products
             const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                storeId: storeInfo.id,
-                limit: 100
+                filter: {
+                    storeId: storeInfo.id,
+                    limit: 100,
+                },
             })
 
             const activeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
             setProducts(activeProducts)
 
-            // 2. Fetch inventory records for products
-            const newInvMap = {}
-
-            await Promise.allSettled(
-                activeProducts.map(async (prod) => {
-                    // If product has variants, fetch variant inventories; otherwise fetch base product inventory
-                    if (Array.isArray(prod.variants) && prod.variants.length > 0) {
-                        for (const variant of prod.variants) {
-                            try {
-                                const varInvData = await graphqlRequest(GET_INVENTORY_QUERY, {
-                                    productId: prod.id,
-                                    variantId: variant.id
-                                })
-                                if (varInvData?.inventory) {
-                                    newInvMap[`${prod.id}_${variant.id}`] = varInvData.inventory
-                                }
-                            } catch {}
-                        }
-                    } else {
-                        try {
-                            const invData = await graphqlRequest(GET_INVENTORY_QUERY, {
-                                productId: prod.id
+            // Seed immediately from shared stock cache and unblock UI without waiting for per-SKU inventory calls
+            const cachedInvMap = {}
+            const invTasks = []
+            for (const prod of activeProducts) {
+                if (Array.isArray(prod.variants) && prod.variants.length > 0) {
+                    for (const variant of prod.variants) {
+                        const key = `${prod.id}_${variant.id}`
+                        const cached = getCachedStock(prod.id, variant.id)
+                        if (cached) cachedInvMap[key] = cached
+                        invTasks.push(
+                            graphqlRequest(GET_INVENTORY_QUERY, {
+                                productId: prod.id,
+                                variantId: variant.id,
                             })
-                            if (invData?.inventory) {
-                                newInvMap[prod.id] = invData.inventory
-                            }
-                        } catch {
-                            // Inventory record might not yet be initialized in inventory-service
-                        }
+                                .then((varInvData) => {
+                                    if (varInvData?.inventory) {
+                                        setCachedStock(prod.id, variant.id, varInvData.inventory)
+                                        return [key, varInvData.inventory]
+                                    }
+                                    return null
+                                })
+                                .catch(() => null)
+                        )
                     }
-                })
-            )
+                } else {
+                    const cached = getCachedStock(prod.id, null)
+                    if (cached) cachedInvMap[prod.id] = cached
+                    invTasks.push(
+                        graphqlRequest(GET_INVENTORY_QUERY, { productId: prod.id })
+                            .then((invData) => {
+                                if (invData?.inventory) {
+                                    setCachedStock(prod.id, null, invData.inventory)
+                                    return [prod.id, invData.inventory]
+                                }
+                                return null
+                            })
+                            .catch(() => null)
+                    )
+                }
+            }
 
-            setInventoryMap(newInvMap)
+            if (Object.keys(cachedInvMap).length > 0) {
+                setInventoryMap(prev => ({ ...prev, ...cachedInvMap }))
+            }
+            setLoading(false)
+
+            // 2. Fetch all inventory records in parallel without blocking initial catalog render
+            const results = await Promise.all(invTasks)
+            const freshInvMap = {}
+            for (const entry of results) {
+                if (entry) {
+                    freshInvMap[entry[0]] = entry[1]
+                }
+            }
+            if (Object.keys(freshInvMap).length > 0) {
+                setInventoryMap(prev => ({ ...prev, ...freshInvMap }))
+            }
         } catch (err) {
             console.error("Failed to load inventory:", err)
             toast.error("Failed to load store inventory")
