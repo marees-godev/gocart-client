@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { useSelector } from 'react-redux'
 import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
-import { GET_STORE_ORDERS_QUERY, LIST_MY_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
+import { LIST_MY_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
 import { useStore } from '@/components/store/StoreLayout'
@@ -85,20 +85,13 @@ function StoreOrdersContent() {
             if (!silent) setLoading(true)
             else setRefreshing(true)
 
-            let list = null
-            if (storeInfo?.id) {
-                const data = await graphqlRequest(GET_STORE_ORDERS_QUERY, {
-                    storeId: String(storeInfo.id),
-                    limit: 100,
-                    offset: 0,
-                }).catch(() => null)
-                list = data?.storeOrders?.orders
-            } else {
-                const data = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }).catch(() => null)
-                list = data?.listMyOrders?.orders
-            }
+            const data = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }).catch(() => null)
+            const list = data?.listMyOrders?.orders
             if (Array.isArray(list)) {
-                setOrders(list)
+                const storeOrders = storeInfo?.id
+                    ? list.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
+                    : list
+                setOrders(storeOrders)
             } else {
                 setOrders([])
             }

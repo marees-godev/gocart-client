@@ -9,7 +9,6 @@ import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
 import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
 import { RETURN_ORDERS_BY_ORDER_QUERY } from '@/lib/graphql/return'
-import { GET_PURCHASED_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 import { promptLoginModal } from '@/components/AuthModalContext'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { 
@@ -28,7 +27,6 @@ import {
 export default function Orders() {
     const [orders, setOrders] = useState([])
     const [returnsByOrder, setReturnsByOrder] = useState({})
-    const [purchasedProducts, setPurchasedProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [searchQuery, setSearchQuery] = useState('')
@@ -90,25 +88,26 @@ export default function Orders() {
 
     useEffect(() => {
         fetchOrders()
-        if (isAuthenticated) {
-            graphqlRequest(GET_PURCHASED_PRODUCTS_QUERY, { limit: 6, offset: 0 })
-                .then((res) => {
-                    const list = res?.purchasedProducts?.products || []
-                    setPurchasedProducts(list)
-                })
-                .catch(() => {})
-        }
     }, [isAuthenticated])
 
     const buyAgainItems = useMemo(() => {
-        if (!purchasedProducts.length || !catalogProducts.length) return []
-        return purchasedProducts
-            .map((pp) => {
-                const prod = catalogProducts.find((p) => String(p.id) === String(pp.productId))
-                return prod ? { ...prod, purchaseCount: pp.purchaseCount, lastPurchasedAt: pp.lastPurchasedAt } : null
+        if (!orders.length || !catalogProducts.length) return []
+        const countsMap = new Map()
+        for (const ord of orders) {
+            if (String(ord.orderStatus || ord.status || '').toUpperCase() === 'CANCELLED') continue
+            for (const it of ord.items || []) {
+                const pid = String(it.productId)
+                countsMap.set(pid, (countsMap.get(pid) || 0) + (Number(it.quantity) || 1))
+            }
+        }
+        return Array.from(countsMap.entries())
+            .slice(0, 6)
+            .map(([pid, purchaseCount]) => {
+                const prod = catalogProducts.find((p) => String(p.id) === pid)
+                return prod ? { ...prod, purchaseCount } : null
             })
             .filter(Boolean)
-    }, [purchasedProducts, catalogProducts])
+    }, [orders, catalogProducts])
 
     // Compute category counts
     const counts = useMemo(() => {

@@ -56,8 +56,7 @@ import { useStore } from "@/components/store/StoreLayout"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
-import { GET_POPULAR_PRODUCTS_QUERY } from "@/lib/graphql/personalization"
-import { GET_STORE_ORDERS_QUERY } from "@/lib/graphql/order"
+import { LIST_MY_ORDERS_QUERY } from "@/lib/graphql/order"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
@@ -88,49 +87,31 @@ export default function Dashboard() {
         }
 
         try {
-            // 1. Fetch real products, popularity rankings, and orders in parallel
-            const [prodRes, popRes, ordersRes] = await Promise.all([
+            // 1. Fetch real products and orders in parallel
+            const [prodRes, ordersRes] = await Promise.all([
                 graphqlRequest(GET_PRODUCTS_QUERY, {
-                    filter: {
-                        storeId: storeInfo.id,
-                        limit: 100,
-                    },
-                }).catch(() => null),
-                graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, {
-                    limit: 50,
-                    offset: 0
-                }).catch(() => null),
-                graphqlRequest(GET_STORE_ORDERS_QUERY, {
-                    storeId: String(storeInfo.id),
+                    storeId: storeInfo.id,
                     limit: 100,
-                    offset: 0
+                }).catch(() => null),
+                graphqlRequest(LIST_MY_ORDERS_QUERY, {
+                    limit: 100,
+                    offset: 0,
                 }).catch(() => null),
             ])
 
             const storeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
             setProducts(storeProducts)
 
-            const popularList = popRes?.popularProducts?.products || []
-            const scoreMap = new Map(popularList.map((item, idx) => [String(item.productId), { score: Number(item.popularityScore) || 0, rank: idx + 1 }]))
-
             const rankedStoreProducts = [...storeProducts]
-                .map(p => {
-                    const pop = scoreMap.get(String(p.id))
-                    return {
-                        ...p,
-                        _popularityScore: pop ? pop.score : 0,
-                        _popularityRank: pop ? pop.rank : Number.MAX_SAFE_INTEGER,
-                    }
-                })
-                .sort((a, b) => {
-                    if (a._popularityRank !== b._popularityRank) return a._popularityRank - b._popularityRank
-                    if (b._popularityScore !== a._popularityScore) return b._popularityScore - a._popularityScore
-                    return (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0)
-                })
+                .map(p => ({ ...p, _popularityScore: 0, _popularityRank: Number.MAX_SAFE_INTEGER }))
+                .sort((a, b) => (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0))
                 .slice(0, 5)
             setBestSellingProducts(rankedStoreProducts)
 
-            const storeOrders = ordersRes?.storeOrders?.orders || []
+            const rawOrders = ordersRes?.listMyOrders?.orders || []
+            const storeOrders = storeInfo?.id
+                ? rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
+                : rawOrders
             setRecentOrders(storeOrders.slice(0, 5))
 
             let totalEarnings = 0

@@ -7,7 +7,6 @@ import { Flame, Sparkles, TrendingUp, ArrowLeft, SlidersHorizontal } from 'lucid
 import ProductCard from '@/components/ProductCard'
 import ProductCardSkeleton from '@/components/ProductCardSkeleton'
 import { graphqlRequest } from '@/lib/apiClient'
-import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
 import { normalizeProduct } from '@/lib/features/product/productSlice'
 
@@ -15,7 +14,7 @@ export default function BestSellingPage() {
     const reduxProducts = useSelector((state) => state.product.list)
     const reduxLoading = useSelector((state) => state.product.loading)
 
-    const [popularEntries, setPopularEntries] = useState([]) // [{ productId, popularityScore }]
+    const [popularEntries] = useState([])
     const [catalogProducts, setCatalogProducts] = useState([])
     const [categories, setCategories] = useState([])
     const [loading, setLoading] = useState(true)
@@ -28,18 +27,12 @@ export default function BestSellingPage() {
         const loadBestSelling = async () => {
             setLoading(true)
             try {
-                const [popRes, prodRes, catRes] = await Promise.allSettled([
-                    graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, { limit: 50, offset: 0 }),
-                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100, offset: 0 } }),
+                const [prodRes, catRes] = await Promise.allSettled([
+                    graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100, offset: 0 }),
                     graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
                 ])
 
                 if (cancelled) return
-
-                if (popRes.status === 'fulfilled') {
-                    const list = popRes.value?.popularProducts?.products || []
-                    setPopularEntries(list)
-                }
 
                 if (prodRes.status === 'fulfilled') {
                     const prods = prodRes.value?.products?.products || []

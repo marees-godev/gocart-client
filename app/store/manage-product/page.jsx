@@ -109,12 +109,9 @@ export default function StoreManageProducts() {
 
         try {
             const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                filter: {
-                    storeId: storeInfo.id,
-                    search: searchOverride.trim() || undefined,
-                    status: statusOverride || undefined,
-                    limit: 100,
-                },
+                storeId: storeInfo.id,
+                status: statusOverride || undefined,
+                limit: 100,
             })
             if (data?.products?.products) {
                 // Filter out soft-deleted products
@@ -194,7 +191,6 @@ export default function StoreManageProducts() {
 
         const input = {
             name: editForm.name.trim(),
-            brand: editForm.brand.trim() || null,
             description: editForm.description.trim() || null,
             price: parseFloat(editForm.price),
             mrp: parseFloat(editForm.mrp),

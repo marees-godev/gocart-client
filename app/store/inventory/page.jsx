@@ -67,10 +67,8 @@ export default function StoreInventoryPage() {
         try {
             // 1. Fetch store products
             const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                filter: {
-                    storeId: storeInfo.id,
-                    limit: 100,
-                },
+                storeId: storeInfo.id,
+                limit: 100,
             })
 
             const activeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)

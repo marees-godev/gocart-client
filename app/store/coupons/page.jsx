@@ -45,25 +45,8 @@ export default function MerchantCoupons() {
     })
 
     const fetchCoupons = useCallback(async () => {
-        if (!storeInfo?.id) {
-            setLoading(false)
-            return
-        }
-        setLoading(true)
-        try {
-            const res = await graphqlRequest(GET_STORE_COUPONS_QUERY, {
-                storeId: String(storeInfo.id),
-                activeOnly: false,
-                limit: 50,
-                offset: 0,
-            })
-            setCoupons(Array.isArray(res?.storeCoupons?.coupons) ? res.storeCoupons.coupons : [])
-        } catch (err) {
-            toast.error(err.message || 'Failed to load store coupons')
-        } finally {
-            setLoading(false)
-        }
-    }, [storeInfo?.id])
+        setLoading(false)
+    }, [])
 
     useEffect(() => {
         fetchCoupons()
