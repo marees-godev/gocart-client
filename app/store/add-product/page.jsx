@@ -79,7 +79,6 @@ export default function StoreAddProduct() {
         categoryId: '',
         sku: '',
         name: '',
-        brand: '',
         description: '',
         price: '',
         mrp: '',
@@ -528,7 +527,6 @@ export default function StoreAddProduct() {
             categoryId: formData.categoryId.trim(),
             sku: formData.sku.trim(),
             name: formData.name.trim(),
-            brand: formData.brand.trim() || null,
             description: formData.description.trim() || null,
             price: parseFloat(formData.price),
             mrp: parseFloat(formData.mrp),
@@ -727,20 +725,6 @@ export default function StoreAddProduct() {
                                 onChange={e => setFormData({ ...formData, sku: e.target.value.toUpperCase() })}
                                 placeholder="e.g. TSHIRT-BLK-001"
                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm font-mono uppercase text-slate-900"
-                            />
-                        </div>
-
-                        {/* Brand */}
-                        <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                Brand
-                            </label>
-                            <input
-                                type="text"
-                                value={formData.brand}
-                                onChange={e => setFormData({ ...formData, brand: e.target.value })}
-                                placeholder="e.g. Nike, Apple, Samsung"
-                                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm text-slate-900"
                             />
                         </div>
 

@@ -73,65 +73,23 @@ const Navbar = () => {
             abortControllerRef.current = null
         }
 
+        const q = searchTerm.trim().toLowerCase()
         if (q.length < 2) {
-            latestRequestIdRef.current += 1
             setRemoteSuggestions([])
             setSearchingRemote(false)
             return
         }
-
-        const cacheKey = q.toLowerCase()
-        const cached = searchCacheRef.current.get(cacheKey)
-        if (cached && cached.expiresAt > Date.now()) {
-            latestRequestIdRef.current += 1
-            setRemoteSuggestions(cached.results)
-            setSearchingRemote(false)
-            return
-        }
-
-        const requestId = ++latestRequestIdRef.current
-        setSearchingRemote(true)
-
-        const timer = setTimeout(async () => {
-            const controller = new AbortController()
-            abortControllerRef.current = controller
-
-            try {
-                const res = await graphqlRequest(
-                    SEARCH_PRODUCTS_QUERY,
-                    { query: q, filter: { limit: 6, offset: 0 } },
-                    { signal: controller.signal }
-                )
-                if (requestId !== latestRequestIdRef.current) return
-
-                const results = Array.isArray(res?.searchProducts?.products)
-                    ? res.searchProducts.products.filter(p => !p.deletedAt)
-                    : []
-
-                searchCacheRef.current.set(cacheKey, {
-                    results,
-                    expiresAt: Date.now() + SEARCH_CACHE_TTL_MS,
-                })
-                setRemoteSuggestions(results)
-            } catch (err) {
-                if (err?.name === 'AbortError' || requestId !== latestRequestIdRef.current) return
-                // Keep usable local results if backend fails
-                setRemoteSuggestions([])
-            } finally {
-                if (requestId === latestRequestIdRef.current) {
-                    setSearchingRemote(false)
-                }
-            }
-        }, 250)
-
-        return () => {
-            clearTimeout(timer)
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort()
-                abortControllerRef.current = null
-            }
-        }
-    }, [searchTerm])
+        const matches = products
+            .filter(p => !p.deletedAt)
+            .filter(p =>
+                (p.name || '').toLowerCase().includes(q) ||
+                (p.description || '').toLowerCase().includes(q) ||
+                (p.sku || '').toLowerCase().includes(q)
+            )
+            .slice(0, 6)
+        setRemoteSuggestions(matches)
+        setSearchingRemote(false)
+    }, [searchTerm, products])
 
     // Prioritize backend-ranked results, then deduplicated local preview matches
     const suggestions = useMemo(

@@ -32,7 +32,7 @@ import Loading from "@/components/Loading"
 import CustomSelect from "@/components/CustomSelect"
 import { assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY, SEARCH_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 
@@ -52,37 +52,21 @@ export default function StoreShop() {
     const [sortBy, setSortBy] = useState('FEATURED')
     const [onlyInStock, setOnlyInStock] = useState(false)
 
-    // Backend search within store when searchQuery >= 2 chars
+    // Local search within store when searchQuery >= 2 chars
     useEffect(() => {
-        const trimmed = searchQuery.trim()
-        if (trimmed.length < 2 || !storeInfo?.id) {
+        const trimmed = searchQuery.trim().toLowerCase()
+        if (trimmed.length < 2) {
             setBackendSearchProducts(null)
             return
         }
-        let cancelled = false
-        const timer = setTimeout(() => {
-            graphqlRequest(SEARCH_PRODUCTS_QUERY, {
-                query: trimmed,
-                filter: {
-                    storeId: storeInfo.id,
-                    limit: 50,
-                    offset: 0,
-                },
-            })
-                .then((res) => {
-                    if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
-                        setBackendSearchProducts(res.searchProducts.products.filter(p => !p.deletedAt).map(normalizeProduct))
-                    }
-                })
-                .catch(() => {
-                    if (!cancelled) setBackendSearchProducts(null)
-                })
-        }, 250)
-        return () => {
-            cancelled = true
-            clearTimeout(timer)
-        }
-    }, [searchQuery, storeInfo?.id])
+        setBackendSearchProducts(
+            products.filter(p =>
+                (p.name || '').toLowerCase().includes(trimmed) ||
+                (p.description || '').toLowerCase().includes(trimmed) ||
+                (p.sku || '').toLowerCase().includes(trimmed)
+            )
+        )
+    }, [searchQuery, products])
 
     useEffect(() => {
         let isMounted = true
@@ -114,10 +98,8 @@ export default function StoreShop() {
             const targetStoreId = resolvedStore?.id || cleanUsername
             try {
                 const prodData = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                    filter: {
-                        storeId: targetStoreId,
-                        limit: 100,
-                    },
+                    storeId: targetStoreId,
+                    limit: 100,
                 }).catch(() => null)
 
                 const backendList = prodData?.products?.products

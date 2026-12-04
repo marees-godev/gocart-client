@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { graphqlRequest } from '@/lib/apiClient'
 import {
-    GET_STORE_WAREHOUSES_QUERY,
+    GET_MY_WAREHOUSES_QUERY,
     CREATE_WAREHOUSE_MUTATION,
     UPDATE_WAREHOUSE_MUTATION,
     DELETE_WAREHOUSE_MUTATION
@@ -45,21 +45,17 @@ export default function StoreWarehousesPage() {
         isActive: true,
     })
 
-    const storeId = storeInfo?.id || ''
+    const ownerId = user?.id || storeInfo?.merchantId || ''
 
     const fetchWarehouses = async () => {
-        if (!storeId) {
-            setLoading(false)
-            return
-        }
         setLoading(true)
         setBackendRestricted(false)
         try {
-            const res = await graphqlRequest(GET_STORE_WAREHOUSES_QUERY, {
-                storeId: String(storeId),
+            const res = await graphqlRequest(GET_MY_WAREHOUSES_QUERY, {
+                deliveryPartnerId: ownerId || undefined,
             })
-            if (Array.isArray(res?.storeWarehouses)) {
-                setWarehouses(res.storeWarehouses)
+            if (Array.isArray(res?.myWarehouses)) {
+                setWarehouses(res.myWarehouses)
             }
         } catch (err) {
             const msg = (err?.message || '').toLowerCase()
@@ -75,7 +71,7 @@ export default function StoreWarehousesPage() {
 
     useEffect(() => {
         fetchWarehouses()
-    }, [storeId])
+    }, [ownerId])
 
     const openCreate = () => {
         setEditing(null)
@@ -99,8 +95,8 @@ export default function StoreWarehousesPage() {
 
     const handleSave = async (e) => {
         e.preventDefault()
-        if (!storeId) {
-            toast.error('Store ID is missing')
+        if (!ownerId) {
+            toast.error('Merchant/Partner ID is missing')
             return
         }
         setSaving(true)
@@ -110,7 +106,7 @@ export default function StoreWarehousesPage() {
                 const res = await graphqlRequest(UPDATE_WAREHOUSE_MUTATION, {
                     input: {
                         id: editing.id,
-                        storeId: String(storeId),
+                        deliveryPartnerId: ownerId,
                         name: form.name.trim(),
                         code: form.code.trim(),
                         street: form.street.trim(),
@@ -128,7 +124,7 @@ export default function StoreWarehousesPage() {
             } else {
                 const res = await graphqlRequest(CREATE_WAREHOUSE_MUTATION, {
                     input: {
-                        storeId: String(storeId),
+                        deliveryPartnerId: ownerId,
                         name: form.name.trim(),
                         code: form.code.trim(),
                         street: form.street.trim(),
@@ -162,7 +158,7 @@ export default function StoreWarehousesPage() {
         try {
             await graphqlRequest(DELETE_WAREHOUSE_MUTATION, {
                 id: wh.id,
-                storeId: storeId ? String(storeId) : undefined,
+                deliveryPartnerId: ownerId || undefined,
             })
             setWarehouses((prev) => prev.filter((w) => w.id !== wh.id))
             toast.success('Warehouse deleted')

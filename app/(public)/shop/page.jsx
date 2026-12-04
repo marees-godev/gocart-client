@@ -8,7 +8,7 @@ import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } 
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY, SEARCH_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { categories as defaultCategories } from "@/assets/assets"
@@ -144,41 +144,32 @@ function ShopContent() {
         return ''
     }, [categoryIdParam, categoryParam, backendCategories])
 
-    // Backend searchProducts query when ?search= is provided (supports query, categoryId, storeId)
+    // Client-side search results when ?search= is provided (searchProducts is not in a687df1 backend)
     useEffect(() => {
         if (!search.trim()) {
             setSearchResults(null)
             return
         }
-        let cancelled = false
-        setFetchingFromBE(true)
-        graphqlRequest(SEARCH_PRODUCTS_QUERY, {
-            query: search.trim(),
-            filter: {
-                categoryId: resolvedCategoryId || undefined,
-                storeId: storeIdParam || undefined,
-                status: statusParam || undefined,
-                limit: 50,
-                offset: 0,
-            },
-        })
-            .then((res) => {
-                if (!cancelled && Array.isArray(res?.searchProducts?.products)) {
-                    let list = res.searchProducts.products.filter(p => !p.deletedAt).map(normalizeProduct)
-                    if (statusParam) {
-                        list = list.filter(p => p.status === statusParam)
-                    }
-                    setSearchResults(list)
-                }
-            })
-            .catch(() => {
-                if (!cancelled) setSearchResults(null)
-            })
-            .finally(() => {
-                if (!cancelled) setFetchingFromBE(false)
-            })
-        return () => { cancelled = true }
-    }, [search, resolvedCategoryId, storeIdParam, statusParam])
+        const q = search.trim().toLowerCase()
+        let list = reduxProducts
+            .filter(p => !p.deletedAt)
+            .filter(p =>
+                (p.name || '').toLowerCase().includes(q) ||
+                (p.description || '').toLowerCase().includes(q) ||
+                (p.sku || '').toLowerCase().includes(q)
+            )
+            .map(normalizeProduct)
+        if (resolvedCategoryId) {
+            list = list.filter(p => String(p.categoryId) === String(resolvedCategoryId))
+        }
+        if (storeIdParam) {
+            list = list.filter(p => String(p.storeId) === String(storeIdParam))
+        }
+        if (statusParam) {
+            list = list.filter(p => p.status === statusParam)
+        }
+        setSearchResults(list)
+    }, [search, resolvedCategoryId, storeIdParam, statusParam, reduxProducts])
 
     // Fetch products related to customer category choice from BE
     useEffect(() => {
@@ -195,12 +186,10 @@ function ShopContent() {
                 let beFilteredProducts = []
                 if (resolvedCategoryId || storeIdParam || statusParam) {
                     const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                        filter: {
-                            categoryId: resolvedCategoryId || undefined,
-                            storeId: storeIdParam || undefined,
-                            status: statusParam || undefined,
-                            limit: 100,
-                        },
+                        categoryId: resolvedCategoryId || undefined,
+                        storeId: storeIdParam || undefined,
+                        status: statusParam || undefined,
+                        limit: 100,
                     })
                     const fetchedList = data?.products?.products
                     if (Array.isArray(fetchedList)) {
