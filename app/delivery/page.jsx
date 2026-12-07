@@ -50,23 +50,8 @@ export default function DeliveryDashboardPage() {
     const [loadingDeliveries, setLoadingDeliveries] = useState(true)
     const [statusFilter, setStatusFilter] = useState('ALL')
 
-    const fetchDeliveries = async (st = statusFilter) => {
-        setLoadingDeliveries(true)
-        try {
-            const res = await graphqlRequest(GET_DELIVERIES_QUERY, {
-                status: st !== 'ALL' ? st : undefined,
-                limit: 25,
-                offset: 0,
-            })
-            if (res?.deliveries) {
-                setDeliveriesList(res.deliveries.deliveries || [])
-                setDeliveriesTotal(res.deliveries.total || 0)
-            }
-        } catch {
-            // silent fallback
-        } finally {
-            setLoadingDeliveries(false)
-        }
+    const fetchDeliveries = async () => {
+        setLoadingDeliveries(false)
     }
 
     // Load recent return orders count & assigned deliveries

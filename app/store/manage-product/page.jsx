@@ -131,7 +131,6 @@ export default function StoreManageProducts() {
 
     useEffect(() => {
         fetchCategories()
-        fetchReports()
     }, [storeInfo?.id])
 
     useEffect(() => {

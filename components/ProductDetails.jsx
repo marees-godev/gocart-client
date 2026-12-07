@@ -530,20 +530,6 @@ const ProductDetails = ({ product }) => {
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (!isAuthenticated) {
-                            promptLoginModal('Sign in to report product', 'Please sign in so we can log your report.')
-                            return
-                        }
-                        setShowReportModal(true)
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-rose-600 transition cursor-pointer w-fit"
-                >
-                    <Flag size={13} />
-                    <span>Report misleading or prohibited product</span>
-                </button>
             </div>
 
             {showExchangeModal && (
@@ -551,14 +537,6 @@ const ProductDetails = ({ product }) => {
                     product={product}
                     onClose={() => setShowExchangeModal(false)}
                     onQuoteLocked={(q) => setLockedQuote(q)}
-                />
-            )}
-
-            {showReportModal && (
-                <ReportProductModal
-                    productId={productId}
-                    productName={product?.name}
-                    onClose={() => setShowReportModal(false)}
                 />
             )}
         </div>

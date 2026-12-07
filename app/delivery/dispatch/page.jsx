@@ -63,17 +63,7 @@ export default function DeliveryDispatchPage() {
     const [loadingQueue, setLoadingQueue] = useState(true)
 
     const fetchDeliveriesQueue = async () => {
-        setLoadingQueue(true)
-        try {
-            const res = await graphqlRequest(GET_DELIVERIES_QUERY, { limit: 30, offset: 0 })
-            if (Array.isArray(res?.deliveries?.deliveries)) {
-                setDeliveriesQueue(res.deliveries.deliveries)
-            }
-        } catch {
-            // silent fallback
-        } finally {
-            setLoadingQueue(false)
-        }
+        setLoadingQueue(false)
     }
 
     React.useEffect(() => {
