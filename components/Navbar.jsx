@@ -1,5 +1,5 @@
 'use client'
-import { Search, ShoppingCart, LayoutDashboard, ShieldCheck, User as UserIcon, LogOut, Truck, Package, X, ArrowRight, Loader2 } from "lucide-react";
+import { Search, ShoppingCart, LayoutDashboard, ShieldCheck, User as UserIcon, LogOut, Truck, Package, X, ArrowRight, Loader2, Clock, Trash2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
@@ -8,7 +8,12 @@ import { useDispatch, useSelector } from "react-redux";
 import { logout } from "@/lib/features/auth/authSlice";
 import { graphqlRequest } from "@/lib/apiClient";
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth";
-import { SEARCH_PRODUCTS_QUERY } from "@/lib/graphql/product";
+import {
+    MY_RECENT_SEARCHES_QUERY,
+    RECORD_RECENT_SEARCH_MUTATION,
+    DELETE_RECENT_SEARCH_MUTATION,
+    CLEAR_MY_RECENT_SEARCHES_MUTATION,
+} from "@/lib/graphql/product";
 import { useCurrency } from "@/lib/features/currency/useCurrency";
 import CurrencySelector from "./CurrencySelector";
 import NotificationBell from "./NotificationBell";
@@ -40,6 +45,7 @@ const Navbar = () => {
     const [showSuggestions, setShowSuggestions] = useState(false)
     const [remoteSuggestions, setRemoteSuggestions] = useState([])
     const [searchingRemote, setSearchingRemote] = useState(false)
+    const [recentSearches, setRecentSearches] = useState([])
     const [activeIndex, setActiveIndex] = useState(-1)
     const searchContainerRef = useRef(null)
     const searchCacheRef = useRef(new Map())
@@ -63,23 +69,38 @@ const Navbar = () => {
             .slice(0, 6)
     }, [searchTerm, catalogProducts])
 
-    // Debounced backend searchProducts autofill with 45s cache + race-condition protection
-    useEffect(() => {
-        const q = searchTerm.trim()
-
-        // Abort any previous in-flight request when query changes
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
-            abortControllerRef.current = null
+    const getSearchSessionId = () => {
+        if (typeof window === 'undefined') return undefined
+        let sid = localStorage.getItem('gocart_session_id')
+        if (!sid) {
+            sid = `sess_${Math.random().toString(36).slice(2)}_${Date.now()}`
+            localStorage.setItem('gocart_session_id', sid)
         }
+        return sid
+    }
 
+    // Load recent search history from backend (#135)
+    useEffect(() => {
+        if (isShopPage) return
+        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
+        graphqlRequest(MY_RECENT_SEARCHES_QUERY, { sessionId, limit: 6 })
+            .then((res) => {
+                if (Array.isArray(res?.myRecentSearches)) {
+                    setRecentSearches(res.myRecentSearches)
+                }
+            })
+            .catch(() => {})
+    }, [isAuthenticated, isShopPage])
+
+    // Local autofill from Redux catalog
+    useEffect(() => {
         const q = searchTerm.trim().toLowerCase()
         if (q.length < 2) {
             setRemoteSuggestions([])
             setSearchingRemote(false)
             return
         }
-        const matches = products
+        const matches = catalogProducts
             .filter(p => !p.deletedAt)
             .filter(p =>
                 (p.name || '').toLowerCase().includes(q) ||
@@ -89,7 +110,7 @@ const Navbar = () => {
             .slice(0, 6)
         setRemoteSuggestions(matches)
         setSearchingRemote(false)
-    }, [searchTerm, products])
+    }, [searchTerm, catalogProducts])
 
     // Prioritize backend-ranked results, then deduplicated local preview matches
     const suggestions = useMemo(
@@ -118,7 +139,34 @@ const Navbar = () => {
         }
         const q = searchTerm.trim()
         setShowSuggestions(false)
+        if (q) {
+            const sessionId = isAuthenticated ? undefined : getSearchSessionId()
+            graphqlRequest(RECORD_RECENT_SEARCH_MUTATION, { searchQuery: q, sessionId })
+                .then((res) => {
+                    if (res?.recordRecentSearch) {
+                        setRecentSearches((prev) => [
+                            res.recordRecentSearch,
+                            ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase()),
+                        ].slice(0, 6))
+                    }
+                })
+                .catch(() => {})
+        }
         router.push(q ? `/shop?search=${encodeURIComponent(q)}` : '/shop')
+    }
+
+    const handleDeleteRecentSearch = async (id, e) => {
+        e.stopPropagation()
+        e.preventDefault()
+        setRecentSearches((prev) => prev.filter((r) => r.id !== id))
+        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
+        graphqlRequest(DELETE_RECENT_SEARCH_MUTATION, { id, sessionId }).catch(() => {})
+    }
+
+    const handleClearRecentSearches = async () => {
+        setRecentSearches([])
+        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
+        graphqlRequest(CLEAR_MY_RECENT_SEARCHES_MUTATION, { sessionId }).catch(() => {})
     }
 
     const handleSearchKeyDown = (e) => {
@@ -223,6 +271,54 @@ const Navbar = () => {
                                 Search
                             </button>
                         </form>
+
+                        {showSuggestions && !searchTerm.trim() && recentSearches.length > 0 && (
+                            <div
+                                className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 z-50 overflow-hidden"
+                            >
+                                <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-100">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                        <Clock size={12} /> Recent Searches
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleClearRecentSearches}
+                                        className="text-[11px] font-semibold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <Trash2 size={11} /> Clear all
+                                    </button>
+                                </div>
+                                <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                                    {recentSearches.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className="flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-slate-50 transition text-xs"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSearchTerm(item.searchQuery)
+                                                    setShowSuggestions(false)
+                                                    router.push(`/shop?search=${encodeURIComponent(item.searchQuery)}`)
+                                                }}
+                                                className="flex items-center gap-2.5 flex-1 text-left text-slate-700 font-medium cursor-pointer truncate"
+                                            >
+                                                <Clock size={13} className="text-slate-400 shrink-0" />
+                                                <span className="truncate">{item.searchQuery}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleDeleteRecentSearch(item.id, e)}
+                                                aria-label={`Remove ${item.searchQuery}`}
+                                                className="p-1 text-slate-400 hover:text-rose-600 rounded-md cursor-pointer"
+                                            >
+                                                <X size={13} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         {showSuggestions && searchTerm.trim() && (
                             <div
