@@ -56,7 +56,8 @@ import { useStore } from "@/components/store/StoreLayout"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
-import { LIST_MY_ORDERS_QUERY } from "@/lib/graphql/order"
+import { GET_STORE_ORDERS_QUERY } from "@/lib/graphql/order"
+import { GET_STORE_ANALYTICS_QUERY } from "@/lib/graphql/store"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
@@ -87,31 +88,46 @@ export default function Dashboard() {
         }
 
         try {
-            // 1. Fetch real products and orders in parallel
-            const [prodRes, ordersRes] = await Promise.all([
+            // 1. Fetch real products, store orders, and store analytics in parallel
+            const [prodRes, ordersRes, analyticsRes] = await Promise.all([
                 graphqlRequest(GET_PRODUCTS_QUERY, {
+                    filter: {
+                        storeId: storeInfo.id,
+                        limit: 100,
+                    },
+                }).catch(() => null),
+                graphqlRequest(GET_STORE_ORDERS_QUERY, {
                     storeId: storeInfo.id,
                     limit: 100,
-                }).catch(() => null),
-                graphqlRequest(LIST_MY_ORDERS_QUERY, {
-                    limit: 100,
                     offset: 0,
+                }).catch(() => null),
+                graphqlRequest(GET_STORE_ANALYTICS_QUERY, {
+                    storeId: storeInfo.id,
                 }).catch(() => null),
             ])
 
             const storeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
             setProducts(storeProducts)
 
+            const analytics = analyticsRes?.storeAnalytics || null
+            const topSalesMap = new Map(
+                (analytics?.topProducts || []).map((tp, idx) => [String(tp.productId), { qty: tp.totalQuantity || 0, rank: idx + 1 }])
+            )
+
             const rankedStoreProducts = [...storeProducts]
-                .map(p => ({ ...p, _popularityScore: 0, _popularityRank: Number.MAX_SAFE_INTEGER }))
-                .sort((a, b) => (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0))
+                .map(p => {
+                    const top = topSalesMap.get(String(p.id))
+                    return {
+                        ...p,
+                        _popularityScore: top ? top.qty : 0,
+                        _popularityRank: top ? top.rank : Number.MAX_SAFE_INTEGER,
+                    }
+                })
+                .sort((a, b) => a._popularityRank - b._popularityRank || (parseFloat(b.avgRating) || 0) - (parseFloat(a.avgRating) || 0))
                 .slice(0, 5)
             setBestSellingProducts(rankedStoreProducts)
 
-            const rawOrders = ordersRes?.listMyOrders?.orders || []
-            const storeOrders = storeInfo?.id
-                ? rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
-                : rawOrders
+            const storeOrders = ordersRes?.storeOrders?.orders || []
             setRecentOrders(storeOrders.slice(0, 5))
 
             let totalEarnings = 0
@@ -122,9 +138,9 @@ export default function Dashboard() {
 
             setDashboardData(prev => ({
                 ...prev,
-                totalProducts: storeProducts.length,
-                totalEarnings,
-                totalOrders: storeOrders.length,
+                totalProducts: analytics?.totalProducts ?? storeProducts.length,
+                totalEarnings: analytics?.totalRevenue ?? totalEarnings,
+                totalOrders: analytics?.totalOrders ?? storeOrders.length,
             }))
             setLoading(false)
 

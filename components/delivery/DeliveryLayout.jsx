@@ -121,7 +121,9 @@ export default function DeliveryLayout({ children }) {
                 const res = await graphqlRequest(ACTIVATE_DELIVERY_PARTNER_MUTATION)
                 if (res?.activateDeliveryPartner?.success) {
                     setProfile((prev) => (prev ? { ...prev, isActive: true } : prev))
-                    toast.success('Carrier online and accepting dispatches!', { id: toastId })
+                    toast.success(res.activateDeliveryPartner.message || 'Carrier online and accepting dispatches!', { id: toastId })
+                } else {
+                    toast.error(res?.activateDeliveryPartner?.message || 'Failed to activate carrier', { id: toastId })
                 }
             } else {
                 const reason = await promptDialog({
@@ -141,7 +143,9 @@ export default function DeliveryLayout({ children }) {
                 const res = await graphqlRequest(DEACTIVATE_DELIVERY_PARTNER_MUTATION, { reason: reason || 'Scheduled maintenance' })
                 if (res?.deactivateDeliveryPartner?.success) {
                     setProfile((prev) => (prev ? { ...prev, isActive: false } : prev))
-                    toast.success('Carrier dispatch paused (offline)', { id: toastId })
+                    toast.success(res.deactivateDeliveryPartner.message || 'Carrier dispatch paused (offline)', { id: toastId })
+                } else {
+                    toast.error(res?.deactivateDeliveryPartner?.message || 'Failed to pause carrier dispatch', { id: toastId })
                 }
             }
         } catch (err) {

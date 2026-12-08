@@ -167,23 +167,17 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
                     isDefault: Boolean(formData.isDefault),
                 }
 
-                let updatedAddr = null
-                try {
-                    const response = await graphqlRequest(UPDATE_USER_ADDRESS_MUTATION, {
-                        id: editAddress.id,
-                        input
-                    })
-                    if (response?.updateUserAddress) {
-                        updatedAddr = normalizeAddress(response.updateUserAddress)
-                    }
-                } catch (beError) {
-                    console.warn('Backend update address warning, falling back to local update:', beError)
+                const response = await graphqlRequest(UPDATE_USER_ADDRESS_MUTATION, {
+                    id: editAddress.id,
+                    input
+                })
+                if (!response?.updateUserAddress) {
+                    throw new Error('Failed to update address')
                 }
-
-                const finalPayload = updatedAddr || normalizeAddress({ ...editAddress, ...formData })
-                dispatch(updateAddress(finalPayload))
+                const updatedAddr = normalizeAddress(response.updateUserAddress)
+                dispatch(updateAddress(updatedAddr))
                 toast.success('Address updated successfully!')
-                if (onSuccess) onSuccess(finalPayload)
+                if (onSuccess) onSuccess(updatedAddr)
             } else {
                 const input = {
                     label: formData.title,

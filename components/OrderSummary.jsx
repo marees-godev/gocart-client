@@ -22,6 +22,7 @@ import { GET_USER_ADDRESSES_QUERY } from '@/lib/graphql/address';
 import { CREATE_ORDER_MUTATION } from '@/lib/graphql/order';
 import { PROCESS_PAYMENT_MUTATION } from '@/lib/graphql/payment';
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery';
+import { VALIDATE_COUPON_QUERY } from '@/lib/graphql/store';
 import { CLEAR_CART_MUTATION } from '@/lib/graphql/cart';
 import { clearCart } from '@/lib/features/cart/cartSlice';
 import { setAddresses, normalizeAddress } from '@/lib/features/address/addressSlice';
@@ -82,9 +83,11 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [selectedAddress, setSelectedAddress] = useState(null);
+    const [isChangingAddress, setIsChangingAddress] = useState(false);
     const [showAddressModal, setShowAddressModal] = useState(false);
     const [couponCodeInput, setCouponCodeInput] = useState('');
     const [coupon, setCoupon] = useState('');
+    const [validatingCoupon, setValidatingCoupon] = useState(false);
 
     // Fetch user addresses from BE if user is logged in and list is empty
     useEffect(() => {
@@ -107,13 +110,13 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     }, [userId, addressList.length, dispatch]);
 
     useEffect(() => {
-        if (addressList.length > 0) {
+        if (addressList.length > 0 && !isChangingAddress) {
             if (!selectedAddress || !addressList.some(a => String(a.id) === String(selectedAddress.id))) {
                 const defaultAddr = addressList.find(addr => addr.isDefault) || addressList[0];
                 setSelectedAddress(defaultAddr);
             }
         }
-    }, [addressList, selectedAddress]);
+    }, [addressList, selectedAddress, isChangingAddress]);
 
     // Dynamic shipping fee calculation via delivery-service
     useEffect(() => {
@@ -184,14 +187,43 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
             toast.error('Please enter a coupon code');
             return;
         }
-        const code = couponCodeInput.trim().toUpperCase();
-        if (code === 'GOCART20') {
-            setCoupon({ code: 'GOCART20', discount: 20, discountAmount: (20 / 100) * totalPrice, description: '20% Special Discount' });
-            toast.success('Coupon GOCART20 applied!');
-            setCouponCodeInput('');
+        if (!isAuthenticated) {
+            promptLoginModal('Sign in to apply coupon', 'Please sign in to validate and apply store coupons.');
             return;
         }
-        toast.error('Invalid coupon code');
+        const code = couponCodeInput.trim().toUpperCase();
+        const primaryStoreId = items?.find(it => it.storeId)?.storeId;
+
+        if (!primaryStoreId) {
+            toast.error('Store information missing for coupon validation');
+            return;
+        }
+
+        setValidatingCoupon(true);
+        try {
+            const res = await graphqlRequest(VALIDATE_COUPON_QUERY, {
+                storeId: String(primaryStoreId),
+                code,
+                orderAmount: Number(totalPrice) || 0,
+            });
+            const result = res?.validateCoupon;
+            if (result?.valid) {
+                setCoupon({
+                    code: result.coupon?.code || code,
+                    discountAmount: Number(result.discountAmount) || 0,
+                    description: result.coupon?.description || result.message || 'Coupon applied',
+                    storeId: String(primaryStoreId),
+                });
+                toast.success(result.message || `Coupon ${code} applied!`);
+                setCouponCodeInput('');
+            } else {
+                toast.error(result?.message || 'Invalid or inapplicable coupon code');
+            }
+        } catch (err) {
+            toast.error(err?.message || 'Could not validate coupon code');
+        } finally {
+            setValidatingCoupon(false);
+        }
     };
 
     const handlePlaceOrder = async (e) => {
@@ -266,16 +298,20 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 ? (coupon.discountAmount !== undefined ? Number(coupon.discountAmount) : (coupon.discount / 100 * totalPrice))
                 : 0;
             const orderIdempotencyKey = crypto.randomUUID();
-            const primaryStoreId = items?.find(it => it.storeId)?.storeId;
+            const primaryStoreId = coupon?.storeId || items?.find(it => it.storeId)?.storeId;
+            const resolvedContact = String(selectedAddress?.phone || reduxUser?.phone || '').trim();
 
             const orderInput = {
-                deliveryPartnerId: selectedDeliveryPartner,
                 shippingAddress: shippingAddressStr,
                 idempotencyKey: orderIdempotencyKey,
                 currency: currencyCode,
+                orderType: paymentMethod === 'COD' ? 'COD' : 'ONLINE',
                 discountAmount: Number(discountAmount.toFixed(2)),
                 platformFee: Number((platformFee || 7.00).toFixed(2)),
                 shippingFee: Number((shippingFee || 0).toFixed(2)),
+                ...(resolvedContact ? { contactNumber: resolvedContact } : {}),
+                ...(coupon?.code ? { couponCode: coupon.code } : {}),
+                ...(primaryStoreId ? { storeId: String(primaryStoreId) } : {}),
                 ...(shippingAddressId ? { shippingAddressId } : {}),
                 ...(cartId ? { cartId: String(cartId) } : {}),
             };
@@ -589,19 +625,27 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                         <MapPin size={15} className='text-green-600' />
                         <span className='text-xs font-semibold uppercase tracking-wider text-slate-400'>Delivery Address</span>
                     </div>
-                    {selectedAddress && (
+                    {selectedAddress && !isChangingAddress ? (
                         <button 
                             type="button"
-                            onClick={() => setSelectedAddress(null)} 
+                            onClick={() => setIsChangingAddress(true)} 
                             className='text-xs font-semibold text-green-600 hover:text-green-700 hover:underline cursor-pointer'
                         >
                             Change
                         </button>
-                    )}
+                    ) : isChangingAddress && selectedAddress ? (
+                        <button
+                            type="button"
+                            onClick={() => setIsChangingAddress(false)}
+                            className='text-xs font-semibold text-slate-500 hover:text-slate-700 hover:underline cursor-pointer'
+                        >
+                            Cancel
+                        </button>
+                    ) : null}
                 </div>
 
                 {
-                    selectedAddress ? (
+                    selectedAddress && !isChangingAddress ? (
                         <div className='p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs'>
                             <div className='flex items-center justify-between'>
                                 <span className='font-bold text-slate-800 text-sm'>{selectedAddress.name}</span>
@@ -622,8 +666,14 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                     <CustomSelect
                                         variant="field"
                                         placeholder="Select a saved address..."
-                                        value=""
-                                        onChange={(idx) => setSelectedAddress(addressList[Number(idx)])}
+                                        value={selectedAddress ? String(addressList.findIndex(a => String(a.id) === String(selectedAddress.id))) : ""}
+                                        onChange={(idx) => {
+                                            const picked = addressList[Number(idx)];
+                                            if (picked) {
+                                                setSelectedAddress(picked);
+                                                setIsChangingAddress(false);
+                                            }
+                                        }}
                                         options={addressList.map((addr, index) => ({
                                             value: String(index),
                                             label: `${addr.title ? `[${addr.title}] ` : ''}${addr.name} - ${addr.street}, ${addr.city}`,
@@ -634,7 +684,10 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                             <button 
                                 type="button"
                                 className='w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-dashed border-green-500/80 bg-green-50/30 hover:bg-green-50 text-green-700 font-semibold text-xs transition active:scale-98 cursor-pointer' 
-                                onClick={() => setShowAddressModal(true)}
+                                onClick={() => {
+                                    setIsChangingAddress(false);
+                                    setShowAddressModal(true);
+                                }}
                             >
                                 <PlusIcon size={15} className='stroke-[2.5]' /> Add New Delivery Address
                             </button>
@@ -682,11 +735,15 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                 onChange={(e) => setCouponCodeInput(e.target.value)} 
                                 value={couponCodeInput} 
                                 type="text" 
-                                placeholder='Coupon code (try GOCART20)' 
+                                placeholder='Enter store coupon code' 
                                 className='border border-slate-200 px-3 py-1.5 rounded-lg w-full text-xs outline-none focus:border-green-500' 
                             />
-                            <button type="submit" className='bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-900 active:scale-95 transition cursor-pointer'>
-                                Apply
+                            <button
+                                type="submit"
+                                disabled={validatingCoupon}
+                                className='bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-900 active:scale-95 transition cursor-pointer disabled:opacity-60'
+                            >
+                                {validatingCoupon ? '...' : 'Apply'}
                             </button>
                         </form>
                     ) : (

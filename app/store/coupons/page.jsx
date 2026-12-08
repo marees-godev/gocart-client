@@ -132,7 +132,9 @@ export default function MerchantCoupons() {
             })
             if (res?.deleteCoupon?.success) {
                 setCoupons((prev) => prev.filter((c) => c.id !== coupon.id))
-                toast.success('Coupon deleted')
+                toast.success(res.deleteCoupon.message || 'Coupon deleted')
+            } else {
+                toast.error(res?.deleteCoupon?.message || 'Failed to delete coupon')
             }
         } catch (err) {
             toast.error(err.message || 'Failed to delete coupon')

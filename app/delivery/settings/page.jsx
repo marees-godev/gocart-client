@@ -278,6 +278,8 @@ export default function DeliverySettingsPage() {
                                     if (res?.reactivateDeliveryPartner?.success) {
                                         setProfile((prev) => (prev ? { ...prev, isActive: true, deletionReason: null, deactivationReason: null } : prev))
                                         toast.success(res.reactivateDeliveryPartner.message || 'Carrier reactivated!', { id: toastId })
+                                    } else {
+                                        toast.error(res?.reactivateDeliveryPartner?.message || 'Reactivation failed', { id: toastId })
                                     }
                                 } catch (err) {
                                     toast.error(err.message || 'Reactivation failed', { id: toastId })
@@ -306,6 +308,8 @@ export default function DeliverySettingsPage() {
                                 const res = await graphqlRequest(DELETE_DELIVERY_PARTNER_MUTATION, { reason })
                                 if (res?.deleteDeliveryPartner?.success) {
                                     toast.success(res.deleteDeliveryPartner.message || 'Carrier account deleted', { id: toastId })
+                                } else {
+                                    toast.error(res?.deleteDeliveryPartner?.message || 'Deletion failed', { id: toastId })
                                 }
                             } catch (err) {
                                 toast.error(err.message || 'Deletion failed', { id: toastId })

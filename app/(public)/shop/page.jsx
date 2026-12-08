@@ -8,7 +8,7 @@ import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } 
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
+import { GET_PRODUCTS_QUERY, SEARCH_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { categories as defaultCategories } from "@/assets/assets"
@@ -81,6 +81,8 @@ function ShopContent() {
     const [minRating, setMinRating] = useState(0)
     const [minDiscount, setMinDiscount] = useState(0)
     const [exchangeOnly, setExchangeOnly] = useState(false)
+    const [brandFilter, setBrandFilter] = useState('')
+    const [searchFacets, setSearchFacets] = useState(null)
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
     useEffect(() => {
@@ -144,66 +146,69 @@ function ShopContent() {
         return ''
     }, [categoryIdParam, categoryParam, backendCategories])
 
-    // Client-side search results when ?search= is provided (searchProducts is not in a687df1 backend)
+    // Backend search & filter execution (searchProducts / products(filter: ProductFilterInput))
     useEffect(() => {
-        if (!search.trim()) {
+        const trimmedSearch = search.trim()
+        const hasBackendFilter = Boolean(
+            trimmedSearch ||
+            resolvedCategoryId ||
+            storeIdParam ||
+            statusParam ||
+            brandFilter ||
+            minPrice !== '' ||
+            maxPrice !== '' ||
+            minRating > 0 ||
+            minDiscount > 0 ||
+            exchangeOnly ||
+            sortBy !== 'featured'
+        )
+
+        if (!hasBackendFilter && !categoryParam) {
             setSearchResults(null)
+            setCategoryProducts(null)
+            setSearchFacets(null)
             return
         }
-        const q = search.trim().toLowerCase()
-        let list = reduxProducts
-            .filter(p => !p.deletedAt)
-            .filter(p =>
-                (p.name || '').toLowerCase().includes(q) ||
-                (p.description || '').toLowerCase().includes(q) ||
-                (p.sku || '').toLowerCase().includes(q)
-            )
-            .map(normalizeProduct)
-        if (resolvedCategoryId) {
-            list = list.filter(p => String(p.categoryId) === String(resolvedCategoryId))
-        }
-        if (storeIdParam) {
-            list = list.filter(p => String(p.storeId) === String(storeIdParam))
-        }
-        if (statusParam) {
-            list = list.filter(p => p.status === statusParam)
-        }
-        setSearchResults(list)
-    }, [search, resolvedCategoryId, storeIdParam, statusParam, reduxProducts])
 
-    // Fetch products related to customer category choice from BE
-    useEffect(() => {
         let isMounted = true
-
-        const fetchRelatedProducts = async () => {
-            if (!categoryParam && !categoryIdParam && !storeIdParam && !statusParam) {
-                setCategoryProducts(null)
-                return
-            }
-
+        const fetchFiltered = async () => {
             setFetchingFromBE(true)
             try {
-                let beFilteredProducts = []
-                if (resolvedCategoryId || storeIdParam || statusParam) {
-                    const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                        categoryId: resolvedCategoryId || undefined,
-                        storeId: storeIdParam || undefined,
-                        status: statusParam || undefined,
-                        limit: 100,
-                    })
-                    const fetchedList = data?.products?.products
-                    if (Array.isArray(fetchedList)) {
-                        beFilteredProducts = fetchedList
-                            .filter(p => !p.deletedAt)
-                            .map(normalizeProduct)
-                    }
+                const sortByMap = {
+                    featured: 'RELEVANCE',
+                    price_asc: 'PRICE_ASC',
+                    price_desc: 'PRICE_DESC',
+                    rating_desc: 'RATING_DESC',
+                    newest: 'NEWEST',
+                    bestselling: 'BESTSELLING',
+                }
+                const filter = {
+                    limit: 100,
+                    offset: 0,
+                    ...(resolvedCategoryId ? { categoryId: resolvedCategoryId } : {}),
+                    ...(storeIdParam ? { storeId: storeIdParam } : {}),
+                    ...(statusParam ? { status: statusParam } : {}),
+                    ...(brandFilter ? { brand: brandFilter } : {}),
+                    ...(minPrice !== '' && !isNaN(parseFloat(minPrice)) ? { minPrice: parseFloat(minPrice) } : {}),
+                    ...(maxPrice !== '' && !isNaN(parseFloat(maxPrice)) ? { maxPrice: parseFloat(maxPrice) } : {}),
+                    ...(minRating > 0 ? { minRating: Number(minRating) } : {}),
+                    ...(minDiscount > 0 ? { minDiscount: Number(minDiscount) } : {}),
+                    ...(exchangeOnly ? { isExchangeEligible: true } : {}),
+                    ...(sortByMap[sortBy] ? { sortBy: sortByMap[sortBy] } : {}),
                 }
 
-                // Also include keyword-related items when only category name was passed without categoryId
-                let combined = [...beFilteredProducts]
-                if (categoryParam && !resolvedCategoryId && !storeIdParam && !statusParam) {
-                    const sourceCatalog = reduxProducts.length > 0 ? reduxProducts : []
-                    const keywordMatches = sourceCatalog.filter(p => isProductRelatedToCategory(p, categoryParam))
+                const data = trimmedSearch
+                    ? await graphqlRequest(SEARCH_PRODUCTS_QUERY, { query: trimmedSearch, filter })
+                    : await graphqlRequest(GET_PRODUCTS_QUERY, { filter })
+
+                const payload = trimmedSearch ? data?.searchProducts : data?.products
+                const fetchedList = payload?.products || []
+                const normalized = fetchedList.filter(p => !p.deletedAt).map(normalizeProduct)
+
+                // Include keyword-related items when only category name was passed without categoryId
+                let combined = [...normalized]
+                if (!trimmedSearch && categoryParam && !resolvedCategoryId && !storeIdParam && !statusParam) {
+                    const keywordMatches = reduxProducts.filter(p => isProductRelatedToCategory(p, categoryParam))
                     const seenIds = new Set(combined.map(p => p.id))
                     for (const p of keywordMatches) {
                         if (!seenIds.has(p.id)) {
@@ -214,29 +219,38 @@ function ShopContent() {
                 }
 
                 if (isMounted) {
-                    setCategoryProducts(combined)
+                    if (trimmedSearch) {
+                        setSearchResults(combined)
+                    } else {
+                        setCategoryProducts(combined)
+                    }
+                    setSearchFacets(payload?.facets || null)
                 }
             } catch (err) {
-                console.error("Failed to fetch filtered products from BE:", err)
+                console.warn("Backend search/filter failed, falling back to local catalog:", err)
                 if (isMounted) {
-                    const fallback = categoryParam
-                        ? reduxProducts.filter(p => isProductRelatedToCategory(p, categoryParam))
-                        : reduxProducts
-                    setCategoryProducts(fallback)
+                    const q = trimmedSearch.toLowerCase()
+                    let list = reduxProducts.filter(p => !p.deletedAt).map(normalizeProduct)
+                    if (q) {
+                        list = list.filter(p =>
+                            (p.name || '').toLowerCase().includes(q) ||
+                            (p.description || '').toLowerCase().includes(q) ||
+                            (p.sku || '').toLowerCase().includes(q)
+                        )
+                    } else if (categoryParam) {
+                        list = list.filter(p => isProductRelatedToCategory(p, categoryParam))
+                    }
+                    if (trimmedSearch) setSearchResults(list)
+                    else setCategoryProducts(list)
                 }
             } finally {
-                if (isMounted) {
-                    setFetchingFromBE(false)
-                }
+                if (isMounted) setFetchingFromBE(false)
             }
         }
 
-        fetchRelatedProducts()
-
-        return () => {
-            isMounted = false
-        }
-    }, [categoryParam, categoryIdParam, resolvedCategoryId, storeIdParam, statusParam, reduxProducts])
+        fetchFiltered()
+        return () => { isMounted = false }
+    }, [search, categoryParam, categoryIdParam, resolvedCategoryId, storeIdParam, statusParam, brandFilter, minPrice, maxPrice, minRating, minDiscount, exchangeOnly, sortBy, reduxProducts])
 
     // Compute final displayed products with Amazon/Flipkart-style facets + sorting
     const displayedProducts = useMemo(() => {
@@ -244,9 +258,9 @@ function ShopContent() {
         if (search && searchResults !== null) {
             list = [...searchResults]
         } else {
-            const base = (categoryParam || categoryIdParam || storeIdParam || statusParam)
-                ? (categoryProducts !== null ? categoryProducts : [])
-                : reduxProducts
+            const base = categoryProducts !== null
+                ? categoryProducts
+                : ((categoryParam || categoryIdParam || storeIdParam || statusParam) ? [] : reduxProducts)
 
             if (!search) {
                 list = [...base]
@@ -258,6 +272,10 @@ function ShopContent() {
                     return name.includes(q) || desc.includes(q)
                 })
             }
+        }
+
+        if (brandFilter) {
+            list = list.filter(p => (p.brand || '').toLowerCase() === brandFilter.toLowerCase())
         }
 
         // Apply price range filter
@@ -308,7 +326,7 @@ function ShopContent() {
         }
 
         return list
-    }, [categoryParam, categoryIdParam, storeIdParam, statusParam, categoryProducts, reduxProducts, search, searchResults, minPrice, maxPrice, minRating, minDiscount, exchangeOnly, sortBy])
+    }, [categoryParam, categoryIdParam, storeIdParam, statusParam, categoryProducts, reduxProducts, search, searchResults, brandFilter, minPrice, maxPrice, minRating, minDiscount, exchangeOnly, sortBy])
 
     const handleSelectCategory = (catName, catId) => {
         updateFilters({
@@ -325,12 +343,13 @@ function ShopContent() {
         setMinRating(0)
         setMinDiscount(0)
         setExchangeOnly(false)
+        setBrandFilter('')
         setSortBy('featured')
         router.push('/shop')
     }
 
     const hasActiveFilters = Boolean(
-        categoryParam || categoryIdParam || search || storeIdParam || statusParam ||
+        categoryParam || categoryIdParam || search || storeIdParam || statusParam || brandFilter ||
         minPrice !== '' || maxPrice !== '' || minRating > 0 || minDiscount > 0 || exchangeOnly
     )
 
@@ -543,7 +562,32 @@ function ShopContent() {
                 </label>
             </div>
 
-            {/* 6. Store / Seller */}
+            {/* 6. Brand Facets (from backend searchFacets) */}
+            {searchFacets?.brands?.length > 0 && (
+                <div className="space-y-2 border-b border-slate-100 pb-5">
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Brand</h3>
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                        {searchFacets.brands.map((b) => {
+                            const active = brandFilter === b.brand
+                            return (
+                                <button
+                                    key={b.brand}
+                                    type="button"
+                                    onClick={() => setBrandFilter(active ? '' : b.brand)}
+                                    className={`w-full flex items-center justify-between text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                        active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    <span className="truncate">{b.brand}</span>
+                                    <span className="text-[10px] text-slate-400">({b.count})</span>
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* 7. Store / Seller */}
             {stores.length > 0 && (
                 <div className="space-y-2">
                     <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Seller / Store</h3>

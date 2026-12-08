@@ -211,7 +211,7 @@ function ProductInitializer() {
     const loadProducts = async () => {
       try {
         const [prodRes, storesRes] = await Promise.allSettled([
-          graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100 }),
+          graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100 } }),
           graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }),
         ])
         const fetchedList = prodRes.status === 'fulfilled' ? prodRes.value?.products?.products : null

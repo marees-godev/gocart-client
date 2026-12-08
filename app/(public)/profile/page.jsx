@@ -33,6 +33,7 @@ import toast from 'react-hot-toast'
 import { useDialog } from '@/components/DialogProvider'
 import AddressModal, { resolveUserId } from '@/components/AddressModal'
 import ImageCropModal from '@/components/ImageCropModal'
+import DobPicker from '@/components/DobPicker'
 import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
 import { useDispatch, useSelector } from 'react-redux'
 import {
@@ -441,8 +442,7 @@ export default function ProfilePage() {
             dispatch(setAuth({ user: updatedUserObj, token }))
 
             // 4. Persist to backend via UPDATE_USER_MUTATION (send File via Upload scalar first, fallback to optimizedDataUrl)
-            try {
-                const baseInput = {
+            const baseInput = {
                     firstName: profileData.firstName?.trim() || reduxUser?.firstName || reduxUser?.name?.split(' ')[0] || 'User',
                     lastName: profileData.lastName?.trim() || reduxUser?.lastName || '',
                     phone: profileData.phone?.trim() || null,
@@ -479,14 +479,11 @@ export default function ProfilePage() {
                     }
                     dispatch(setAuth({ user: finalUser, token }))
                 }
-            } catch (backendErr) {
-                console.warn('Backend avatar sync warning (photo preserved locally):', backendErr)
-            }
 
             toast.success('Profile picture updated successfully!', { id: toastId })
         } catch (err) {
             console.error('Failed to process avatar:', err)
-            toast.error('Failed to update profile picture', { id: toastId })
+            toast.error(err?.message || 'Failed to update profile picture', { id: toastId })
         } finally {
             setUploadingAvatar(false)
         }
@@ -526,23 +523,19 @@ export default function ProfilePage() {
             dispatch(setAuth({ user: updatedUserObj, token }))
 
             if (targetUserId) {
-                try {
-                    await graphqlRequest(UPDATE_USER_MUTATION, {
-                        id: targetUserId,
-                        input: {
-                            firstName: profileData.firstName?.trim() || reduxUser?.firstName || 'User',
-                            avatarUrl: ''
-                        }
-                    })
-                } catch (beErr) {
-                    console.warn('Backend remove avatar warning:', beErr)
-                }
+                await graphqlRequest(UPDATE_USER_MUTATION, {
+                    id: targetUserId,
+                    input: {
+                        firstName: profileData.firstName?.trim() || reduxUser?.firstName || 'User',
+                        avatarUrl: ''
+                    }
+                })
             }
 
             toast.success('Profile picture removed', { id: toastId })
         } catch (err) {
             console.error('Failed to remove avatar:', err)
-            toast.error('Failed to remove profile picture', { id: toastId })
+            toast.error(err?.message || 'Failed to remove profile picture', { id: toastId })
         } finally {
             setUploadingAvatar(false)
         }
@@ -619,29 +612,8 @@ export default function ProfilePage() {
                 throw new Error('Failed to update profile')
             }
         } catch (err) {
-            console.warn('Backend update error, saving to local session:', err)
-            // Fallback: save to local session so user doesn't lose changes or avatar
-            const fullName = `${profileData.firstName.trim()} ${profileData.lastName?.trim() || ''}`.trim()
-            const updatedUserObj = {
-                ...reduxUser,
-                firstName: profileData.firstName.trim(),
-                lastName: profileData.lastName?.trim() || '',
-                phone: profileData.phone?.trim() || '',
-                gender: profileData.gender,
-                dateOfBirth: profileData.dob,
-                bio: profileData.bio,
-                avatar: currentAvatar,
-                avatarUrl: currentAvatar,
-                name: fullName || reduxUser?.name
-            }
-            dispatch(setAuth({ user: updatedUserObj, token }))
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('user', JSON.stringify(updatedUserObj))
-                if (targetUserId && currentAvatar) {
-                    localStorage.setItem(`user_avatar_${targetUserId}`, currentAvatar)
-                }
-            }
-            toast.success('Profile details saved!')
+            console.error('Backend profile update error:', err)
+            toast.error(err?.message || 'Failed to update profile')
         } finally {
             setSavingProfile(false)
         }
@@ -730,7 +702,10 @@ export default function ProfilePage() {
 
         setActionId(addrId)
         try {
-            await graphqlRequest(DELETE_USER_ADDRESS_MUTATION, { id: addrId })
+            const res = await graphqlRequest(DELETE_USER_ADDRESS_MUTATION, { id: addrId })
+            if (res?.deleteUserAddress === false) {
+                throw new Error('Failed to remove address')
+            }
             setAddressesList(prev => prev.filter(a => String(a.id) !== String(addrId)))
             dispatch(deleteAddressAction(addrId))
             toast.success('Address removed successfully')
@@ -1158,7 +1133,7 @@ export default function ProfilePage() {
                                                     <label className="block text-sm font-medium text-slate-700">
                                                         Email Address
                                                     </label>
-                                                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">Primary Account</span>
+                                                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Primary Account</span>
                                                 </div>
                                                 <div className="relative">
                                                     <input
@@ -1194,16 +1169,10 @@ export default function ProfilePage() {
                                                 <label className="block text-sm font-medium text-slate-700 mb-1.5">
                                                     Date of Birth
                                                 </label>
-                                                <div className="relative">
-                                                    <input
-                                                        type="date"
-                                                        name="dob"
-                                                        value={profileData.dob}
-                                                        onChange={handleProfileChange}
-                                                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-1 focus:ring-slate-800 outline-none text-slate-800 text-sm transition"
-                                                    />
-                                                    <Calendar size={16} className="absolute left-3.5 top-3 text-slate-400" />
-                                                </div>
+                                                <DobPicker
+                                                    value={profileData.dob}
+                                                    onChange={(nextDob) => setProfileData(prev => ({ ...prev, dob: nextDob }))}
+                                                />
                                             </div>
 
                                             <div>
@@ -1594,6 +1563,8 @@ export default function ProfilePage() {
                                                     const res = await graphqlRequest(DEACTIVATE_ACCOUNT_MUTATION, { input: { reason } })
                                                     if (res?.deactivateAccount?.success) {
                                                         toast.success(res.deactivateAccount.message || 'Account deactivated', { id: toastId })
+                                                    } else {
+                                                        toast.error(res?.deactivateAccount?.message || 'Deactivation failed', { id: toastId })
                                                     }
                                                 } catch (err) {
                                                     toast.error(err.message || 'Deactivation failed', { id: toastId })
@@ -1621,32 +1592,14 @@ export default function ProfilePage() {
                                                     const res = await graphqlRequest(DELETE_ACCOUNT_MUTATION, { input: { reason } })
                                                     if (res?.deleteAccount?.success) {
                                                         toast.success(res.deleteAccount.message || 'Account scheduled for deletion', { id: toastId })
+                                                    } else {
+                                                        toast.error(res?.deleteAccount?.message || 'Deletion failed', { id: toastId })
                                                     }
                                                 } catch (err) {
                                                     toast.error(err.message || 'Deletion failed', { id: toastId })
                                                 }
                                             }}
                                             className="px-4 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"
-                                        >
-                                            Delete Account
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {/* Danger Zone */}
-                                <div className="pt-6 border-t border-red-100">
-                                    <div className="rounded-2xl bg-red-50/50 border border-red-200 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                        <div className="space-y-1">
-                                            <h4 className="font-semibold text-red-800 text-sm flex items-center gap-1.5">
-                                                <AlertTriangle size={16} className="text-red-600" /> Delete Account
-                                            </h4>
-                                            <p className="text-xs text-red-600/80">
-                                                Once deleted, all your orders, addresses, and data will be permanently removed.
-                                            </p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold shadow-sm transition"
                                         >
                                             Delete Account
                                         </button>

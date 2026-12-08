@@ -121,7 +121,9 @@ export default function DeliveryWarehousesPage() {
             const res = await graphqlRequest(DELETE_WAREHOUSE_MUTATION, { id, deliveryPartnerId: partnerId })
             if (res?.deleteWarehouse?.success) {
                 setWarehouses(prev => prev.filter(w => w.id !== id))
-                toast.success('Warehouse hub removed', { id: toastId })
+                toast.success(res.deleteWarehouse.message || 'Warehouse hub removed', { id: toastId })
+            } else {
+                toast.error(res?.deleteWarehouse?.message || 'Failed to delete warehouse', { id: toastId })
             }
         } catch (err) {
             toast.error(err.message || 'Failed to delete warehouse', { id: toastId })

@@ -9,7 +9,7 @@ import { logout } from "@/lib/features/auth/authSlice";
 import { graphqlRequest } from "@/lib/apiClient";
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth";
 import {
-    MY_RECENT_SEARCHES_QUERY,
+    SEARCH_PRODUCTS_QUERY,
     RECORD_RECENT_SEARCH_MUTATION,
     DELETE_RECENT_SEARCH_MUTATION,
     CLEAR_MY_RECENT_SEARCHES_MUTATION,
@@ -79,38 +79,63 @@ const Navbar = () => {
         return sid
     }
 
-    // Load recent search history from backend (#135)
+    // Load recent search history from localStorage (persisted alongside backend recordRecentSearch)
     useEffect(() => {
-        if (isShopPage) return
-        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
-        graphqlRequest(MY_RECENT_SEARCHES_QUERY, { sessionId, limit: 6 })
-            .then((res) => {
-                if (Array.isArray(res?.myRecentSearches)) {
-                    setRecentSearches(res.myRecentSearches)
-                }
-            })
-            .catch(() => {})
+        if (isShopPage || typeof window === 'undefined') return
+        try {
+            const raw = localStorage.getItem('gocart_recent_searches')
+            if (raw) {
+                const parsed = JSON.parse(raw)
+                if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 6))
+            }
+        } catch {}
     }, [isAuthenticated, isShopPage])
 
-    // Local autofill from Redux catalog
+    // Live backend search autofill (debounced + cached)
     useEffect(() => {
-        const q = searchTerm.trim().toLowerCase()
+        const q = searchTerm.trim()
         if (q.length < 2) {
             setRemoteSuggestions([])
             setSearchingRemote(false)
             return
         }
-        const matches = catalogProducts
-            .filter(p => !p.deletedAt)
-            .filter(p =>
-                (p.name || '').toLowerCase().includes(q) ||
-                (p.description || '').toLowerCase().includes(q) ||
-                (p.sku || '').toLowerCase().includes(q)
-            )
-            .slice(0, 6)
-        setRemoteSuggestions(matches)
-        setSearchingRemote(false)
-    }, [searchTerm, catalogProducts])
+
+        const cacheKey = q.toLowerCase()
+        const cached = searchCacheRef.current.get(cacheKey)
+        if (cached && Date.now() - cached.ts < SEARCH_CACHE_TTL_MS) {
+            setRemoteSuggestions(cached.results)
+            setSearchingRemote(false)
+            return
+        }
+
+        const reqId = ++latestRequestIdRef.current
+        setSearchingRemote(true)
+
+        const timer = setTimeout(() => {
+            graphqlRequest(SEARCH_PRODUCTS_QUERY, {
+                query: q,
+                filter: { limit: 6 },
+            })
+                .then((res) => {
+                    if (reqId !== latestRequestIdRef.current) return
+                    const list = (res?.searchProducts?.products || []).filter((p) => !p.deletedAt).slice(0, 6)
+                    searchCacheRef.current.set(cacheKey, { ts: Date.now(), results: list })
+                    setRemoteSuggestions(list)
+                })
+                .catch(() => {
+                    if (reqId === latestRequestIdRef.current) {
+                        setRemoteSuggestions([])
+                    }
+                })
+                .finally(() => {
+                    if (reqId === latestRequestIdRef.current) {
+                        setSearchingRemote(false)
+                    }
+                })
+        }, 250)
+
+        return () => clearTimeout(timer)
+    }, [searchTerm])
 
     // Prioritize backend-ranked results, then deduplicated local preview matches
     const suggestions = useMemo(
@@ -141,13 +166,27 @@ const Navbar = () => {
         setShowSuggestions(false)
         if (q) {
             const sessionId = isAuthenticated ? undefined : getSearchSessionId()
+            const fallbackEntry = { id: `local_${Date.now()}`, searchQuery: q, searchedAt: new Date().toISOString() }
+            setRecentSearches((prev) => {
+                const next = [fallbackEntry, ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase())].slice(0, 6)
+                if (typeof window !== 'undefined') {
+                    try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+                }
+                return next
+            })
             graphqlRequest(RECORD_RECENT_SEARCH_MUTATION, { searchQuery: q, sessionId })
                 .then((res) => {
                     if (res?.recordRecentSearch) {
-                        setRecentSearches((prev) => [
-                            res.recordRecentSearch,
-                            ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase()),
-                        ].slice(0, 6))
+                        setRecentSearches((prev) => {
+                            const next = [
+                                res.recordRecentSearch,
+                                ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase()),
+                            ].slice(0, 6)
+                            if (typeof window !== 'undefined') {
+                                try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+                            }
+                            return next
+                        })
                     }
                 })
                 .catch(() => {})
@@ -158,13 +197,24 @@ const Navbar = () => {
     const handleDeleteRecentSearch = async (id, e) => {
         e.stopPropagation()
         e.preventDefault()
-        setRecentSearches((prev) => prev.filter((r) => r.id !== id))
+        setRecentSearches((prev) => {
+            const next = prev.filter((r) => r.id !== id)
+            if (typeof window !== 'undefined') {
+                try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+            }
+            return next
+        })
         const sessionId = isAuthenticated ? undefined : getSearchSessionId()
-        graphqlRequest(DELETE_RECENT_SEARCH_MUTATION, { id, sessionId }).catch(() => {})
+        if (!String(id).startsWith('local_')) {
+            graphqlRequest(DELETE_RECENT_SEARCH_MUTATION, { id, sessionId }).catch(() => {})
+        }
     }
 
     const handleClearRecentSearches = async () => {
         setRecentSearches([])
+        if (typeof window !== 'undefined') {
+            try { localStorage.removeItem('gocart_recent_searches') } catch {}
+        }
         const sessionId = isAuthenticated ? undefined : getSearchSessionId()
         graphqlRequest(CLEAR_MY_RECENT_SEARCHES_MUTATION, { sessionId }).catch(() => {})
     }

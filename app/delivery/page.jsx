@@ -33,6 +33,7 @@ import {
 } from '@/lib/graphql/delivery'
 import { LIST_RETURNS_QUERY } from '@/lib/graphql/return'
 import GstinModal from '@/components/delivery/GstinModal'
+import { parseShippingAddress } from '@/lib/formatAddress'
 import toast from 'react-hot-toast'
 
 export default function DeliveryDashboardPage() {
@@ -50,8 +51,25 @@ export default function DeliveryDashboardPage() {
     const [loadingDeliveries, setLoadingDeliveries] = useState(true)
     const [statusFilter, setStatusFilter] = useState('ALL')
 
-    const fetchDeliveries = async () => {
-        setLoadingDeliveries(false)
+    const fetchDeliveries = async (status = statusFilter) => {
+        setLoadingDeliveries(true)
+        try {
+            const partnerId = profile?.partnerId || profile?.id || undefined
+            const res = await graphqlRequest(GET_DELIVERIES_QUERY, {
+                status: status && status !== 'ALL' ? status : undefined,
+                limit: 50,
+                offset: 0,
+                deliveryPartnerId: partnerId,
+            })
+            const data = res?.deliveries
+            setDeliveriesList(Array.isArray(data?.deliveries) ? data.deliveries : [])
+            setDeliveriesTotal(Number(data?.total) || 0)
+        } catch (err) {
+            console.warn('Failed to fetch deliveries:', err)
+            setDeliveriesList([])
+        } finally {
+            setLoadingDeliveries(false)
+        }
     }
 
     // Load recent return orders count & assigned deliveries
@@ -319,7 +337,7 @@ export default function DeliveryDashboardPage() {
                         </div>
 
                         <p className="text-xs text-slate-600">
-                            <strong>Destination:</strong> {activeDelivery.shippingAddress || 'Address on file'}
+                            <strong>Destination:</strong> {parseShippingAddress(activeDelivery.shippingAddress)?.formatted || 'Address on file'}
                         </p>
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">

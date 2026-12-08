@@ -99,6 +99,8 @@ export default function NotificationsPage() {
                 setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
                 setUnreadCount(0)
                 toast.success('All notifications marked as read')
+            } else {
+                toast.error('Failed to mark all as read')
             }
         } catch (err) {
             toast.error(err.message || 'Failed to mark all as read')
@@ -107,7 +109,10 @@ export default function NotificationsPage() {
 
     const handleDeactivatePush = async (id) => {
         try {
-            await graphqlRequest(DEACTIVATE_PUSH_SUBSCRIPTION_MUTATION, { id: String(id) })
+            const res = await graphqlRequest(DEACTIVATE_PUSH_SUBSCRIPTION_MUTATION, { id: String(id) })
+            if (res?.deactivatePushSubscription === false) {
+                throw new Error('Failed to deactivate push subscription')
+            }
             setSubscriptions((prev) => prev.filter((s) => s.id !== id))
             toast.success('Push subscription deactivated')
         } catch (err) {
