@@ -109,9 +109,11 @@ export default function StoreManageProducts() {
 
         try {
             const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                storeId: storeInfo.id,
-                status: statusOverride || undefined,
-                limit: 100,
+                filter: {
+                    storeId: storeInfo.id,
+                    status: statusOverride || undefined,
+                    limit: 100,
+                },
             })
             if (data?.products?.products) {
                 // Filter out soft-deleted products
@@ -131,6 +133,9 @@ export default function StoreManageProducts() {
 
     useEffect(() => {
         fetchCategories()
+        if (storeInfo?.id) {
+            fetchReports()
+        }
     }, [storeInfo?.id])
 
     useEffect(() => {
@@ -289,9 +294,12 @@ export default function StoreManageProducts() {
 
         setDeletingId(productId)
         try {
-            await graphqlRequest(DELETE_PRODUCT_MUTATION, { id: productId })
+            const res = await graphqlRequest(DELETE_PRODUCT_MUTATION, { id: productId })
+            if (res?.deleteProduct?.success === false) {
+                throw new Error(res.deleteProduct.message || 'Failed to delete product from server')
+            }
             setProducts(prev => prev.filter(p => p.id !== productId))
-            toast.success(`Product "${productName}" deleted successfully`)
+            toast.success(res?.deleteProduct?.message || `Product "${productName}" deleted successfully`)
         } catch (err) {
             console.error("Failed to delete product:", err)
             toast.error(err.message || "Failed to delete product from server")
@@ -789,7 +797,9 @@ export default function StoreManageProducts() {
                                                                             : p
                                                                     )
                                                                 )
-                                                                toast.success('Variant deleted')
+                                                                toast.success(res.deleteProductVariant.message || 'Variant deleted')
+                                                            } else {
+                                                                toast.error(res?.deleteProductVariant?.message || 'Failed to delete variant')
                                                             }
                                                         } catch (err) {
                                                             toast.error(err.message || 'Failed to delete variant')

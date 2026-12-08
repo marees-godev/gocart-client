@@ -123,9 +123,9 @@ export default function Orders() {
 
             if (st === 'DELIVERED') {
                 delivered++
-            } else if (st === 'CANCELLED') {
+            } else if (st === 'CANCELLED' || st === 'PAYMENT_FAILED') {
                 cancelled++
-            } else {
+            } else if (st !== 'RETURN_REQUESTED' && st !== 'RETURNED' && st !== 'REFUNDED') {
                 active++
             }
         })
@@ -146,10 +146,11 @@ export default function Orders() {
             const st = (order.orderStatus || order.status || 'CONFIRMED').toUpperCase()
 
             // 1. Tab check
-            if (activeTab === 'ACTIVE' && (st === 'DELIVERED' || st === 'CANCELLED')) return false
+            const isReturnState = st === 'RETURN_REQUESTED' || st === 'RETURNED' || st === 'REFUNDED'
+            if (activeTab === 'ACTIVE' && (st === 'DELIVERED' || st === 'CANCELLED' || st === 'PAYMENT_FAILED' || isReturnState)) return false
             if (activeTab === 'DELIVERED' && st !== 'DELIVERED') return false
-            if (activeTab === 'RETURNS' && !(returnsByOrder[order.id]?.length > 0)) return false
-            if (activeTab === 'CANCELLED' && st !== 'CANCELLED') return false
+            if (activeTab === 'RETURNS' && !(returnsByOrder[order.id]?.length > 0 || isReturnState)) return false
+            if (activeTab === 'CANCELLED' && st !== 'CANCELLED' && st !== 'PAYMENT_FAILED') return false
 
             // 2. Search check
             if (searchQuery.trim()) {

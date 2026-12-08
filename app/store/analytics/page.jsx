@@ -19,7 +19,8 @@ import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useStore } from '@/components/store/StoreLayout'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
-import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
+import { GET_STORE_ORDERS_QUERY } from '@/lib/graphql/order'
+import { GET_STORE_ANALYTICS_QUERY } from '@/lib/graphql/store'
 
 export default function MerchantAnalytics() {
     const { formatPrice } = useCurrency()
@@ -27,7 +28,7 @@ export default function MerchantAnalytics() {
     const [timeframe, setTimeframe] = useState('month') // 'week' | 'month' | 'year'
     const [orders, setOrders] = useState([])
     const [products, setProducts] = useState([])
-    const [analyticsData] = useState(null)
+    const [analyticsData, setAnalyticsData] = useState(null)
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -36,14 +37,21 @@ export default function MerchantAnalytics() {
         const fetchAnalyticsData = async () => {
             setLoading(true)
             try {
-                const [prodRes, ordRes] = await Promise.allSettled([
-                    graphqlRequest(GET_PRODUCTS_QUERY, { storeId: storeInfo.id, limit: 100 }),
-                    graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }),
+                const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : 365
+                const endDate = new Date().toISOString()
+                const startDate = new Date(Date.now() - days * 86400000).toISOString()
+
+                const [prodRes, ordRes, analyticsRes] = await Promise.allSettled([
+                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { storeId: storeInfo.id, limit: 100 } }),
+                    graphqlRequest(GET_STORE_ORDERS_QUERY, { storeId: storeInfo.id, limit: 100, offset: 0 }),
+                    graphqlRequest(GET_STORE_ANALYTICS_QUERY, { storeId: storeInfo.id, startDate, endDate }),
                 ])
                 if (cancelled) return
                 const storeProducts = prodRes.status === 'fulfilled' ? (prodRes.value?.products?.products || []) : []
-                const rawOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.listMyOrders?.orders || []) : []
-                const storeOrders = rawOrders.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
+                const storeOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.storeOrders?.orders || []) : []
+                if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.storeAnalytics) {
+                    setAnalyticsData(analyticsRes.value.storeAnalytics)
+                }
                 setProducts(storeProducts)
                 setOrders(storeOrders)
             } catch (err) {

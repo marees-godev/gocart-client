@@ -410,7 +410,9 @@ const ProductDescription = ({ product }) => {
                                                                                     total: Math.max(0, (prev.total || 1) - 1),
                                                                                     ratings: prev.ratings.filter((r) => r.id !== item.id),
                                                                                 }))
-                                                                                toast.success('Review deleted')
+                                                                                toast.success(res.deleteRating.message || 'Review deleted')
+                                                                            } else {
+                                                                                toast.error(res?.deleteRating?.message || 'Could not delete review')
                                                                             }
                                                                         } catch (err) {
                                                                             toast.error(err.message || 'Could not delete review')
@@ -441,7 +443,9 @@ const ProductDescription = ({ product }) => {
                                                                     input: { ratingId: item.id, category: 'SPAM', reason }
                                                                 })
                                                                 if (res?.flagRating?.success) {
-                                                                    toast.success('Review flagged for moderation')
+                                                                    toast.success(res.flagRating.message || 'Review flagged for moderation')
+                                                                } else {
+                                                                    toast.error(res?.flagRating?.message || 'Could not flag review')
                                                                 }
                                                             } catch (err) {
                                                                 toast.error(err.message || 'Could not flag review')

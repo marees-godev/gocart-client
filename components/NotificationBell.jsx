@@ -92,6 +92,8 @@ export default function NotificationBell() {
                 setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
                 setUnreadCount(0)
                 toast.success('All notifications marked as read')
+            } else {
+                toast.error('Failed to mark all as read')
             }
         } catch (err) {
             toast.error(err.message || 'Failed to mark all as read')

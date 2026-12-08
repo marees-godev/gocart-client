@@ -74,8 +74,10 @@ export default function MerchantReviews() {
             setLoading(true)
             try {
                 const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                    storeId: storeInfo.id,
-                    limit: 100,
+                    filter: {
+                        storeId: storeInfo.id,
+                        limit: 100,
+                    },
                 }).catch(() => null)
 
                 const storeProducts = prodRes?.products?.products || []

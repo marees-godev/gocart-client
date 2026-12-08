@@ -98,8 +98,10 @@ export default function StoreShop() {
             const targetStoreId = resolvedStore?.id || cleanUsername
             try {
                 const prodData = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                    storeId: targetStoreId,
-                    limit: 100,
+                    filter: {
+                        storeId: targetStoreId,
+                        limit: 100,
+                    },
                 }).catch(() => null)
 
                 const backendList = prodData?.products?.products

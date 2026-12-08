@@ -45,7 +45,8 @@ const LIFECYCLE_STEPS = [
     { key: 'CREATED', label: 'Placed', icon: ShoppingBag, description: 'Order placed & awaiting confirmation' },
     { key: 'CONFIRMED', label: 'Confirmed', icon: CheckCircle2, description: 'Order confirmed by merchant' },
     { key: 'PROCESSING', label: 'Processing', icon: Package, description: 'Items being packed & prepared' },
-    { key: 'SHIPPED', label: 'Shipped', icon: Truck, description: 'Out for delivery to your address' },
+    { key: 'SHIPPED', label: 'Shipped', icon: Truck, description: 'Shipped from warehouse' },
+    { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: MapPin, description: 'Package is out for delivery with courier' },
     { key: 'DELIVERED', label: 'Delivered', icon: CheckCircle2, description: 'Package successfully delivered' },
 ]
 
@@ -56,6 +57,20 @@ const STATUS_CONFIG = {
         text: 'text-blue-700',
         border: 'border-blue-200/80',
         dot: 'bg-blue-500',
+    },
+    PENDING_PAYMENT: {
+        label: 'Pending Payment',
+        bg: 'bg-amber-50',
+        text: 'text-amber-700',
+        border: 'border-amber-200/80',
+        dot: 'bg-amber-500',
+    },
+    PAID: {
+        label: 'Paid',
+        bg: 'bg-emerald-50',
+        text: 'text-emerald-700',
+        border: 'border-emerald-200/80',
+        dot: 'bg-emerald-500',
     },
     CONFIRMED: {
         label: 'Confirmed',
@@ -78,6 +93,13 @@ const STATUS_CONFIG = {
         border: 'border-purple-200/80',
         dot: 'bg-purple-500',
     },
+    OUT_FOR_DELIVERY: {
+        label: 'Out for Delivery',
+        bg: 'bg-cyan-50',
+        text: 'text-cyan-800',
+        border: 'border-cyan-200/80',
+        dot: 'bg-cyan-500',
+    },
     DELIVERED: {
         label: 'Delivered',
         bg: 'bg-emerald-50',
@@ -85,12 +107,40 @@ const STATUS_CONFIG = {
         border: 'border-emerald-200/80',
         dot: 'bg-emerald-500',
     },
+    PAYMENT_FAILED: {
+        label: 'Payment Failed',
+        bg: 'bg-rose-50',
+        text: 'text-rose-800',
+        border: 'border-rose-200/80',
+        dot: 'bg-rose-500',
+    },
     CANCELLED: {
         label: 'Cancelled',
         bg: 'bg-rose-50',
         text: 'text-rose-800',
         border: 'border-rose-200/80',
         dot: 'bg-rose-500',
+    },
+    RETURN_REQUESTED: {
+        label: 'Return Requested',
+        bg: 'bg-orange-50',
+        text: 'text-orange-800',
+        border: 'border-orange-200/80',
+        dot: 'bg-orange-500',
+    },
+    RETURNED: {
+        label: 'Returned',
+        bg: 'bg-slate-100',
+        text: 'text-slate-700',
+        border: 'border-slate-200/80',
+        dot: 'bg-slate-500',
+    },
+    REFUNDED: {
+        label: 'Refunded',
+        bg: 'bg-teal-50',
+        text: 'text-teal-800',
+        border: 'border-teal-200/80',
+        dot: 'bg-teal-500',
     },
 }
 
@@ -300,8 +350,17 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
         : 'Recent'
 
     // Compute stepper progress index
-    const currentStepIndex = LIFECYCLE_STEPS.findIndex(step => step.key === rawStatus)
     const isCancelled = rawStatus === 'CANCELLED'
+    const isPaymentFailed = rawStatus === 'PAYMENT_FAILED'
+    const currentStepIndex = (() => {
+        const directIdx = LIFECYCLE_STEPS.findIndex(step => step.key === rawStatus)
+        if (directIdx >= 0) return directIdx
+        if (rawStatus === 'PENDING_PAYMENT' || rawStatus === 'PAID' || rawStatus === 'ORDER_PLACED') return 0
+        if (rawStatus === 'RETURN_REQUESTED' || rawStatus === 'RETURNED' || rawStatus === 'REFUNDED') {
+            return LIFECYCLE_STEPS.length - 1
+        }
+        return -1
+    })()
 
     const handleCopyOrderNumber = () => {
         if (navigator?.clipboard?.writeText) {
@@ -416,10 +475,14 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
             {/* 2. Visual Order Lifecycle Stepper / Progress Bar */}
             <div className="px-5 py-4 bg-white border-b border-slate-100">
-                {isCancelled ? (
+                {isCancelled || isPaymentFailed ? (
                     <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
                         <AlertCircle size={15} />
-                        <span>This order was cancelled. If you were charged, your refund will be processed within 3-5 business days.</span>
+                        <span>
+                            {isPaymentFailed
+                                ? 'Payment for this order failed. Please retry payment or place a new order.'
+                                : 'This order was cancelled. If you were charged, your refund will be processed within 3-5 business days.'}
+                        </span>
                     </div>
                 ) : (
                     <div className="space-y-3">

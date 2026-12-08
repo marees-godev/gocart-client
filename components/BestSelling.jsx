@@ -1,22 +1,47 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Title from './Title'
 import ProductCard from './ProductCard'
 import ProductCardSkeleton from './ProductCardSkeleton'
 import { useSelector } from 'react-redux'
+import { graphqlRequest } from '@/lib/apiClient'
+import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 
 const BestSelling = () => {
     const displayQuantity = 10
     const products = useSelector(state => state.product.list)
     const loading = useSelector(state => state.product.loading)
+    const [popularEntries, setPopularEntries] = useState([])
+
+    useEffect(() => {
+        let cancelled = false
+        graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, { limit: 20, offset: 0 })
+            .then((res) => {
+                if (!cancelled && Array.isArray(res?.popularProducts?.products)) {
+                    setPopularEntries(res.popularProducts.products)
+                }
+            })
+            .catch(() => {})
+        return () => { cancelled = true }
+    }, [])
 
     const bestSellingProducts = useMemo(() => {
+        const rankMap = new Map(
+            popularEntries.map((entry, idx) => [String(entry.productId), { score: Number(entry.popularityScore) || 0, rank: idx }])
+        )
         return products
             .slice()
-            .sort((a, b) => (b.avgRating || 0) - (a.avgRating || 0) || (b.price || 0) - (a.price || 0))
+            .sort((a, b) => {
+                const pa = rankMap.get(String(a.id))
+                const pb = rankMap.get(String(b.id))
+                if (pa && pb) return pa.rank - pb.rank || pb.score - pa.score
+                if (pa) return -1
+                if (pb) return 1
+                return (b.avgRating || 0) - (a.avgRating || 0) || (b.price || 0) - (a.price || 0)
+            })
             .slice(0, displayQuantity)
-    }, [products])
+    }, [products, popularEntries])
 
     return (
         <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none'>

@@ -906,7 +906,10 @@ export default function MerchantStoreSettings() {
                                     })
                                     if (reason !== 'DELETE' || !storeInfo?.merchantId) return
                                     try {
-                                        await graphqlRequest(DELETE_MERCHANT_MUTATION, { id: storeInfo.merchantId })
+                                        const res = await graphqlRequest(DELETE_MERCHANT_MUTATION, { id: storeInfo.merchantId })
+                                        if (res?.deleteMerchant === false) {
+                                            throw new Error('Failed to delete merchant account')
+                                        }
                                         toast.success('Merchant account deleted')
                                     } catch (err) {
                                         toast.error(err.message || 'Failed to delete merchant account')

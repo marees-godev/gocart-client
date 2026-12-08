@@ -79,6 +79,7 @@ export default function StoreAddProduct() {
         categoryId: '',
         sku: '',
         name: '',
+        brand: '',
         description: '',
         price: '',
         mrp: '',
@@ -351,6 +352,7 @@ export default function StoreAddProduct() {
             categoryId: sampleCatId,
             sku: 'TSHIRT-BLK-001',
             name: 'Classic Crewneck T-Shirt',
+            brand: 'GoCart Essentials',
             description: '100% combed cotton everyday crewneck.',
             price: '24.99',
             mrp: '29.99',
@@ -527,6 +529,7 @@ export default function StoreAddProduct() {
             categoryId: formData.categoryId.trim(),
             sku: formData.sku.trim(),
             name: formData.name.trim(),
+            brand: formData.brand?.trim() || null,
             description: formData.description.trim() || null,
             price: parseFloat(formData.price),
             mrp: parseFloat(formData.mrp),
@@ -607,8 +610,7 @@ export default function StoreAddProduct() {
                     router.push('/store/manage-product')
                 }, 1200)
             } else {
-                toast.success('Product created successfully!')
-                router.push('/store/manage-product')
+                throw new Error('Product creation did not return a valid product ID')
             }
         } catch (err) {
             console.error('Failed to create product:', err)
@@ -690,7 +692,7 @@ export default function StoreAddProduct() {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Product Name */}
-                        <div className="md:col-span-2">
+                        <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
                                 Product Name <span className="text-rose-500">*</span>
                             </label>
@@ -700,6 +702,20 @@ export default function StoreAddProduct() {
                                 value={formData.name}
                                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                                 placeholder="e.g. Classic Crewneck T-Shirt"
+                                className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm text-slate-900"
+                            />
+                        </div>
+
+                        {/* Brand */}
+                        <div>
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
+                                Brand
+                            </label>
+                            <input
+                                type="text"
+                                value={formData.brand}
+                                onChange={e => setFormData({ ...formData, brand: e.target.value })}
+                                placeholder="e.g. Apple, Nike, GoCart Essentials"
                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition text-sm text-slate-900"
                             />
                         </div>

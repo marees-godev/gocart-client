@@ -8,13 +8,14 @@ import ProductCard from '@/components/ProductCard'
 import ProductCardSkeleton from '@/components/ProductCardSkeleton'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
+import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 import { normalizeProduct } from '@/lib/features/product/productSlice'
 
 export default function BestSellingPage() {
     const reduxProducts = useSelector((state) => state.product.list)
     const reduxLoading = useSelector((state) => state.product.loading)
 
-    const [popularEntries] = useState([])
+    const [popularEntries, setPopularEntries] = useState([])
     const [catalogProducts, setCatalogProducts] = useState([])
     const [categories, setCategories] = useState([])
     const [loading, setLoading] = useState(true)
@@ -27,9 +28,10 @@ export default function BestSellingPage() {
         const loadBestSelling = async () => {
             setLoading(true)
             try {
-                const [prodRes, catRes] = await Promise.allSettled([
-                    graphqlRequest(GET_PRODUCTS_QUERY, { limit: 100, offset: 0 }),
+                const [prodRes, catRes, popRes] = await Promise.allSettled([
+                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100, offset: 0 } }),
                     graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
+                    graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, { limit: 50, offset: 0 }),
                 ])
 
                 if (cancelled) return
@@ -42,6 +44,11 @@ export default function BestSellingPage() {
                 if (catRes.status === 'fulfilled') {
                     const cats = catRes.value?.categories?.categories || []
                     setCategories(cats.filter((c) => c.isActive !== false))
+                }
+
+                if (popRes.status === 'fulfilled') {
+                    const pops = popRes.value?.popularProducts?.products || []
+                    setPopularEntries(pops)
                 }
             } finally {
                 if (!cancelled) setLoading(false)

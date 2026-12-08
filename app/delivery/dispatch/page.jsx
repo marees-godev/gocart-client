@@ -13,6 +13,7 @@ import {
     X,
     AlertCircle,
     Phone,
+    Mail,
     RefreshCw,
     ShieldCheck
 } from 'lucide-react'
@@ -28,6 +29,7 @@ import {
 } from '@/lib/graphql/delivery'
 import { GET_ORDER_QUERY } from '@/lib/graphql/order'
 import { useDialog } from '@/components/DialogProvider'
+import { parseShippingAddress } from '@/lib/formatAddress'
 import toast from 'react-hot-toast'
 
 const DELIVERY_STAGES = [
@@ -63,12 +65,27 @@ export default function DeliveryDispatchPage() {
     const [loadingQueue, setLoadingQueue] = useState(true)
 
     const fetchDeliveriesQueue = async () => {
-        setLoadingQueue(false)
+        setLoadingQueue(true)
+        try {
+            const partnerId = profile?.partnerId || profile?.id || undefined
+            const res = await graphqlRequest(GET_DELIVERIES_QUERY, {
+                limit: 50,
+                offset: 0,
+                deliveryPartnerId: partnerId,
+            })
+            const list = res?.deliveries?.deliveries
+            setDeliveriesQueue(Array.isArray(list) ? list : [])
+        } catch (err) {
+            console.warn('Failed to fetch deliveries queue:', err)
+            setDeliveriesQueue([])
+        } finally {
+            setLoadingQueue(false)
+        }
     }
 
     React.useEffect(() => {
         fetchDeliveriesQueue()
-    }, [])
+    }, [profile?.partnerId, profile?.id])
 
     const handleLookupOrderForDispatch = async () => {
         const oid = createForm.orderId.trim()
@@ -347,19 +364,51 @@ export default function DeliveryDispatchPage() {
 
                     {/* Address & Timelines */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
-                            <p className="font-bold text-slate-700 flex items-center gap-1.5">
-                                <MapPin size={15} className="text-amber-600" /> Customer Destination Address
-                            </p>
-                            <p className="text-slate-600 whitespace-pre-wrap">
-                                {activeDelivery.shippingAddress || 'Address on file with order'}
-                            </p>
-                            {activeDelivery.contactNumber && (
-                                <p className="text-slate-600 flex items-center gap-1 pt-1 font-medium">
-                                    <Phone size={13} className="text-slate-400" /> Contact: {activeDelivery.contactNumber}
-                                </p>
-                            )}
-                        </div>
+                        {(() => {
+                            const parsedAddr = parseShippingAddress(activeDelivery.shippingAddress)
+                            const contactNum = activeDelivery.contactNumber || parsedAddr?.contact
+                            return (
+                                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="font-bold text-slate-700 flex items-center gap-1.5">
+                                            <MapPin size={15} className="text-amber-600" /> Customer Destination Address
+                                        </p>
+                                        {parsedAddr?.label && (
+                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200">
+                                                {parsedAddr.label}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {parsedAddr ? (
+                                        <div className="text-slate-600 space-y-0.5 leading-relaxed">
+                                            {parsedAddr.name && (
+                                                <p className="font-semibold text-slate-800 text-sm">{parsedAddr.name}</p>
+                                            )}
+                                            {parsedAddr.street && <p>{parsedAddr.street}</p>}
+                                            {(parsedAddr.cityLine || parsedAddr.country) && (
+                                                <p>
+                                                    {[parsedAddr.cityLine, parsedAddr.country].filter(Boolean).join(', ')}
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <p className="text-slate-600">Address on file with order</p>
+                                    )}
+                                    <div className="pt-1 space-y-1">
+                                        {contactNum && (
+                                            <p className="text-slate-600 flex items-center gap-1.5 font-medium">
+                                                <Phone size={13} className="text-slate-400" /> Contact: {contactNum}
+                                            </p>
+                                        )}
+                                        {parsedAddr?.email && (
+                                            <p className="text-slate-600 flex items-center gap-1.5 font-medium">
+                                                <Mail size={13} className="text-slate-400" /> {parsedAddr.email}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )
+                        })()}
 
                         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
                             <p className="font-bold text-slate-700 flex items-center gap-1.5">

@@ -317,6 +317,7 @@ function AuthFormInner({
                         email: formData.email,
                         password: formData.password,
                         role: currentRole,
+                        rememberMe: Boolean(formData.rememberMe),
                     },
                 })
                 handleAuthSuccess(response.login)
@@ -495,10 +496,13 @@ function AuthFormInner({
 
         setResending(true)
         try {
-            await graphqlRequest(RESEND_VERIFICATION_EMAIL_MUTATION, {
+            const res = await graphqlRequest(RESEND_VERIFICATION_EMAIL_MUTATION, {
                 email: formData.email,
                 role: currentRole,
             })
+            if (res?.resendVerificationEmail === false) {
+                throw new Error('Failed to resend verification code')
+            }
             toast.success(`Verification code sent to ${formData.email}!`)
             setResendCooldown(60)
         } catch (err) {

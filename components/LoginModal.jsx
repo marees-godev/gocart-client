@@ -295,10 +295,13 @@ export default function LoginModal({
         if (resendCooldown > 0 || !formData.email) return;
         try {
             setErrorMessage('');
-            await graphqlRequest(RESEND_VERIFICATION_EMAIL_MUTATION, {
+            const res = await graphqlRequest(RESEND_VERIFICATION_EMAIL_MUTATION, {
                 email: formData.email.trim(),
                 role: selectedRole,
             });
+            if (res?.resendVerificationEmail === false) {
+                throw new Error('Failed to resend verification code');
+            }
             toast.success('Verification code resent!');
             setResendCooldown(60);
         } catch (err) {

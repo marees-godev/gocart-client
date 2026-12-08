@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { useSelector } from 'react-redux'
 import Loading from '@/components/Loading'
 import { graphqlRequest } from '@/lib/apiClient'
-import { LIST_MY_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
+import { GET_STORE_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
 import { useStore } from '@/components/store/StoreLayout'
@@ -38,11 +38,18 @@ import {
 
 const ORDER_STATUS_OPTIONS = [
     { value: 'CREATED', label: 'Order Placed', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+    { value: 'PENDING_PAYMENT', label: 'Pending Payment', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+    { value: 'PAID', label: 'Paid', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     { value: 'CONFIRMED', label: 'Confirmed', color: 'bg-amber-50 text-amber-700 border-amber-200' },
     { value: 'PROCESSING', label: 'Processing', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
     { value: 'SHIPPED', label: 'Shipped', color: 'bg-purple-50 text-purple-700 border-purple-200' },
+    { value: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', color: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
     { value: 'DELIVERED', label: 'Delivered', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     { value: 'CANCELLED', label: 'Cancelled', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+    { value: 'PAYMENT_FAILED', label: 'Payment Failed', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+    { value: 'RETURN_REQUESTED', label: 'Return Requested', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+    { value: 'RETURNED', label: 'Returned', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+    { value: 'REFUNDED', label: 'Refunded', color: 'bg-teal-50 text-teal-700 border-teal-200' },
 ]
 
 function parseAddress(shippingAddress) {
@@ -85,13 +92,18 @@ function StoreOrdersContent() {
             if (!silent) setLoading(true)
             else setRefreshing(true)
 
-            const data = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 100, offset: 0 }).catch(() => null)
-            const list = data?.listMyOrders?.orders
+            if (!storeInfo?.id) {
+                setOrders([])
+                return
+            }
+            const data = await graphqlRequest(GET_STORE_ORDERS_QUERY, {
+                storeId: storeInfo.id,
+                limit: 100,
+                offset: 0,
+            }).catch(() => null)
+            const list = data?.storeOrders?.orders
             if (Array.isArray(list)) {
-                const storeOrders = storeInfo?.id
-                    ? list.filter(o => !o.storeId || String(o.storeId) === String(storeInfo.id))
-                    : list
-                setOrders(storeOrders)
+                setOrders(list)
             } else {
                 setOrders([])
             }
@@ -310,7 +322,7 @@ function StoreOrdersContent() {
             totalRevenue += amt
 
             const st = (o.orderStatus || o.status || 'CREATED').toUpperCase()
-            if (st === 'CREATED' || st === 'ORDER_PLACED' || st === 'CONFIRMED' || st === 'PROCESSING') {
+            if (st === 'CREATED' || st === 'ORDER_PLACED' || st === 'PENDING_PAYMENT' || st === 'PAID' || st === 'CONFIRMED' || st === 'PROCESSING') {
                 pendingDispatch++
             } else if (st === 'DELIVERED') {
                 completed++
@@ -332,13 +344,13 @@ function StoreOrdersContent() {
 
             // Tab filtering
             if (activeTab === 'PENDING') {
-                if (st !== 'CREATED' && st !== 'ORDER_PLACED' && st !== 'CONFIRMED' && st !== 'PROCESSING') return false
+                if (st !== 'CREATED' && st !== 'ORDER_PLACED' && st !== 'PENDING_PAYMENT' && st !== 'PAID' && st !== 'CONFIRMED' && st !== 'PROCESSING') return false
             } else if (activeTab === 'SHIPPED') {
-                if (st !== 'SHIPPED') return false
+                if (st !== 'SHIPPED' && st !== 'OUT_FOR_DELIVERY') return false
             } else if (activeTab === 'DELIVERED') {
                 if (st !== 'DELIVERED') return false
             } else if (activeTab === 'CANCELLED') {
-                if (st !== 'CANCELLED') return false
+                if (st !== 'CANCELLED' && st !== 'PAYMENT_FAILED') return false
             }
 
             // Search query filtering
