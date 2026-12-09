@@ -588,9 +588,10 @@ const ProductDescription = ({ product }) => {
                                     ? cachedStock.availableQuantity
                                     : (typeof product?.stock === 'number' ? product.stock : variantStock)
                                 const isOos = statusUpper === 'OUT_OF_STOCK' || product?.inStock === false || (effQty !== null && effQty <= 0)
+                                const isChecking = !isOos && !cachedStock && effQty === null
                                 return (
-                                    <dd className={`font-semibold ${isOos ? 'text-rose-600' : 'text-emerald-700'}`}>
-                                        {isOos ? 'Out of Stock' : 'In Stock'}
+                                    <dd className={`font-semibold ${isChecking ? 'text-slate-400 animate-pulse' : isOos ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                        {isChecking ? 'Checking...' : isOos ? 'Out of Stock' : 'In Stock'}
                                     </dd>
                                 )
                             })()}

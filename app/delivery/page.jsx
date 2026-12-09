@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import {
     Truck,
@@ -21,7 +21,10 @@ import {
     SlidersHorizontal,
     AlertTriangle,
     Layers,
-    Activity
+    Activity,
+    Copy,
+    Check,
+    X
 } from 'lucide-react'
 import { useDelivery } from '@/components/delivery/DeliveryLayout'
 import { graphqlRequest } from '@/lib/apiClient'
@@ -36,6 +39,17 @@ import GstinModal from '@/components/delivery/GstinModal'
 import { parseShippingAddress } from '@/lib/formatAddress'
 import toast from 'react-hot-toast'
 
+const DEFAULT_COL_WIDTHS = {
+    orderId: 185,
+    trackingNumber: 205,
+    partner: 210,
+    contact: 140,
+    status: 145,
+    action: 115,
+}
+
+const MIN_COL_WIDTH = 95
+
 export default function DeliveryDashboardPage() {
     const { profile, warehouses, refetchProfile, refetchWarehouses } = useDelivery()
 
@@ -44,12 +58,82 @@ export default function DeliveryDashboardPage() {
     const [searchQuery, setSearchQuery] = useState('')
     const [searchType, setSearchType] = useState('orderId')
     const [activeDelivery, setActiveDelivery] = useState(null)
+    const [managedDelivery, setManagedDelivery] = useState(null)
+    const [updatingManagedId, setUpdatingManagedId] = useState(null)
+    const [copiedOrderId, setCopiedOrderId] = useState(null)
     const [isSearching, setIsSearching] = useState(false)
     const [returnsCount, setReturnsCount] = useState(0)
     const [deliveriesList, setDeliveriesList] = useState([])
     const [deliveriesTotal, setDeliveriesTotal] = useState(0)
     const [loadingDeliveries, setLoadingDeliveries] = useState(true)
     const [statusFilter, setStatusFilter] = useState('ALL')
+    const [colWidths, setColWidths] = useState(DEFAULT_COL_WIDTHS)
+    const resizingRef = useRef(null)
+
+    useEffect(() => {
+        try {
+            const saved = localStorage.getItem('gocart_delivery_table_cols')
+            if (saved) {
+                const parsed = JSON.parse(saved)
+                setColWidths((prev) => ({ ...prev, ...parsed }))
+            }
+        } catch {}
+    }, [])
+
+    const startColumnResize = useCallback((colKey, e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        const startX = e.clientX
+        const startWidth = colWidths[colKey] || DEFAULT_COL_WIDTHS[colKey]
+        resizingRef.current = { colKey, startX, startWidth }
+
+        const onPointerMove = (moveEvt) => {
+            if (!resizingRef.current) return
+            const delta = moveEvt.clientX - resizingRef.current.startX
+            const nextWidth = Math.max(MIN_COL_WIDTH, Math.min(520, resizingRef.current.startWidth + delta))
+            setColWidths((prev) => {
+                const updated = { ...prev, [resizingRef.current.colKey]: nextWidth }
+                try {
+                    localStorage.setItem('gocart_delivery_table_cols', JSON.stringify(updated))
+                } catch {}
+                return updated
+            })
+        }
+
+        const onPointerUp = () => {
+            resizingRef.current = null
+            window.removeEventListener('pointermove', onPointerMove)
+            window.removeEventListener('pointerup', onPointerUp)
+        }
+
+        window.addEventListener('pointermove', onPointerMove)
+        window.addEventListener('pointerup', onPointerUp)
+    }, [colWidths])
+
+    const handleResetColumns = () => {
+        setColWidths(DEFAULT_COL_WIDTHS)
+        try {
+            localStorage.removeItem('gocart_delivery_table_cols')
+        } catch {}
+    }
+
+    const handleCopyText = async (text, label = 'Order ID', e) => {
+        if (e) {
+            e.preventDefault()
+            e.stopPropagation()
+        }
+        if (!text) return
+        try {
+            await navigator.clipboard.writeText(String(text))
+            setCopiedOrderId(String(text))
+            toast.success(`${label} copied!`)
+            setTimeout(() => {
+                setCopiedOrderId((prev) => (prev === String(text) ? null : prev))
+            }, 2000)
+        } catch {
+            toast.error('Could not copy to clipboard')
+        }
+    }
 
     const fetchDeliveries = async (status = statusFilter) => {
         setLoadingDeliveries(true)
@@ -128,22 +212,34 @@ export default function DeliveryDashboardPage() {
         }
     }
 
-    const handleQuickAdvance = async (nextStatus) => {
-        if (!activeDelivery?.id) return
-        const toastId = toast.loading(`Advancing shipment to ${nextStatus.replace('_', ' ')}...`)
+    const handleQuickAdvance = async (nextStatus, targetDelivery = activeDelivery) => {
+        if (!targetDelivery?.id) return
+        const toastId = toast.loading(`Advancing shipment to ${nextStatus.replace(/_/g, ' ')}...`)
+        setUpdatingManagedId(targetDelivery.id)
 
         try {
             const res = await graphqlRequest(UPDATE_DELIVERY_STATUS_MUTATION, {
-                id: activeDelivery.id,
+                id: targetDelivery.id,
                 status: nextStatus,
                 location: 'Hub Checkpoint'
             })
             if (res?.updateDeliveryStatus) {
-                setActiveDelivery(res.updateDeliveryStatus)
-                toast.success(`Shipment updated to ${nextStatus.replace('_', ' ')}!`, { id: toastId })
+                const updated = res.updateDeliveryStatus
+                if (activeDelivery?.id === updated.id) {
+                    setActiveDelivery(updated)
+                }
+                if (managedDelivery?.id === updated.id) {
+                    setManagedDelivery(updated)
+                }
+                setDeliveriesList((prev) =>
+                    prev.map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+                )
+                toast.success(`Shipment updated to ${nextStatus.replace(/_/g, ' ')}!`, { id: toastId })
             }
         } catch (err) {
             toast.error(err.message || 'Status update failed', { id: toastId })
+        } finally {
+            setUpdatingManagedId(null)
         }
     }
 
@@ -485,43 +581,114 @@ export default function DeliveryDashboardPage() {
                 ) : deliveriesList.length === 0 ? (
                     <p className="text-xs text-slate-400 py-8 text-center">No deliveries found for this filter.</p>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold">
-                                <tr>
-                                    <th className="px-4 py-3">Order ID</th>
-                                    <th className="px-4 py-3">Tracking #</th>
-                                    <th className="px-4 py-3">Partner</th>
-                                    <th className="px-4 py-3">Contact</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3 text-right">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {deliveriesList.map((del) => (
-                                    <tr key={del.id} className="hover:bg-slate-50/80 transition">
-                                        <td className="px-4 py-3 font-mono font-bold text-slate-800">{del.orderId?.slice(0, 10)}...</td>
-                                        <td className="px-4 py-3 font-mono text-slate-600">{del.trackingNumber || 'Pending'}</td>
-                                        <td className="px-4 py-3 font-semibold text-slate-700">{del.deliveryPartner}</td>
-                                        <td className="px-4 py-3 text-slate-500">{del.contactNumber || '-'}</td>
-                                        <td className="px-4 py-3">
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                                {del.status}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={() => setActiveDelivery(del)}
-                                                className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px] cursor-pointer"
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-end">
+                            <button
+                                type="button"
+                                onClick={handleResetColumns}
+                                className="text-[11px] font-medium text-slate-400 hover:text-slate-700 transition cursor-pointer"
+                            >
+                                Reset column widths
+                            </button>
+                        </div>
+                        <div className="overflow-x-auto rounded-2xl border border-slate-200/80">
+                            <table className="w-full table-fixed text-left text-xs border-collapse">
+                                <colgroup>
+                                    <col style={{ width: `${colWidths.orderId}px` }} />
+                                    <col style={{ width: `${colWidths.trackingNumber}px` }} />
+                                    <col style={{ width: `${colWidths.partner}px` }} />
+                                    <col style={{ width: `${colWidths.contact}px` }} />
+                                    <col style={{ width: `${colWidths.status}px` }} />
+                                    <col style={{ width: `${colWidths.action}px` }} />
+                                </colgroup>
+                                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold select-none">
+                                    <tr>
+                                        {[
+                                            { key: 'orderId', label: 'Order ID' },
+                                            { key: 'trackingNumber', label: 'Tracking #' },
+                                            { key: 'partner', label: 'Partner' },
+                                            { key: 'contact', label: 'Contact' },
+                                            { key: 'status', label: 'Status' },
+                                            { key: 'action', label: 'Action', alignRight: true },
+                                        ].map((col, idx, arr) => (
+                                            <th
+                                                key={col.key}
+                                                className={`relative px-4 py-3 truncate ${col.alignRight ? 'text-right' : ''}`}
                                             >
-                                                Manage
-                                            </button>
-                                        </td>
+                                                <span>{col.label}</span>
+                                                {idx < arr.length - 1 && (
+                                                    <span
+                                                        onPointerDown={(e) => startColumnResize(col.key, e)}
+                                                        title="Drag to resize column"
+                                                        className="absolute top-0 right-0 h-full w-2 cursor-col-resize group/resizer flex items-center justify-center"
+                                                    >
+                                                        <span className="h-4 w-0.5 rounded-full bg-slate-200 group-hover/resizer:bg-amber-500 group-hover/resizer:h-6 transition-all" />
+                                                    </span>
+                                                )}
+                                            </th>
+                                        ))}
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {deliveriesList.map((del) => {
+                                        const isCopied = copiedOrderId === String(del.orderId)
+                                        return (
+                                            <tr
+                                                key={del.id}
+                                                onClick={() => setManagedDelivery(del)}
+                                                className="hover:bg-slate-50/80 transition cursor-pointer"
+                                            >
+                                                <td className="px-4 py-3 font-mono font-bold text-slate-800">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span className="truncate" title={del.orderId}>
+                                                            {del.orderId || '-'}
+                                                        </span>
+                                                        {del.orderId && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => handleCopyText(del.orderId, 'Order ID', e)}
+                                                                title="Copy full Order ID"
+                                                                className={`p-1 rounded-md border shrink-0 transition cursor-pointer ${
+                                                                    isCopied
+                                                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                                                                        : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700 hover:border-slate-300'
+                                                                }`}
+                                                            >
+                                                                {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-slate-600 truncate" title={del.trackingNumber || 'Pending'}>
+                                                    {del.trackingNumber || 'Pending'}
+                                                </td>
+                                                <td className="px-4 py-3 font-semibold text-slate-700 truncate" title={del.deliveryPartner}>
+                                                    {del.deliveryPartner}
+                                                </td>
+                                                <td className="px-4 py-3 text-slate-500 truncate">{del.contactNumber || '-'}</td>
+                                                <td className="px-4 py-3">
+                                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 truncate max-w-full">
+                                                        {del.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            setManagedDelivery(del)
+                                                        }}
+                                                        className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-amber-600 text-white font-semibold text-[11px] transition cursor-pointer"
+                                                    >
+                                                        Manage
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        )
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 )}
             </div>
@@ -576,6 +743,145 @@ export default function DeliveryDashboardPage() {
                     </p>
                 </Link>
             </div>
+
+            {/* Manage Assigned Delivery Modal */}
+            {managedDelivery && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+                    onClick={() => setManagedDelivery(null)}
+                >
+                    <div
+                        className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 rounded-xl bg-amber-100 text-amber-700">
+                                    <Package size={18} />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">Manage Shipment</h3>
+                                    <p className="text-[11px] text-slate-500">Inspect details or advance delivery stage</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setManagedDelivery(null)}
+                                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
+                                aria-label="Close modal"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div className="p-6 space-y-4 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Order ID</span>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-mono font-bold text-slate-800 truncate" title={managedDelivery.orderId}>
+                                            {managedDelivery.orderId || '-'}
+                                        </span>
+                                        {managedDelivery.orderId && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleCopyText(managedDelivery.orderId, 'Order ID', e)}
+                                                className="p-1 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-slate-800 shrink-0 cursor-pointer"
+                                                title="Copy Order ID"
+                                            >
+                                                {copiedOrderId === String(managedDelivery.orderId) ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tracking #</span>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-mono font-semibold text-slate-700 truncate">
+                                            {managedDelivery.trackingNumber || 'Pending'}
+                                        </span>
+                                        {managedDelivery.trackingNumber && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleCopyText(managedDelivery.trackingNumber, 'Tracking #', e)}
+                                                className="p-1 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-slate-800 shrink-0 cursor-pointer"
+                                                title="Copy Tracking Number"
+                                            >
+                                                {copiedOrderId === String(managedDelivery.trackingNumber) ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="font-semibold text-slate-700">{managedDelivery.deliveryPartner || 'Logistics Partner'}</span>
+                                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
+                                        {managedDelivery.status}
+                                    </span>
+                                </div>
+                                <p className="text-slate-600">
+                                    <strong>Contact:</strong> {managedDelivery.contactNumber || '-'}
+                                </p>
+                                <p className="text-slate-600">
+                                    <strong>Destination:</strong> {parseShippingAddress(managedDelivery.shippingAddress)?.formatted || 'Address on file'}
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                {managedDelivery.status === 'CREATED' && (
+                                    <button
+                                        type="button"
+                                        disabled={updatingManagedId === managedDelivery.id}
+                                        onClick={() => handleQuickAdvance('PICKED_UP', managedDelivery)}
+                                        className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl hover:bg-blue-700 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        Mark Picked Up
+                                    </button>
+                                )}
+                                {managedDelivery.status === 'PICKED_UP' && (
+                                    <button
+                                        type="button"
+                                        disabled={updatingManagedId === managedDelivery.id}
+                                        onClick={() => handleQuickAdvance('IN_TRANSIT', managedDelivery)}
+                                        className="px-4 py-2 bg-amber-600 text-white font-bold text-xs rounded-xl hover:bg-amber-700 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        Mark In Transit
+                                    </button>
+                                )}
+                                {managedDelivery.status === 'IN_TRANSIT' && (
+                                    <button
+                                        type="button"
+                                        disabled={updatingManagedId === managedDelivery.id}
+                                        onClick={() => handleQuickAdvance('OUT_FOR_DELIVERY', managedDelivery)}
+                                        className="px-4 py-2 bg-indigo-600 text-white font-bold text-xs rounded-xl hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        Mark Out for Delivery
+                                    </button>
+                                )}
+                                {managedDelivery.status === 'OUT_FOR_DELIVERY' && (
+                                    <button
+                                        type="button"
+                                        disabled={updatingManagedId === managedDelivery.id}
+                                        onClick={() => handleQuickAdvance('DELIVERED', managedDelivery)}
+                                        className="px-4 py-2 bg-emerald-600 text-white font-bold text-xs rounded-xl hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                                    >
+                                        Confirm Delivered
+                                    </button>
+                                )}
+                                <Link
+                                    href="/delivery/dispatch"
+                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition"
+                                >
+                                    Full Dispatch Details &rarr;
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* GSTIN Registration Modal */}
             <GstinModal

@@ -9,6 +9,7 @@ import Image from "next/image"
 import Counter from "./Counter"
 import ExchangeModal from "./ExchangeModal"
 import ReportProductModal from "./ReportProductModal"
+import Loading from "./Loading"
 import { promptLoginModal } from "./AuthModalContext"
 import { triggerCartPopup } from "./CartAddedPopup"
 import { useDispatch, useSelector } from "react-redux"
@@ -18,7 +19,7 @@ import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { graphqlRequest } from "@/lib/apiClient"
 import { ADD_TO_CART_MUTATION } from "@/lib/graphql/cart"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
-import { GET_STOCK_QUERY, GET_INVENTORY_QUERY } from "@/lib/graphql/inventory"
+import { GET_STOCK_QUERY } from "@/lib/graphql/inventory"
 import { GET_LOCATION_BY_PINCODE_QUERY } from "@/lib/graphql/address"
 import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 
@@ -113,28 +114,19 @@ const ProductDetails = ({ product }) => {
             })
             .catch(() => {})
 
-        // Query authoritative real-time stock without racing product-level GET_STOCK_QUERY against variant GET_INVENTORY_QUERY
+        // Query authoritative real-time stock (variant-aware public stock query for guests & customers)
         if (!cachedStock) setStockLoading(true)
-        const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('token'))
-        const invVars = selectedVariant?.id
-            ? { productId: String(productId), variantId: String(selectedVariant.id) }
+        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
+        const stockVars = variantId
+            ? { productId: String(productId), variantId }
             : { productId: String(productId) }
 
         ;(async () => {
             try {
-                if (hasToken) {
-                    const invRes = await graphqlRequest(GET_INVENTORY_QUERY, invVars).catch(() => null)
-                    const inv = invRes?.inventory
-                    if (inv && typeof inv.availableQuantity === 'number') {
-                        setCachedStock(productId, selectedVariant?.id || null, inv)
-                        if (!cancelled) setLiveStock(inv)
-                        return
-                    }
-                }
-                const stockRes = await graphqlRequest(GET_STOCK_QUERY, { productId: String(productId) }).catch(() => null)
+                const stockRes = await graphqlRequest(GET_STOCK_QUERY, stockVars).catch(() => null)
                 const st = stockRes?.stock
                 if (st && typeof st.availableQuantity === 'number') {
-                    setCachedStock(productId, null, st)
+                    setCachedStock(productId, variantId || null, st)
                     if (!cancelled) setLiveStock(st)
                 }
             } finally {
@@ -223,6 +215,17 @@ const ProductDetails = ({ product }) => {
         router.push('/cart')
     }
 
+    const isCheckingStock = stockLoading && liveStock === null && statusUpper !== 'OUT_OF_STOCK' && product?.inStock !== false
+    if (isCheckingStock) {
+        return (
+            <Loading
+                variant="product"
+                title="Checking Product Availability"
+                subtitle="Verifying live merchant stock, variants & pricing..."
+            />
+        )
+    }
+
     return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             {/* Gallery Images */}
@@ -306,7 +309,12 @@ const ProductDetails = ({ product }) => {
                             {product.category}
                         </span>
                     )}
-                    {isOutOfStock ? (
+                    {stockLoading && liveStock === null && statusUpper !== 'OUT_OF_STOCK' && product?.inStock !== false ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200 animate-pulse">
+                            <Loader2 size={12} className="animate-spin text-slate-400" />
+                            Checking availability...
+                        </span>
+                    ) : isOutOfStock ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
                             <span className="size-1.5 rounded-full bg-rose-600" />
                             Out of Stock
@@ -411,32 +419,45 @@ const ProductDetails = ({ product }) => {
                             <Counter productId={productId} />
                         </div>
                     )}
-                    <button
-                        type="button"
-                        disabled={isOutOfStock}
-                        onClick={() => {
-                            if (isOutOfStock) return
-                            !cart[productId] ? addToCartHandler() : router.push('/cart')
-                        }}
-                        className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl transition shadow-sm ${
-                            isOutOfStock
-                                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                                : 'bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] cursor-pointer'
-                        }`}
-                    >
-                        <ShoppingBag size={16} />
-                        <span>{isOutOfStock ? 'Out of Stock' : !cart[productId] ? 'Add to Cart' : 'View in Cart'}</span>
-                    </button>
-
-                    {!isOutOfStock && (
+                    {stockLoading && liveStock === null && statusUpper !== 'OUT_OF_STOCK' && product?.inStock !== false ? (
                         <button
                             type="button"
-                            onClick={handleBuyNow}
-                            className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition active:scale-[0.99] cursor-pointer"
+                            disabled
+                            className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-xl bg-slate-100 text-slate-500 border border-slate-200 cursor-wait animate-pulse"
                         >
-                            <Zap size={16} />
-                            <span>Buy Now</span>
+                            <Loader2 size={16} className="animate-spin text-slate-400" />
+                            <span>Checking availability...</span>
                         </button>
+                    ) : (
+                        <>
+                            <button
+                                type="button"
+                                disabled={isOutOfStock}
+                                onClick={() => {
+                                    if (isOutOfStock) return
+                                    !cart[productId] ? addToCartHandler() : router.push('/cart')
+                                }}
+                                className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl transition shadow-sm ${
+                                    isOutOfStock
+                                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                        : 'bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] cursor-pointer'
+                                }`}
+                            >
+                                <ShoppingBag size={16} />
+                                <span>{isOutOfStock ? 'Out of Stock' : !cart[productId] ? 'Add to Cart' : 'View in Cart'}</span>
+                            </button>
+
+                            {!isOutOfStock && (
+                                <button
+                                    type="button"
+                                    onClick={handleBuyNow}
+                                    className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition active:scale-[0.99] cursor-pointer"
+                                >
+                                    <Zap size={16} />
+                                    <span>Buy Now</span>
+                                </button>
+                            )}
+                        </>
                     )}
                 </div>
 

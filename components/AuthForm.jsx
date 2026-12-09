@@ -38,6 +38,8 @@ import {
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { getGoogleOAuthURL } from '@/lib/googleAuth'
 import { getFacebookOAuthURL } from '@/lib/facebookAuth'
+import NoAccountPrompt from '@/components/NoAccountPrompt'
+import { isAccountNotFoundError } from '@/lib/authHelpers'
 
 const ROLE_CONFIGS = {
     USER: {
@@ -109,7 +111,8 @@ function AuthFormInner({
     const config = ROLE_CONFIGS[role] || ROLE_CONFIGS.USER
     const BadgeIcon = config.badgeIcon
 
-    const [authMode, setAuthMode] = useState('login') // 'login' | 'register' | 'forgot' | 'reset-password' | 'verify-email'
+    const [authMode, setAuthMode] = useState('login') // 'login' | 'register' | 'confirm-signup' | 'forgot' | 'reset-password' | 'verify-email'
+    const [prefilledFromLogin, setPrefilledFromLogin] = useState(false)
     const [currentRole, setCurrentRole] = useState(role)
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -388,6 +391,12 @@ function AuthFormInner({
         } catch (err) {
             const errorMsg = err.message || 'Authentication failed'
 
+            // Intercept "account not found" errors during login and invite user to sign up with current details
+            if (authMode === 'login' && isAccountNotFoundError(errorMsg)) {
+                setAuthMode('confirm-signup')
+                return
+            }
+
             // Intercept unverified email errors and smoothly switch to OTP verification flow
             if (
                 errorMsg.toLowerCase().includes('not verified') ||
@@ -403,6 +412,31 @@ function AuthFormInner({
         } finally {
             setLoading(false)
         }
+    }
+
+    const handleConfirmSignUpFromPrompt = () => {
+        setFormData((prev) => ({
+            ...prev,
+            confirmPassword: prev.password,
+        }))
+        setPrefilledFromLogin(true)
+        setAuthMode('register')
+    }
+
+    const handleGoBackToLogin = () => {
+        setPrefilledFromLogin(false)
+        setAuthMode('login')
+    }
+
+    const handleTryDifferentEmail = () => {
+        setPrefilledFromLogin(false)
+        setFormData((prev) => ({
+            ...prev,
+            email: '',
+            password: '',
+            confirmPassword: '',
+        }))
+        setAuthMode('login')
     }
 
     // Handles resending the reset password OTP
@@ -535,11 +569,14 @@ function AuthFormInner({
                             <h2 className="text-2xl sm:text-3xl font-bold leading-snug">
                                 {authMode === 'login' && activeConfig.loginHeading}
                                 {authMode === 'register' && activeConfig.registerHeading}
+                                {authMode === 'confirm-signup' && `Start your ${activeConfig.label.toLowerCase()} journey with GoCart.`}
                                 {authMode === 'verify-email' && (activeConfig.verifyHeading || 'Verify your email to continue.')}
                                 {authMode === 'forgot' && 'Reset your password in seconds.'}
                             </h2>
                             <p className="text-sm text-slate-300 leading-relaxed">
-                                {authMode === 'verify-email'
+                                {authMode === 'confirm-signup'
+                                    ? "You're one step away from creating your account with the details you entered."
+                                    : authMode === 'verify-email'
                                     ? 'Check your inbox for your 6-digit verification code to activate your account.'
                                     : activeConfig.description}
                             </p>
@@ -571,9 +608,19 @@ function AuthFormInner({
                 <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center">
 
                     {/* ============================================================== */}
-                    {/* EMAIL VERIFICATION SCREEN                                      */}
+                    {/* NO ACCOUNT FOUND — CONFIRM SIGN UP SCREEN                      */}
                     {/* ============================================================== */}
-                    {authMode === 'verify-email' ? (
+                    {authMode === 'confirm-signup' ? (
+                        <NoAccountPrompt
+                            email={formData.email}
+                            hasPassword={Boolean(formData.password)}
+                            roleLabel={activeConfig.label}
+                            RoleIcon={BadgeIcon}
+                            onConfirmSignUp={handleConfirmSignUpFromPrompt}
+                            onGoBack={handleGoBackToLogin}
+                            onTryDifferentEmail={handleTryDifferentEmail}
+                        />
+                    ) : authMode === 'verify-email' ? (
                         <div className="space-y-6">
                             <div>
                                 <button
@@ -882,6 +929,25 @@ function AuthFormInner({
                                 </div>
                             )}
 
+                            {/* Pre-filled from Sign In Banner */}
+                            {authMode === 'register' && prefilledFromLogin && (
+                                <div className="mb-5 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50/60 to-green-50 border border-emerald-200/80 flex items-center justify-between gap-3 text-xs">
+                                    <div className="flex items-center gap-2.5 text-emerald-900">
+                                        <Sparkles size={16} className="text-emerald-600 shrink-0" />
+                                        <span>
+                                            Your email &amp; password are ready. Just add your name to finish creating your account!
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleGoBackToLogin}
+                                        className="shrink-0 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                                    >
+                                        Back
+                                    </button>
+                                </div>
+                            )}
+
                             {/* Main Form */}
                             <form onSubmit={handleSubmit} className="space-y-4">
 
@@ -1091,7 +1157,10 @@ function AuthFormInner({
                                         Already have an account?{' '}
                                         <button
                                             type="button"
-                                            onClick={() => setAuthMode('login')}
+                                            onClick={() => {
+                                                setPrefilledFromLogin(false)
+                                                setAuthMode('login')
+                                            }}
                                             className="font-semibold text-green-600 hover:text-green-700 hover:underline"
                                         >
                                             Sign in here
