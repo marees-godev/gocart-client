@@ -38,6 +38,7 @@ export default function StoreInventoryPage() {
     const { storeInfo } = useStore()
 
     const [loading, setLoading] = useState(true)
+    const [invLoading, setInvLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const [products, setProducts] = useState([])
     const [inventoryMap, setInventoryMap] = useState({}) // key: productId or `${productId}_${variantId}`
@@ -60,9 +61,11 @@ export default function StoreInventoryPage() {
     const fetchInventoryData = async () => {
         if (!storeInfo?.id) {
             setLoading(false)
+            setInvLoading(false)
             setRefreshing(false)
             return
         }
+        setInvLoading(true)
 
         try {
             // 1. Fetch store products
@@ -120,9 +123,8 @@ export default function StoreInventoryPage() {
             if (Object.keys(cachedInvMap).length > 0) {
                 setInventoryMap(prev => ({ ...prev, ...cachedInvMap }))
             }
-            setLoading(false)
 
-            // 2. Fetch all inventory records in parallel without blocking initial catalog render
+            // 2. Fetch all inventory records in parallel before revealing final stock statuses
             const results = await Promise.all(invTasks)
             const freshInvMap = {}
             for (const entry of results) {
@@ -138,6 +140,7 @@ export default function StoreInventoryPage() {
             toast.error("Failed to load store inventory")
         } finally {
             setLoading(false)
+            setInvLoading(false)
             setRefreshing(false)
         }
     }
@@ -577,7 +580,11 @@ export default function StoreInventoryPage() {
 
                                             {/* Status Badge */}
                                             <td className="px-4 py-3.5 text-center">
-                                                {!inv ? (
+                                                {!inv && invLoading ? (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 animate-pulse">
+                                                        Checking...
+                                                    </span>
+                                                ) : !inv ? (
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                                         Not Initialized
                                                     </span>

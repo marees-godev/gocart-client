@@ -20,7 +20,7 @@ import { useRouter } from 'next/navigation';
 import { graphqlRequest } from '@/lib/apiClient';
 import { GET_USER_ADDRESSES_QUERY } from '@/lib/graphql/address';
 import { CREATE_ORDER_MUTATION } from '@/lib/graphql/order';
-import { PROCESS_PAYMENT_MUTATION } from '@/lib/graphql/payment';
+import { PROCESS_PAYMENT_MUTATION, VERIFY_PAYMENT_MUTATION } from '@/lib/graphql/payment';
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery';
 import { VALIDATE_COUPON_QUERY } from '@/lib/graphql/store';
 import { CLEAR_CART_MUTATION } from '@/lib/graphql/cart';
@@ -368,6 +368,38 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     throw new Error('Unable to load Razorpay payment gateway. Please check your network connection.');
                 }
 
+                // 2a. Initialize authoritative payment & Razorpay order on backend
+                const initToastId = toast.loading('Initializing Razorpay payment...');
+                const initRes = await graphqlRequest(PROCESS_PAYMENT_MUTATION, {
+                    input: {
+                        orderId: createdOrder.id,
+                        paymentMethod: 'RAZORPAY',
+                        idempotencyKey: crypto.randomUUID(),
+                    }
+                });
+                toast.dismiss(initToastId);
+
+                const payInit = initRes?.processPayment;
+                if (!payInit) {
+                    throw new Error('Failed to initialize payment session');
+                }
+                if (payInit.status === 'FAILED') {
+                    throw new Error(payInit.failureReason || 'Payment initialization failed');
+                }
+                if (payInit.status === 'SUCCESS') {
+                    dispatch(clearCart());
+                    try {
+                        await graphqlRequest(CLEAR_CART_MUTATION, { userId: userId ? String(userId) : undefined });
+                    } catch {}
+                    toast.success('Payment verified! Order placed successfully.');
+                    if (onOrderComplete) {
+                        onOrderComplete({ status: 'success', order: createdOrder, ...orderSnapshot });
+                    } else {
+                        router.push('/orders');
+                    }
+                    return;
+                }
+
                 // Get Razorpay Key from environment or active test key
                 const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_Tl2mmKdW70Yml2';
 
@@ -381,10 +413,15 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 // Domestic Razorpay accounts require INR
                 const paymentCurrency = 'INR';
 
+                const gatewayOrderId = payInit.gatewayTransactionId && String(payInit.gatewayTransactionId).startsWith('order_')
+                    ? payInit.gatewayTransactionId
+                    : undefined;
+
                 const razorpayOptions = {
                     key: razorpayKey,
                     amount: authoritativeAmountSubunits,
                     currency: paymentCurrency,
+                    ...(gatewayOrderId ? { order_id: gatewayOrderId } : {}),
                     name: 'GoCart Marketplace',
                     description: `Order #${createdOrder.orderNumber || createdOrder.id.slice(0, 8)}`,
                     prefill: {
@@ -394,27 +431,29 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     },
                     notes: {
                         order_id: createdOrder.id,
+                        payment_id: payInit.id || '',
                         parent_order_id: createdOrder.parentOrderId || '',
                     },
                     theme: {
                         color: '#16a34a',
                     },
                     handler: async function (response) {
-                        const verifyToastId = toast.loading('Confirming Razorpay payment...');
+                        const verifyToastId = toast.loading('Verifying Razorpay payment...');
                         try {
-                            const paymentIdempotencyKey = response.razorpay_payment_id || crypto.randomUUID();
-
-                            const payRes = await graphqlRequest(PROCESS_PAYMENT_MUTATION, {
+                            const verifyRes = await graphqlRequest(VERIFY_PAYMENT_MUTATION, {
                                 input: {
+                                    paymentId: payInit.id || undefined,
                                     orderId: createdOrder.id,
-                                    paymentMethod: 'RAZORPAY',
-                                    idempotencyKey: paymentIdempotencyKey,
+                                    gatewayOrderId: response.razorpay_order_id || gatewayOrderId || undefined,
+                                    gatewayPaymentId: response.razorpay_payment_id,
+                                    gatewaySignature: response.razorpay_signature || '',
                                 }
                             });
 
                             toast.dismiss(verifyToastId);
 
-                            if (payRes?.processPayment?.status === 'SUCCESS' || payRes?.processPayment?.status === 'PENDING') {
+                            const verified = verifyRes?.verifyPayment;
+                            if (verified?.status === 'SUCCESS' || verified?.status === 'PENDING') {
                                 dispatch(clearCart());
                                 try {
                                     await graphqlRequest(CLEAR_CART_MUTATION, { userId: userId ? String(userId) : undefined });
@@ -430,7 +469,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                     router.push('/orders');
                                 }
                             } else {
-                                const errMsg = payRes?.processPayment?.failureReason || 'Payment processing failed';
+                                const errMsg = verified?.failureReason || 'Payment verification failed';
                                 toast.error(errMsg);
                                 onOrderComplete?.({
                                     status: 'error',
@@ -441,8 +480,8 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                             }
                         } catch (err) {
                             toast.dismiss(verifyToastId);
-                            console.error('Razorpay processPayment error:', err);
-                            const errMsg = err.message || 'Payment confirmation failed';
+                            console.error('Razorpay verifyPayment error:', err);
+                            const errMsg = err.message || 'Payment verification failed';
                             toast.error(errMsg);
                             onOrderComplete?.({
                                 status: 'error',

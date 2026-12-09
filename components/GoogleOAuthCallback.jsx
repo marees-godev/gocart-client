@@ -13,7 +13,7 @@ import {
 } from '@/lib/graphql/auth'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { getGoogleRedirectUri, getGoogleOAuthURL } from '@/lib/googleAuth'
-import { X, ShieldCheck, CheckCircle2, Loader2, ArrowRight } from 'lucide-react'
+import { X, ShieldCheck, CheckCircle2, Loader2, ArrowRight, UserPlus, Sparkles, ArrowLeft } from 'lucide-react'
 
 const STEPS = [
     'Verifying Google account',
@@ -248,15 +248,39 @@ export default function GoogleOAuthCallback() {
                 )}
 
                 {error ? (
-                    /* ── Error State ── */
+                    /* ── Error / No Account State ── */
                     <div className="flex flex-col items-center gap-4 pt-1">
-                        <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center">
-                            <X className="w-7 h-7 text-rose-500" />
-                        </div>
-                        <div>
-                            <h3 className="font-bold text-slate-800 text-base mb-1.5">Google Authentication</h3>
-                            <p className="text-xs text-slate-500 leading-relaxed max-w-xs">{error}</p>
-                        </div>
+                        {isNoAccountError ? (
+                            <>
+                                <div className="relative inline-flex items-center justify-center">
+                                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 text-white flex items-center justify-center shadow-lg shadow-emerald-600/25">
+                                        <UserPlus className="w-7 h-7" />
+                                    </div>
+                                    <span className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center shadow-sm border-2 border-white">
+                                        <Sparkles className="w-3 h-3" />
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2">
+                                        New to GoCart?
+                                    </span>
+                                    <h3 className="font-bold text-slate-800 text-base mb-1.5">Create Account with Google?</h3>
+                                    <p className="text-xs text-slate-500 leading-relaxed max-w-xs">
+                                        We couldn&apos;t find an existing <span className="font-semibold text-slate-700">{targetRoleState.replace('_', ' ')}</span> account for this Google profile. Would you like to create one now?
+                                    </p>
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center">
+                                    <X className="w-7 h-7 text-rose-500" />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-800 text-base mb-1.5">Google Authentication</h3>
+                                    <p className="text-xs text-slate-500 leading-relaxed max-w-xs">{error}</p>
+                                </div>
+                            </>
+                        )}
 
                         <div className="w-full space-y-2 pt-1">
                             {isNoAccountError ? (
@@ -266,9 +290,10 @@ export default function GoogleOAuthCallback() {
                                         const url = getGoogleOAuthURL({ role: targetRoleState, mode: 'register' })
                                         window.location.href = url
                                     }}
-                                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5"
+                                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-green-600 to-teal-600 hover:from-emerald-700 hover:via-green-700 hover:to-teal-700 text-white text-xs font-semibold shadow-md shadow-emerald-600/25 active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5"
                                 >
-                                    <span>Create Account with Google</span>
+                                    <UserPlus size={14} />
+                                    <span>Yes, Create Account with Google</span>
                                     <ArrowRight size={14} />
                                 </button>
                             ) : isAlreadyExistsError ? (
@@ -300,9 +325,10 @@ export default function GoogleOAuthCallback() {
                             <button
                                 type="button"
                                 onClick={dismiss}
-                                className="w-full py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 transition cursor-pointer"
+                                className="w-full py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 transition cursor-pointer flex items-center justify-center gap-1.5"
                             >
-                                Back to Sign In
+                                <ArrowLeft size={13} />
+                                <span>Back to Sign In</span>
                             </button>
                         </div>
                     </div>

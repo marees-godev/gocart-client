@@ -31,6 +31,8 @@ import {
 import { GET_ME_QUERY } from '@/lib/graphql/user';
 import { getGoogleOAuthURL } from '@/lib/googleAuth';
 import { getFacebookOAuthURL } from '@/lib/facebookAuth';
+import NoAccountPrompt from '@/components/NoAccountPrompt';
+import { isAccountNotFoundError } from '@/lib/authHelpers';
 import toast from 'react-hot-toast';
 
 const ROLE_OPTIONS = [
@@ -66,7 +68,8 @@ export default function LoginModal({
     const dispatch = useDispatch();
 
     const [mounted, setMounted] = useState(false);
-    const [mode, setMode] = useState('login'); // 'login' | 'register' | 'verify'
+    const [mode, setMode] = useState('login'); // 'login' | 'register' | 'confirm-signup' | 'verify'
+    const [prefilledFromLogin, setPrefilledFromLogin] = useState(false);
     const [selectedRole, setSelectedRole] = useState(initialRole || 'USER');
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
@@ -95,6 +98,8 @@ export default function LoginModal({
             setSelectedRole(initialRole || 'USER');
             setErrorMessage('');
             setLoading(false);
+            setPrefilledFromLogin(false);
+            setMode((prev) => (prev === 'confirm-signup' ? 'login' : prev));
         }
     }, [isOpen, initialRole]);
 
@@ -141,7 +146,36 @@ export default function LoginModal({
 
     const handleModeChange = (newMode) => {
         setMode(newMode);
+        if (newMode === 'login') setPrefilledFromLogin(false);
         if (errorMessage) setErrorMessage('');
+    };
+
+    const handleConfirmSignUpFromPrompt = () => {
+        setFormData((prev) => ({
+            ...prev,
+            confirmPassword: prev.password,
+        }));
+        setPrefilledFromLogin(true);
+        setErrorMessage('');
+        setMode('register');
+    };
+
+    const handleGoBackToLogin = () => {
+        setPrefilledFromLogin(false);
+        setErrorMessage('');
+        setMode('login');
+    };
+
+    const handleTryDifferentEmail = () => {
+        setPrefilledFromLogin(false);
+        setErrorMessage('');
+        setFormData((prev) => ({
+            ...prev,
+            email: '',
+            password: '',
+            confirmPassword: '',
+        }));
+        setMode('login');
     };
 
     const handleAuthSuccess = (authData) => {
@@ -242,7 +276,7 @@ export default function LoginModal({
                     throw new Error("Password must be at least 6 characters");
                 }
 
-                const res = await graphqlRequest(REGISTER_MUTATION, {
+                await graphqlRequest(REGISTER_MUTATION, {
                     input: {
                         firstName: formData.firstName.trim(),
                         lastName: formData.lastName.trim(),
@@ -252,13 +286,10 @@ export default function LoginModal({
                     }
                 });
 
-                if (res?.register?.token) {
-                    handleAuthSuccess(res.register);
-                } else {
-                    toast.success('Registration successful! Please check your email for the verification code.');
-                    setMode('verify');
-                    setResendCooldown(60);
-                }
+                toast.success('Registration successful! Please check your email for the verification code.');
+                setOtp('');
+                setMode('verify');
+                setResendCooldown(60);
             } else if (mode === 'verify') {
                 if (!otp || otp.trim().length === 0) {
                     throw new Error('Please enter the verification code');
@@ -271,7 +302,24 @@ export default function LoginModal({
                 });
 
                 if (res?.verifyEmail) {
-                    toast.success('Email verified successfully! Please sign in.');
+                    toast.success('Email verified successfully!');
+                    if (formData.password) {
+                        try {
+                            const loginRes = await graphqlRequest(LOGIN_MUTATION, {
+                                input: {
+                                    email: formData.email.trim(),
+                                    password: formData.password,
+                                    role: selectedRole,
+                                }
+                            });
+                            if (loginRes?.login) {
+                                handleAuthSuccess(loginRes.login);
+                                return;
+                            }
+                        } catch {
+                            // Fall back to login form if auto-login fails
+                        }
+                    }
                     setMode('login');
                 } else {
                     throw new Error('Verification failed. Please check the code.');
@@ -279,6 +327,11 @@ export default function LoginModal({
             }
         } catch (err) {
             const errorMsg = err.message || 'Authentication failed';
+            if (mode === 'login' && isAccountNotFoundError(errorMsg)) {
+                setErrorMessage('');
+                setMode('confirm-signup');
+                return;
+            }
             if (errorMsg.toLowerCase().includes('not verified') || errorMsg.toLowerCase().includes('verify your email')) {
                 toast('Please verify your email address to continue.', { icon: '📧' });
                 setMode('verify');
@@ -361,11 +414,17 @@ export default function LoginModal({
                         </div>
                         <div>
                             <h3 className="text-base font-bold text-slate-800">
-                                {mode === 'verify' ? 'Verify Email' : title}
+                                {mode === 'verify'
+                                    ? 'Verify Email'
+                                    : mode === 'confirm-signup'
+                                    ? 'Create New Account?'
+                                    : title}
                             </h3>
                             <p className="text-xs text-slate-400">
-                                {mode === 'verify' 
+                                {mode === 'verify'
                                     ? `Enter the code sent to ${formData.email}`
+                                    : mode === 'confirm-signup'
+                                    ? 'No account found with these details'
                                     : activeRoleConfig.subtitle}
                             </p>
                         </div>
@@ -421,7 +480,7 @@ export default function LoginModal({
                     )}
 
                     {/* Role Chooser Tabs (Customer / Merchant / Delivery Partner) */}
-                    {mode !== 'verify' && (
+                    {mode !== 'verify' && mode !== 'confirm-signup' && (
                         <div className="px-6 pt-4 pb-1">
                             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                                 Choose Role
@@ -450,8 +509,8 @@ export default function LoginModal({
                         </div>
                     )}
 
-                    {/* Mode Selector Tabs (only shown if not in OTP verification) */}
-                    {mode !== 'verify' && (
+                    {/* Mode Selector Tabs (only shown if not in OTP verification or confirm-signup) */}
+                    {mode !== 'verify' && mode !== 'confirm-signup' && (
                         <div className="flex px-6 pt-3 border-b border-slate-100 bg-slate-50/50">
                             <button
                                 type="button"
@@ -478,8 +537,37 @@ export default function LoginModal({
                         </div>
                     )}
 
-                    {/* Form Body */}
+                    {/* Body: Confirm Sign Up Prompt OR Form */}
+                    {mode === 'confirm-signup' ? (
+                        <div className="p-6">
+                            <NoAccountPrompt
+                                compact
+                                email={formData.email}
+                                hasPassword={Boolean(formData.password)}
+                                roleLabel={activeRoleConfig.label}
+                                RoleIcon={activeRoleConfig.icon}
+                                onConfirmSignUp={handleConfirmSignUpFromPrompt}
+                                onGoBack={handleGoBackToLogin}
+                                onTryDifferentEmail={handleTryDifferentEmail}
+                            />
+                        </div>
+                    ) : (
                     <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                        {mode === 'register' && prefilledFromLogin && (
+                            <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/60 to-green-50 border border-emerald-200/80 flex items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-2 text-emerald-900">
+                                    <Sparkles size={14} className="text-emerald-600 shrink-0" />
+                                    <span>Email &amp; password pre-filled. Add your name to continue!</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleGoBackToLogin}
+                                    className="shrink-0 font-semibold text-emerald-700 hover:underline cursor-pointer"
+                                >
+                                    Back
+                                </button>
+                            </div>
+                        )}
                         {mode === 'verify' ? (
                             <div className="space-y-4">
                                 <div>
@@ -671,6 +759,7 @@ export default function LoginModal({
                             </>
                         )}
                     </form>
+                    )}
                 </div>
 
                 {/* Footer: Prominent option to continue browsing as guest */}

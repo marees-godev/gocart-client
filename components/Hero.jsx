@@ -99,22 +99,22 @@ const Hero = () => {
                                 </span>
                             </div>
 
-                            {/* Pricing & CTA Row */}
-                            <div className='flex items-center gap-4 pt-1 flex-wrap'>
-                                <div className='pr-3 border-r border-white/15'>
-                                    <span className='text-[10px] uppercase tracking-wider text-slate-400 font-semibold block'>
-                                        Starts from
-                                    </span>
-                                    <div className='flex items-baseline gap-2 mt-0.5'>
-                                        <span className='text-2xl sm:text-3xl font-extrabold text-white'>
+                            {/* Pricing & CTA Stack */}
+                            <div className='space-y-3 pt-1'>
+                                <div className='inline-flex items-center gap-3 bg-white/5 border border-white/10 rounded-2xl px-3.5 py-2'>
+                                    <div className='flex items-baseline gap-2'>
+                                        <span className='text-[10px] uppercase tracking-wider text-slate-400 font-semibold'>
+                                            Starts from
+                                        </span>
+                                        <span className='text-2xl font-extrabold text-white leading-none'>
                                             {minPrice !== null ? formatPrice(minPrice) : formatPrice(80)}
                                         </span>
-                                        {maxDiscount ? (
-                                            <span className='text-[11px] font-bold text-green-300 bg-green-500/20 border border-green-500/30 px-2 py-0.5 rounded-full whitespace-nowrap'>
-                                                Up to {maxDiscount}% OFF
-                                            </span>
-                                        ) : null}
                                     </div>
+                                    {maxDiscount ? (
+                                        <span className='text-[11px] font-bold text-green-300 bg-green-500/20 border border-green-500/30 px-2.5 py-0.5 rounded-full whitespace-nowrap'>
+                                            Up to {maxDiscount}% OFF
+                                        </span>
+                                    ) : null}
                                 </div>
 
                                 <div className='flex items-center gap-2.5 flex-wrap'>
@@ -126,9 +126,11 @@ const Hero = () => {
                                     </Link>
                                     <Link
                                         href='/best-selling'
-                                        className='inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 font-semibold text-sm py-3 px-4 rounded-2xl shadow-xs transition active:scale-95'
+                                        className='inline-flex items-center gap-2 bg-gradient-to-r from-orange-600/25 to-amber-500/20 hover:from-orange-600/40 hover:to-amber-500/35 text-orange-100 hover:text-white border border-orange-500/50 hover:border-orange-400 backdrop-blur-md font-semibold text-sm py-3 px-5 rounded-2xl shadow-sm shadow-orange-950/40 transition-all active:scale-95 group/best'
                                     >
-                                        Best Sellers
+                                        <Flame size={15} className='text-orange-400 fill-orange-400/30 group-hover/best:scale-110 transition-transform' />
+                                        <span>Best Sellers</span>
+                                        <ChevronRight size={15} className='text-orange-400 group-hover/best:translate-x-0.5 transition-transform' />
                                     </Link>
                                 </div>
                             </div>
