@@ -19,7 +19,8 @@ import {
     Clock,
     Lock,
     ShieldCheck,
-    Layers
+    Layers,
+    Download
 } from "lucide-react"
 import Loading from "@/components/Loading"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -83,8 +84,11 @@ export default function StoreInventoryPage() {
             const cachedInvMap = {}
             const invTasks = []
             for (const prod of activeProducts) {
-                if (Array.isArray(prod.variants) && prod.variants.length > 0) {
-                    for (const variant of prod.variants) {
+                const activeVars = Array.isArray(prod.variants)
+                    ? prod.variants.filter(v => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
+                    : []
+                if (activeVars.length > 0) {
+                    for (const variant of activeVars) {
                         const key = `${prod.id}_${variant.id}`
                         const cached = getCachedStock(prod.id, variant.id)
                         if (cached) cachedInvMap[key] = cached
@@ -278,10 +282,13 @@ export default function StoreInventoryPage() {
     const allInventoryRows = useMemo(() => {
         const rows = []
         for (const prod of products) {
-            const hasVariants = Array.isArray(prod.variants) && prod.variants.length > 0
+            const activeVars = Array.isArray(prod.variants)
+                ? prod.variants.filter(v => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
+                : []
+            const hasVariants = activeVars.length > 0
 
             if (hasVariants) {
-                for (const variant of prod.variants) {
+                for (const variant of activeVars) {
                     const key = `${prod.id}_${variant.id}`
                     const inv = inventoryMap[key] || null
                     rows.push({
@@ -398,7 +405,34 @@ export default function StoreInventoryPage() {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const rows = [
+                                ['SKU', 'Product / Variant', 'Available', 'Reserved', 'Threshold'],
+                                ...filteredRows.map(r => [
+                                    `"${String(r.sku || '').replace(/"/g, '""')}"`,
+                                    `"${String(r.name || '').replace(/"/g, '""')}"`,
+                                    r.inv ? (r.inv.availableQuantity ?? 0) : 'Uninitialized',
+                                    r.inv ? (r.inv.reservedQuantity ?? 0) : 0,
+                                    r.inv ? (r.inv.lowStockThreshold ?? 5) : 5,
+                                ])
+                            ]
+                            const csv = rows.map(r => r.join(',')).join('\n')
+                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+                            const url = URL.createObjectURL(blob)
+                            const a = document.createElement('a')
+                            a.href = url
+                            a.download = `store-inventory-${new Date().toISOString().slice(0, 10)}.csv`
+                            a.click()
+                            URL.revokeObjectURL(url)
+                            toast.success('Inventory CSV exported!')
+                        }}
+                        className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-2xs cursor-pointer"
+                    >
+                        <Download size={14} /> Export CSV
+                    </button>
                     <button
                         onClick={handleRefresh}
                         disabled={refreshing}
@@ -418,40 +452,43 @@ export default function StoreInventoryPage() {
 
             {/* Metrics Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+                    <div className="flex items-center justify-between text-slate-500 mb-2 pt-0.5">
                         <span className="text-xs font-semibold uppercase tracking-wider">Available Stock</span>
-                        <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
                             <Package size={18} />
                         </div>
                     </div>
-                    <p className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                         {metrics.totalAvailable.toLocaleString()}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">Across all tracked products</p>
                 </div>
 
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-amber-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
+                    <div className="flex items-center justify-between text-slate-500 mb-2 pt-0.5">
                         <span className="text-xs font-semibold uppercase tracking-wider">Reserved in Orders</span>
-                        <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm">
                             <Lock size={18} />
                         </div>
                     </div>
-                    <p className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                         {metrics.totalReserved.toLocaleString()}
                     </p>
-                    <p className="text-xs text-amber-600 font-medium mt-1">Active checkout holds</p>
+                    <p className="text-xs text-amber-700 font-medium mt-1">Active checkout holds</p>
                 </div>
 
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-rose-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-red-400" />
+                    <div className="flex items-center justify-between text-slate-500 mb-2 pt-0.5">
                         <span className="text-xs font-semibold uppercase tracking-wider">Low Stock Warnings</span>
-                        <div className="p-2 rounded-xl bg-rose-50 text-rose-600">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-sm">
                             <AlertTriangle size={18} />
                         </div>
                     </div>
-                    <p className="text-2xl sm:text-3xl font-bold text-rose-600">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-rose-600">
                         {metrics.lowStockCount}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -461,14 +498,15 @@ export default function StoreInventoryPage() {
                     </p>
                 </div>
 
-                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-indigo-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-blue-400" />
+                    <div className="flex items-center justify-between text-slate-500 mb-2 pt-0.5">
                         <span className="text-xs font-semibold uppercase tracking-wider">Tracked Catalog</span>
-                        <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm">
                             <Layers size={18} />
                         </div>
                     </div>
-                    <p className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
                         {metrics.totalTracked}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">Total active SKUs</p>

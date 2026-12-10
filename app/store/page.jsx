@@ -20,8 +20,21 @@ import {
     ShieldCheck,
     ExternalLink,
     Sparkles,
-    Lightbulb
+    Lightbulb,
+    BarChart3,
+    TicketPercent,
+    Warehouse,
+    AlertTriangle
 } from "lucide-react"
+import {
+    ResponsiveContainer,
+    AreaChart,
+    Area,
+    XAxis,
+    YAxis,
+    Tooltip,
+    CartesianGrid
+} from "recharts"
 
 function getProductStatusBadge(status) {
     const s = String(status || 'PUBLISHED').toUpperCase()
@@ -33,12 +46,12 @@ function getProductStatusBadge(status) {
 }
 
 function getOrderStatusBadge(status) {
-    const s = String(status || 'PENDING').toUpperCase()
-    if (s === 'DELIVERED' || s === 'COMPLETED') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    const s = String(status || 'CREATED').toUpperCase()
+    if (s === 'DELIVERED' || s === 'COMPLETED' || s === 'PAID') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
     if (s === 'SHIPPED' || s === 'OUT_FOR_DELIVERY' || s === 'IN_TRANSIT') return 'bg-sky-50 text-sky-700 border border-sky-200'
     if (s === 'CONFIRMED' || s === 'PROCESSING' || s === 'PACKED') return 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-    if (s === 'PENDING') return 'bg-amber-50 text-amber-700 border border-amber-200'
-    if (s === 'CANCELLED' || s === 'REFUNDED' || s === 'RETURNED') return 'bg-rose-50 text-rose-700 border border-rose-200'
+    if (s === 'CREATED' || s === 'PENDING_PAYMENT' || s === 'PENDING') return 'bg-amber-50 text-amber-700 border border-amber-200'
+    if (s === 'CANCELLED' || s === 'PAYMENT_FAILED' || s === 'REFUNDED' || s === 'RETURNED' || s === 'RETURN_REQUESTED') return 'bg-rose-50 text-rose-700 border border-rose-200'
     return 'bg-slate-100 text-slate-700 border border-slate-200'
 }
 
@@ -72,6 +85,7 @@ export default function Dashboard() {
     const [bestSellingProducts, setBestSellingProducts] = useState([])
     const [lowestRatedProduct, setLowestRatedProduct] = useState(null)
     const [recentOrders, setRecentOrders] = useState([])
+    const [analyticsState, setAnalyticsState] = useState(null)
     const [dashboardData, setDashboardData] = useState({
         totalProducts: 0,
         totalEarnings: 0,
@@ -110,6 +124,7 @@ export default function Dashboard() {
             setProducts(storeProducts)
 
             const analytics = analyticsRes?.storeAnalytics || null
+            setAnalyticsState(analytics)
             const topSalesMap = new Map(
                 (analytics?.topProducts || []).map((tp, idx) => [String(tp.productId), { qty: tp.totalQuantity || 0, rank: idx + 1 }])
             )
@@ -300,7 +315,21 @@ export default function Dashboard() {
     const isDraft = approvalStatus === 'DRAFT' || approvalStatus === 'draft'
     const isPending = approvalStatus === 'PENDING' || approvalStatus === 'pending'
 
-    const avgOrderValue = dashboardData.totalOrders > 0 ? dashboardData.totalEarnings / dashboardData.totalOrders : 0
+    const avgOrderValue = analyticsState?.averageOrderValue ?? (dashboardData.totalOrders > 0 ? dashboardData.totalEarnings / dashboardData.totalOrders : 0)
+    const pendingOrdersCount = analyticsState?.pendingOrders ?? recentOrders.filter(o => {
+        const s = String(o.orderStatus || o.status || '').toUpperCase()
+        return s === 'CREATED' || s === 'PENDING_PAYMENT' || s === 'PAID' || s === 'CONFIRMED' || s === 'PROCESSING'
+    }).length
+    const lowStockProducts = products.filter(p => {
+        const activeVars = Array.isArray(p.variants) ? p.variants.filter(v => !v.deletedAt && v.status !== 'DELETED') : []
+        const st = activeVars.length > 0 ? activeVars.reduce((s, v) => s + (Number(v.stock) || 0), 0) : p.stock
+        return typeof st === 'number' && st < 10
+    })
+    const trendChartData = (analyticsState?.salesTrends || []).slice(-14).map(pt => ({
+        label: new Date(pt.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        revenue: Number(pt.revenue || 0),
+        orders: Number(pt.orders || 0),
+    }))
 
     const dashboardCardsData = [
         {
@@ -308,21 +337,27 @@ export default function Dashboard() {
             value: dashboardData.totalProducts,
             sub: `${products.filter(p => p.status === 'PUBLISHED' || p.status === 'IN_STOCK').length} live in catalog`,
             icon: ShoppingBasketIcon,
-            accent: 'bg-blue-50 text-blue-600',
+            topBar: 'from-blue-500 to-indigo-400',
+            cardBg: 'from-white to-blue-50/40',
+            iconStyle: 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-blue-500/20 shadow-md',
         },
         {
             title: 'Total Earnings',
             value: formatPrice(dashboardData.totalEarnings),
             sub: dashboardData.totalOrders > 0 ? `${formatPrice(avgOrderValue)} avg order` : 'Ready for first sale',
             icon: CircleDollarSignIcon,
-            accent: 'bg-emerald-50 text-emerald-600',
+            topBar: 'from-emerald-500 to-teal-400',
+            cardBg: 'from-white to-emerald-50/40',
+            iconStyle: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-emerald-500/20 shadow-md',
         },
         {
             title: 'Total Orders',
             value: dashboardData.totalOrders,
-            sub: `${recentOrders.filter(o => o.orderStatus === 'PENDING' || o.status === 'PENDING').length} awaiting action`,
+            sub: `${pendingOrdersCount} awaiting fulfillment`,
             icon: TagsIcon,
-            accent: 'bg-amber-50 text-amber-600',
+            topBar: 'from-amber-500 to-orange-400',
+            cardBg: 'from-white to-amber-50/40',
+            iconStyle: 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-amber-500/20 shadow-md',
         },
         {
             title: 'Customer Ratings',
@@ -331,7 +366,9 @@ export default function Dashboard() {
                 ? `★ ${dashboardData.liveAvgRating.toFixed(1)} store average`
                 : 'No verified reviews yet',
             icon: StarIcon,
-            accent: 'bg-purple-50 text-purple-600',
+            topBar: 'from-purple-500 to-fuchsia-400',
+            cardBg: 'from-white to-purple-50/40',
+            iconStyle: 'bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white shadow-purple-500/20 shadow-md',
         },
     ]
 
@@ -404,13 +441,14 @@ export default function Dashboard() {
             {/* Metrics Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {dashboardCardsData.map((card, index) => (
-                    <div key={index} className="flex items-center justify-between border border-slate-200/90 bg-white p-5 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
-                        <div className="flex flex-col gap-1">
+                    <div key={index} className={`relative overflow-hidden flex items-center justify-between border border-slate-200/80 bg-gradient-to-br ${card.cardBg} p-5 rounded-2xl shadow-xs hover:shadow-md transition-all`}>
+                        <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${card.topBar}`} />
+                        <div className="flex flex-col gap-1 pt-0.5">
                             <p className="text-xs font-semibold text-slate-500">{card.title}</p>
                             <b className="text-2xl font-extrabold text-slate-900 tracking-tight">{card.value}</b>
-                            <span className="text-[11px] text-slate-400 font-medium">{card.sub}</span>
+                            <span className="text-[11px] text-slate-500 font-medium">{card.sub}</span>
                         </div>
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.accent}`}>
+                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
                             <card.icon size={22} />
                         </div>
                     </div>
@@ -418,8 +456,15 @@ export default function Dashboard() {
             </div>
 
             {/* Store Banner & Quick Actions */}
-            <div className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-3xl p-6 sm:p-7 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-                <div className="flex items-center gap-4">
+            <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 sm:p-7 shadow-lg border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+                <div
+                    className="absolute inset-0 opacity-20 pointer-events-none"
+                    style={{
+                        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.2) 1px, transparent 0)',
+                        backgroundSize: '20px 20px',
+                    }}
+                />
+                <div className="relative z-10 flex items-center gap-4">
                     <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
                         {storeInfo?.logoUrl && !storeInfo.logoUrl.startsWith('blob:') ? (
                             <img src={storeInfo.logoUrl} alt={storeInfo.name} className="w-full h-full object-cover" />
@@ -449,27 +494,126 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative z-10 flex flex-wrap items-center gap-2.5">
                     {storeInfo?.slug && (
                         <Link
                             href={`/shop/${storeInfo.slug}`}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold transition shadow-md"
                         >
                             <ExternalLink size={13} /> View Storefront
                         </Link>
                     )}
                     <Link
+                        href="/store/analytics"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition border border-white/15"
+                    >
+                        <BarChart3 size={13} /> Analytics Studio
+                    </Link>
+                    <Link
                         href="/store/manage-product"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition border border-white/15"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition border border-white/15"
                     >
                         Catalog ({dashboardData.totalProducts})
                     </Link>
                     <Link
                         href="/store/orders"
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition border border-white/15"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition border border-white/15"
                     >
                         Orders ({dashboardData.totalOrders})
                     </Link>
+                </div>
+            </div>
+
+            {/* Revenue Pulse Chart & Actionable Store Alerts */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                <div className="xl:col-span-8 bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <TrendingUp size={18} className="text-emerald-600" /> Recent Revenue Pulse
+                            </h2>
+                            <p className="text-xs text-slate-400">Live sales trend from your store analytics.</p>
+                        </div>
+                        <Link href="/store/analytics" className="text-xs font-bold text-emerald-600 hover:underline inline-flex items-center gap-1">
+                            Open Full Studio <ArrowRight size={13} />
+                        </Link>
+                    </div>
+                    {trendChartData.length === 0 ? (
+                        <div className="h-[190px] flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+                            Revenue trend will appear here as orders come in.
+                        </div>
+                    ) : (
+                        <div className="h-[190px] w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={trendChartData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                                    <defs>
+                                        <linearGradient id="dashRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                                            <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                                    <Tooltip
+                                        contentStyle={{ borderRadius: '12px', border: '1px solid #1e293b', backgroundColor: '#0f172a', color: '#fff', fontSize: '12px' }}
+                                        formatter={(val, name) => [name === 'Revenue' ? formatPrice(val) : val, name]}
+                                    />
+                                    <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#10b981" strokeWidth={2.5} fill="url(#dashRevGrad)" />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </div>
+                    )}
+                </div>
+
+                <div className="xl:col-span-4 bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-3">
+                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <Sparkles size={17} className="text-amber-500" /> Action Center
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                        <Link
+                            href="/store/orders"
+                            className="flex items-center justify-between p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 hover:bg-indigo-50 transition"
+                        >
+                            <div>
+                                <p className="font-bold text-indigo-950">Orders Awaiting Action</p>
+                                <p className="text-[11px] text-indigo-700">Confirm or dispatch pending orders</p>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-indigo-600 text-white font-extrabold">
+                                {pendingOrdersCount}
+                            </span>
+                        </Link>
+
+                        <Link
+                            href="/store/inventory"
+                            className="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 hover:bg-amber-50 transition"
+                        >
+                            <div>
+                                <p className="font-bold text-amber-950">Low / Out-of-Stock Items</p>
+                                <p className="text-[11px] text-amber-700">Restock products before they sell out</p>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white font-extrabold">
+                                {lowStockProducts.length}
+                            </span>
+                        </Link>
+
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                            <Link
+                                href="/store/coupons"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 font-semibold text-slate-700 transition"
+                            >
+                                <TicketPercent size={14} className="text-emerald-600" />
+                                <span>{analyticsState?.activeCoupons ?? 0} Coupons</span>
+                            </Link>
+                            <Link
+                                href="/store/warehouses"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 font-semibold text-slate-700 transition"
+                            >
+                                <Warehouse size={14} className="text-sky-600" />
+                                <span>Warehouses</span>
+                            </Link>
+                        </div>
+                    </div>
                 </div>
             </div>
 

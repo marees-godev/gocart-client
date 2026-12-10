@@ -13,6 +13,8 @@ import { assets } from "@/assets/assets";
 import { useCurrency } from "@/lib/features/currency/useCurrency";
 import { graphqlRequest } from "@/lib/apiClient";
 import { REMOVE_FROM_CART_MUTATION, CLEAR_CART_MUTATION } from "@/lib/graphql/cart";
+import { GET_PRODUCT_QUERY } from "@/lib/graphql/product";
+import { normalizeProduct } from "@/lib/features/product/productSlice";
 
 export default function Cart() {
     const { formatPrice } = useCurrency();
@@ -26,21 +28,66 @@ export default function Cart() {
     const [cartArray, setCartArray] = useState([]);
     const [totalPrice, setTotalPrice] = useState(0);
     const [orderOutcome, setOrderOutcome] = useState(null);
+    const [fetchedCartProducts, setFetchedCartProducts] = useState({});
+    const [loadingMissing, setLoadingMissing] = useState(false);
+
+    // Fetch any cart items that aren't in the Redux product slice (e.g. beyond first 100 catalog items)
+    useEffect(() => {
+        const cartIds = Object.keys(cartItems || {});
+        if (cartIds.length === 0) return;
+        const missingIds = cartIds.filter(
+            (id) =>
+                !products.some((p) => String(p.id) === String(id)) &&
+                !fetchedCartProducts[String(id)]
+        );
+        if (missingIds.length === 0) return;
+
+        let cancelled = false;
+        setLoadingMissing(true);
+        Promise.allSettled(
+            missingIds.map((id) => graphqlRequest(GET_PRODUCT_QUERY, { id: String(id) }))
+        )
+            .then((results) => {
+                if (cancelled) return;
+                const nextMap = {};
+                results.forEach((res, idx) => {
+                    if (res.status === 'fulfilled' && res.value?.product) {
+                        const normalized = normalizeProduct(res.value.product);
+                        if (normalized) {
+                            nextMap[String(missingIds[idx])] = normalized;
+                        }
+                    }
+                });
+                if (Object.keys(nextMap).length > 0) {
+                    setFetchedCartProducts((prev) => ({ ...prev, ...nextMap }));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingMissing(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [cartItems, products]);
 
     const createCartArray = () => {
-        setTotalPrice(0);
-        const cartArray = [];
-        for (const [key, value] of Object.entries(cartItems)) {
-            const product = products.find(product => String(product.id) === String(key));
+        let runningTotal = 0;
+        const nextArray = [];
+        for (const [key, value] of Object.entries(cartItems || {})) {
+            const product =
+                products.find((p) => String(p.id) === String(key)) ||
+                fetchedCartProducts[String(key)];
             if (product) {
-                cartArray.push({
+                nextArray.push({
                     ...product,
                     quantity: value,
                 });
-                setTotalPrice(prev => prev + product.price * value);
+                runningTotal += (Number(product.price) || 0) * (Number(value) || 0);
             }
         }
-        setCartArray(cartArray);
+        setTotalPrice(runningTotal);
+        setCartArray(nextArray);
     };
 
     const handleDeleteItemFromCart = async (productId) => {
@@ -74,10 +121,8 @@ export default function Cart() {
     };
 
     useEffect(() => {
-        if (products.length > 0) {
-            createCartArray();
-        }
-    }, [cartItems, products]);
+        createCartArray();
+    }, [cartItems, products, fetchedCartProducts]);
 
     return (
         <>
@@ -186,7 +231,10 @@ export default function Cart() {
                                     {orderOutcome.items.map((item, idx) => (
                                         <div key={item.id || idx} className="flex items-center justify-between gap-3 p-3.5 bg-white">
                                             <div className="flex items-center gap-3 min-w-0">
-                                                <div className="flex items-center justify-center bg-slate-50 border border-slate-200/80 size-14 rounded-xl p-1 shrink-0 overflow-hidden">
+                                                <Link
+                                                    href={`/product/${item.id}`}
+                                                    className="flex items-center justify-center bg-slate-50 border border-slate-200/80 size-14 rounded-xl p-1 shrink-0 overflow-hidden hover:border-emerald-300 transition"
+                                                >
                                                     <Image
                                                         src={item.image || assets.product_img1}
                                                         alt={item.name || 'Product'}
@@ -195,11 +243,14 @@ export default function Cart() {
                                                         className="w-full h-full object-contain mix-blend-multiply"
                                                         unoptimized
                                                     />
-                                                </div>
+                                                </Link>
                                                 <div className="min-w-0">
-                                                    <p className="text-sm font-semibold text-slate-800 truncate">
+                                                    <Link
+                                                        href={`/product/${item.id}`}
+                                                        className="text-sm font-semibold text-slate-800 hover:text-emerald-700 transition truncate block"
+                                                    >
                                                         {item.name}
-                                                    </p>
+                                                    </Link>
                                                     <p className="text-xs text-slate-500">
                                                         {item.category ? `${item.category} • ` : ''}Qty: {item.quantity}
                                                     </p>
@@ -241,7 +292,7 @@ export default function Cart() {
                         </div>
                     </div>
                 </div>
-            ) : cartArray.length > 0 ? (
+            ) : (cartArray.length > 0 || loadingMissing) ? (
                 <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 text-slate-800">
                     <div className="w-full">
                         {/* Guest Notice Banner */}
@@ -283,7 +334,10 @@ export default function Cart() {
                                         {cartArray.map((item, index) => (
                                             <tr key={index} className="space-x-2">
                                                 <td className="flex gap-3 my-4">
-                                                    <div className="flex items-center justify-center bg-white border border-slate-200/80 size-18 rounded-xl p-1.5 shadow-2xs shrink-0 overflow-hidden">
+                                                    <Link
+                                                        href={`/product/${item.id}`}
+                                                        className="flex items-center justify-center bg-white border border-slate-200/80 size-18 rounded-xl p-1.5 shadow-2xs shrink-0 overflow-hidden hover:border-emerald-400 transition"
+                                                    >
                                                         <Image 
                                                             src={(Array.isArray(item.images) && item.images[0]) || item.imageUrl || assets.product_img1} 
                                                             className="w-full h-full object-contain mix-blend-multiply" 
@@ -292,9 +346,14 @@ export default function Cart() {
                                                             height={60} 
                                                             unoptimized 
                                                         />
-                                                    </div>
+                                                    </Link>
                                                     <div>
-                                                        <p className="max-sm:text-sm font-medium">{item.name}</p>
+                                                        <Link
+                                                            href={`/product/${item.id}`}
+                                                            className="max-sm:text-sm font-medium text-slate-800 hover:text-emerald-700 hover:underline transition block"
+                                                        >
+                                                            {item.name}
+                                                        </Link>
                                                         <p className="text-xs text-slate-500">{item.category}</p>
                                                         <p className="text-slate-700 font-medium">{formatPrice(item.price)}</p>
                                                     </div>

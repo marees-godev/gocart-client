@@ -79,6 +79,7 @@ export default function StoreReturnsPage() {
     const [returnsList, setReturnsList] = useState([])
     const [loading, setLoading] = useState(true)
     const [statusFilter, setStatusFilter] = useState('ALL')
+    const [typeFilter, setTypeFilter] = useState('ALL') // 'ALL' | 'RETURN' | 'REPLACEMENT' | 'EXCHANGE'
     const [searchQuery, setSearchQuery] = useState('')
     const [updatingId, setUpdatingId] = useState(null)
 
@@ -199,6 +200,11 @@ export default function StoreReturnsPage() {
             if (statusFilter === 'DONE' && !['REFUND_INITIATED', 'REPLACEMENT_INITIATED', 'EXCHANGE_INITIATED', 'COMPLETED'].includes(s)) return false
             if (statusFilter === 'REJECTED' && !['REJECTED', 'CANCELLED'].includes(s)) return false
 
+            if (typeFilter !== 'ALL') {
+                const t = String(r.type || 'RETURN').toUpperCase()
+                if (t !== typeFilter) return false
+            }
+
             if (searchQuery.trim()) {
                 const q = searchQuery.toLowerCase().trim()
                 const matchId = r.id?.toLowerCase().includes(q)
@@ -208,7 +214,7 @@ export default function StoreReturnsPage() {
             }
             return true
         })
-    }, [returnsList, statusFilter, searchQuery])
+    }, [returnsList, statusFilter, typeFilter, searchQuery])
 
     const renderGuidedActions = (ret, compact = true) => {
         const s = String(ret.status || '').toUpperCase()
@@ -353,33 +359,49 @@ export default function StoreReturnsPage() {
     }
 
     return (
-        <div className="max-w-6xl space-y-6 pb-12 text-slate-700">
+        <div className="w-full space-y-6 pb-12 text-slate-700">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2.5">
-                        <RotateCcw className="text-emerald-600 size-7" /> Returns &amp; Refunds
+                        <RotateCcw className="text-emerald-600 size-7" /> Returns, Replacements &amp; Exchanges
                     </h1>
                     <p className="text-xs text-slate-500 mt-1">
                         Step-by-step return approval, courier pickup tracking, and refund settlement.
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={fetchReturns}
-                    className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-                >
-                    <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
-                </button>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        {['ALL', 'RETURN', 'REPLACEMENT', 'EXCHANGE'].map((tp) => (
+                            <button
+                                key={tp}
+                                type="button"
+                                onClick={() => setTypeFilter(tp)}
+                                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                    typeFilter === tp ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                {tp === 'ALL' ? 'All Types' : tp.charAt(0) + tp.slice(1).toLowerCase()}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={fetchReturns}
+                        className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
+                    </button>
+                </div>
             </div>
 
             {/* 4-Step Flow Guide */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {[
-                    { step: '1. Review Request', count: counts.REVIEW, filter: 'REVIEW', icon: Clock, color: 'text-amber-600 bg-amber-50 border-amber-200', desc: 'Approve or reject customer request' },
-                    { step: '2. Schedule Pickup', count: counts.PICKUP, filter: 'PICKUP', icon: Truck, color: 'text-indigo-600 bg-indigo-50 border-indigo-200', desc: 'Dispatch delivery partner pickup' },
-                    { step: '3. Verify & Receive', count: counts.TRANSIT, filter: 'TRANSIT', icon: ShieldCheck, color: 'text-blue-600 bg-blue-50 border-blue-200', desc: 'Doorstep check & store receipt' },
-                    { step: '4. Refund / Closed', count: counts.DONE, filter: 'DONE', icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50 border-emerald-200', desc: 'Issue refund & mark completed' },
+                    { step: '1. Review Request', count: counts.REVIEW, filter: 'REVIEW', icon: Clock, topBar: 'from-amber-500 to-orange-400', color: 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm', desc: 'Approve or reject customer request' },
+                    { step: '2. Schedule Pickup', count: counts.PICKUP, filter: 'PICKUP', icon: Truck, topBar: 'from-indigo-500 to-violet-400', color: 'bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm', desc: 'Dispatch delivery partner pickup' },
+                    { step: '3. Verify & Receive', count: counts.TRANSIT, filter: 'TRANSIT', icon: ShieldCheck, topBar: 'from-sky-500 to-blue-400', color: 'bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm', desc: 'Doorstep check & store receipt' },
+                    { step: '4. Refund / Closed', count: counts.DONE, filter: 'DONE', icon: CheckCircle2, topBar: 'from-emerald-500 to-teal-400', color: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm', desc: 'Issue refund & mark completed' },
                 ].map((card) => {
                     const Icon = card.icon
                     const active = statusFilter === card.filter
@@ -388,15 +410,16 @@ export default function StoreReturnsPage() {
                             key={card.filter}
                             type="button"
                             onClick={() => setStatusFilter(active ? 'ALL' : card.filter)}
-                            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-                                active ? 'ring-2 ring-slate-900 border-slate-900 bg-white' : 'bg-white border-slate-200 hover:border-slate-300'
+                            className={`relative overflow-hidden text-left p-4 rounded-2xl border transition cursor-pointer shadow-xs hover:shadow-md ${
+                                active ? 'ring-2 ring-slate-900 border-slate-900 bg-white' : 'bg-white border-slate-200/80 hover:border-slate-300'
                             }`}
                         >
-                            <div className="flex items-center justify-between">
-                                <span className={`p-2 rounded-xl border ${card.color}`}>
+                            <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${card.topBar}`} />
+                            <div className="flex items-center justify-between pt-0.5">
+                                <span className={`p-2 rounded-xl ${card.color}`}>
                                     <Icon size={16} />
                                 </span>
-                                <span className="text-xl font-extrabold text-slate-900">{card.count}</span>
+                                <span className="text-2xl font-extrabold text-slate-900">{card.count}</span>
                             </div>
                             <p className="text-xs font-bold text-slate-800 mt-3">{card.step}</p>
                             <p className="text-[11px] text-slate-500 mt-0.5">{card.desc}</p>

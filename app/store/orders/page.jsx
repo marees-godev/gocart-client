@@ -33,7 +33,8 @@ import {
     Clock,
     Truck,
     ExternalLink,
-    DollarSign
+    DollarSign,
+    Download
 } from 'lucide-react'
 
 const ORDER_STATUS_OPTIONS = [
@@ -79,6 +80,7 @@ function StoreOrdersContent() {
     const [handledQueryOrderId, setHandledQueryOrderId] = useState(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [activeTab, setActiveTab] = useState('ALL') // 'ALL' | 'PENDING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
+    const [orderTypeFilter, setOrderTypeFilter] = useState('ALL') // 'ALL' | 'ONLINE' | 'COD'
     const [copiedId, setCopiedId] = useState(null)
     const [copiedAddress, setCopiedAddress] = useState(false)
     const [orderDelivery, setOrderDelivery] = useState(null)
@@ -353,6 +355,11 @@ function StoreOrdersContent() {
                 if (st !== 'CANCELLED' && st !== 'PAYMENT_FAILED') return false
             }
 
+            if (orderTypeFilter !== 'ALL') {
+                const ot = String(order.orderType || 'ONLINE').toUpperCase()
+                if (ot !== orderTypeFilter) return false
+            }
+
             // Search query filtering
             if (searchQuery.trim()) {
                 const query = searchQuery.toLowerCase().trim()
@@ -369,7 +376,7 @@ function StoreOrdersContent() {
 
             return true
         })
-    }, [orders, activeTab, searchQuery])
+    }, [orders, activeTab, orderTypeFilter, searchQuery])
 
     if (loading) {
         return (
@@ -398,6 +405,48 @@ function StoreOrdersContent() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                    <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        {['ALL', 'ONLINE', 'COD'].map((ot) => (
+                            <button
+                                key={ot}
+                                type="button"
+                                onClick={() => setOrderTypeFilter(ot)}
+                                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                    orderTypeFilter === ot ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                {ot === 'ALL' ? 'All Types' : ot}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const rows = [
+                                ['Order Number', 'Status', 'Order Type', 'Payment Status', 'Total Amount', 'Created At'],
+                                ...filteredOrders.map(o => [
+                                    `"${String(o.orderNumber || o.id).replace(/"/g, '""')}"`,
+                                    o.orderStatus || o.status || '',
+                                    o.orderType || 'ONLINE',
+                                    o.paymentStatus || '',
+                                    o.totalAmount ?? 0,
+                                    o.createdAt || '',
+                                ])
+                            ]
+                            const csv = rows.map(r => r.join(',')).join('\n')
+                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+                            const url = URL.createObjectURL(blob)
+                            const a = document.createElement('a')
+                            a.href = url
+                            a.download = `store-orders-${new Date().toISOString().slice(0, 10)}.csv`
+                            a.click()
+                            URL.revokeObjectURL(url)
+                            toast.success('Orders CSV exported!')
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition cursor-pointer"
+                    >
+                        <Download size={13} /> Export
+                    </button>
                     <button
                         type="button"
                         onClick={() => fetchOrders(true)}
@@ -412,40 +461,44 @@ function StoreOrdersContent() {
 
             {/* Merchant KPI Summary Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-400">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-indigo-50/40 p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-400" />
+                    <div className="flex items-center justify-between text-slate-400 pt-0.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Orders</span>
-                        <ShoppingBag size={16} className="text-slate-400" />
+                        <ShoppingBag size={16} className="text-indigo-600" />
                     </div>
                     <p className="text-2xl font-extrabold text-slate-900">{metrics.totalOrders}</p>
-                    <p className="text-[11px] text-slate-400">All-time store volume</p>
+                    <p className="text-[11px] text-slate-500">All-time store volume</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-amber-600">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-amber-50/40 p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
+                    <div className="flex items-center justify-between text-amber-600 pt-0.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Needs Action</span>
                         <Clock size={16} />
                     </div>
                     <p className="text-2xl font-extrabold text-amber-600">{metrics.pendingDispatch}</p>
-                    <p className="text-[11px] text-slate-400">Awaiting packing/dispatch</p>
+                    <p className="text-[11px] text-slate-500">Awaiting packing/dispatch</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-emerald-600">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/40 p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+                    <div className="flex items-center justify-between text-emerald-600 pt-0.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Fulfilled</span>
                         <CheckCircle2 size={16} />
                     </div>
                     <p className="text-2xl font-extrabold text-emerald-600">{metrics.completed}</p>
-                    <p className="text-[11px] text-slate-400">Successfully delivered</p>
+                    <p className="text-[11px] text-slate-500">Successfully delivered</p>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-500">
+                <div className="relative overflow-hidden bg-gradient-to-br from-white to-teal-50/40 p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-500 to-cyan-400" />
+                    <div className="flex items-center justify-between text-slate-500 pt-0.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Gross Sales</span>
                         <DollarSign size={16} className="text-emerald-600" />
                     </div>
                     <p className="text-2xl font-extrabold text-slate-900">{formatPrice(metrics.totalRevenue)}</p>
-                    <p className="text-[11px] text-slate-400">Total customer spend</p>
+                    <p className="text-[11px] text-slate-500">Total customer spend</p>
                 </div>
             </div>
 
