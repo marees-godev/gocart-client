@@ -23,6 +23,8 @@ import {
 } from '@/lib/graphql/delivery'
 import GstinModal from '@/components/delivery/GstinModal'
 import { useDialog } from '@/components/DialogProvider'
+import { validatePhoneNumber } from '@/lib/phoneValidation'
+import PhoneValidationHint from '@/components/PhoneValidationHint'
 import toast from 'react-hot-toast'
 
 const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
@@ -58,6 +60,13 @@ export default function DeliverySettingsPage() {
             const cleanGstin = editForm.gstin.trim().toUpperCase()
             if (cleanGstin && !GSTIN_REGEX.test(cleanGstin)) {
                 toast.error('Invalid GSTIN format (must be 15 alphanumeric characters matching Indian GST)', { id: toastId })
+                setIsSaving(false)
+                return
+            }
+
+            const phoneCheck = validatePhoneNumber(editForm.contactNumber, { required: false, label: 'Dispatch support phone' })
+            if (!phoneCheck.valid) {
+                toast.error(phoneCheck.error, { id: toastId })
                 setIsSaving(false)
                 return
             }
@@ -358,11 +367,12 @@ export default function DeliverySettingsPage() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Dispatch Phone</label>
                                 <input
-                                    type="text"
+                                    type="tel"
                                     value={editForm.contactNumber}
                                     onChange={(e) => setEditForm({ ...editForm, contactNumber: e.target.value })}
                                     className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-amber-500 outline-none"
                                 />
+                                <PhoneValidationHint value={editForm.contactNumber} required={false} label="Dispatch phone" />
                             </div>
 
                             <div>

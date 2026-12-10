@@ -36,9 +36,13 @@ const ProductDetails = ({ product }) => {
         ? product.images
         : (product?.imageUrl ? [product.imageUrl] : [assets.product_img1])
 
+    const activeVariants = Array.isArray(product?.variants)
+        ? product.variants.filter((v) => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
+        : []
+
     const [mainImage, setMainImage] = useState(images[0])
     const [mainLoaded, setMainLoaded] = useState(false)
-    const [selectedVariant, setSelectedVariant] = useState(product?.variants?.[0] || null)
+    const [selectedVariant, setSelectedVariant] = useState(activeVariants[0] || null)
 
     // Safety fallback: auto-clear loading state if browser already has image in cache
     useEffect(() => {
@@ -53,8 +57,15 @@ const ProductDetails = ({ product }) => {
             setMainImage(images[0])
             setMainLoaded(false)
         }
-        if (product?.variants?.length > 0) {
-            setSelectedVariant(product.variants[0])
+        if (activeVariants.length > 0) {
+            setSelectedVariant((prev) => {
+                if (prev && activeVariants.some((v) => String(v.id) === String(prev.id))) {
+                    return activeVariants.find((v) => String(v.id) === String(prev.id))
+                }
+                return activeVariants[0]
+            })
+        } else {
+            setSelectedVariant(null)
         }
     }, [product])
 
@@ -98,10 +109,9 @@ const ProductDetails = ({ product }) => {
         if (!productId) return
         let cancelled = false
 
-        const cachedStock = getCachedStock(productId, selectedVariant?.id) || getCachedStock(productId, null)
-        if (cachedStock) {
-            setLiveStock(cachedStock)
-        }
+        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
+        const cachedStock = getCachedStock(productId, variantId || null)
+        setLiveStock(cachedStock || null)
 
         graphqlRequest(GET_PRODUCT_RATINGS_QUERY, { productId: String(productId), limit: 1, offset: 0 })
             .then(data => {
@@ -116,7 +126,6 @@ const ProductDetails = ({ product }) => {
 
         // Query authoritative real-time stock (variant-aware public stock query for guests & customers)
         if (!cachedStock) setStockLoading(true)
-        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
         const stockVars = variantId
             ? { productId: String(productId), variantId }
             : { productId: String(productId) }
@@ -194,8 +203,14 @@ const ProductDetails = ({ product }) => {
         ? realRatings.total
         : (Array.isArray(product?.rating) && product.rating.length > 0 ? product.rating.length : 0)
 
-    const activePrice = selectedVariant?.price || product.price || 0
-    const activeMrp = selectedVariant?.mrp || (product.mrp && product.mrp > activePrice ? product.mrp : activePrice)
+    const activePrice = (selectedVariant?.price && Number(selectedVariant.price) > 0)
+        ? Number(selectedVariant.price)
+        : (Number(product.price) || 0)
+    const activeMrp = Math.max(
+        Number(selectedVariant?.mrp) || 0,
+        Number(product.mrp) || 0,
+        activePrice
+    )
     const discount = activeMrp > activePrice ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0
     const activeImageIndex = Math.max(0, images.indexOf(mainImage))
 
@@ -381,14 +396,24 @@ const ProductDetails = ({ product }) => {
                 </div>
 
                 {/* Variants Selector */}
-                {Array.isArray(product.variants) && product.variants.length > 1 && (
+                {activeVariants.length > 0 && (
                     <div>
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                            Select Option: <span className="text-slate-800 normal-case">{selectedVariant?.name}</span>
+                            {activeVariants.length > 1 ? 'Select Option:' : 'Selected Option:'}{' '}
+                            <span className="text-slate-800 normal-case">{selectedVariant?.name}</span>
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            {product.variants.map((v) => {
+                            {activeVariants.map((v) => {
                                 const variantOut = v.stock !== undefined && v.stock !== null && Number(v.stock) <= 0
+                                let attrsLabel = ''
+                                if (v.attributesJson) {
+                                    try {
+                                        const parsed = typeof v.attributesJson === 'string' ? JSON.parse(v.attributesJson) : v.attributesJson
+                                        if (parsed && typeof parsed === 'object') {
+                                            attrsLabel = Object.values(parsed).filter(Boolean).join(' • ')
+                                        }
+                                    } catch {}
+                                }
                                 return (
                                     <button
                                         key={v.id}
@@ -401,8 +426,11 @@ const ProductDetails = ({ product }) => {
                                         } ${variantOut ? 'opacity-60' : ''}`}
                                     >
                                         <span>{v.name}</span>
+                                        {attrsLabel && attrsLabel.toLowerCase() !== String(v.name || '').toLowerCase() && (
+                                            <span className="opacity-75 text-[11px]">({attrsLabel})</span>
+                                        )}
                                         {v.price && Number(v.price) !== Number(product.price) && (
-                                            <span className="opacity-75 text-[11px]">({formatPrice(v.price)})</span>
+                                            <span className="opacity-75 text-[11px]">• {formatPrice(v.price)}</span>
                                         )}
                                     </button>
                                 )

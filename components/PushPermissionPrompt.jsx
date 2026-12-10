@@ -17,6 +17,10 @@ export default function PushPermissionPrompt() {
     const [enabling, setEnabling] = useState(false)
 
     useEffect(() => {
+        if (!isAuthenticated) {
+            setVisible(false)
+            return
+        }
         if (!isPushSupported()) return
 
         // If already granted and authenticated, ensure service worker is registered silently
@@ -49,7 +53,7 @@ export default function PushPermissionPrompt() {
         }, remaining)
 
         return () => clearTimeout(timer)
-    }, [])
+    }, [isAuthenticated])
 
     const handleDismiss = () => {
         localStorage.setItem(DISMISSED_AT_KEY, String(Date.now()))
@@ -78,7 +82,7 @@ export default function PushPermissionPrompt() {
         }
     }
 
-    if (!visible) return null
+    if (!isAuthenticated || !visible) return null
 
     return (
         <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 animate-in fade-in slide-in-from-bottom-4">

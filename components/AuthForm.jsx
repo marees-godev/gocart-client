@@ -39,7 +39,8 @@ import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { getGoogleOAuthURL } from '@/lib/googleAuth'
 import { getFacebookOAuthURL } from '@/lib/facebookAuth'
 import NoAccountPrompt from '@/components/NoAccountPrompt'
-import { isAccountNotFoundError } from '@/lib/authHelpers'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint'
+import { isAccountNotFoundError, getPasswordRequirements, resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers'
 
 const ROLE_CONFIGS = {
     USER: {
@@ -196,7 +197,7 @@ function AuthFormInner({
     }
 
     // Handles storing session data and redirecting user
-    const handleAuthSuccess = (authData) => {
+    const handleAuthSuccess = async (authData) => {
         const token = authData.token
         const refreshToken = authData.refreshToken
         let user = authData.user || null
@@ -243,30 +244,16 @@ function AuthFormInner({
             token: token,
         }))
 
-        // Fetch complete user profile from backend to get verified firstName & lastName
-        graphqlRequest(GET_ME_QUERY)
-            .then((res) => {
-                if (res?.me) {
-                    const me = res.me
-                    const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim()
-                    const freshUser = {
-                        ...user,
-                        ...me,
-                        name: fullName || me.username || user?.name || me.email?.split('@')[0] || 'User',
-                        firstName: me.firstName || user?.firstName || '',
-                        lastName: me.lastName || user?.lastName || '',
-                        avatar: me.avatarUrl || user?.avatar || null,
-                        avatarUrl: me.avatarUrl || user?.avatarUrl || null,
-                    }
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('user', JSON.stringify(freshUser))
-                    }
-                    dispatch(setAuth({ user: freshUser, token }))
-                }
-            })
-            .catch(() => {})
+        // Hydrate complete user profile before greeting
+        const resolvedUser = await resolveHydratedUser(
+            user,
+            token,
+            dispatch,
+            setAuth,
+            () => graphqlRequest(GET_ME_QUERY)
+        )
 
-        toast.success(`Welcome back, ${user?.name || activeConfig.label}!`)
+        toast.success(`Welcome back, ${getWelcomeDisplayName(resolvedUser, activeConfig.label)}!`)
 
         // Add pending cart item if user attempted to add-to-cart before login
         const pendingCartItem = searchParams.get('addCart') || (typeof window !== 'undefined' ? localStorage.getItem('pendingCartItem') : null)
@@ -323,7 +310,7 @@ function AuthFormInner({
                         rememberMe: Boolean(formData.rememberMe),
                     },
                 })
-                handleAuthSuccess(response.login)
+                await handleAuthSuccess(response.login)
             } else if (authMode === 'register') {
                 if (formData.password !== formData.confirmPassword) {
                     throw new Error("Passwords don't match")
@@ -496,7 +483,7 @@ function AuthFormInner({
                                 role: currentRole,
                             },
                         })
-                        handleAuthSuccess(loginRes.login)
+                        await handleAuthSuccess(loginRes.login)
                         return
                     } catch {
                         // Fallback to login form if auto-login fails
@@ -759,7 +746,7 @@ function AuthFormInner({
                                             required
                                             value={resetPassword}
                                             onChange={(e) => setResetPassword(e.target.value)}
-                                            placeholder="At least 6 characters"
+                                            placeholder={getPasswordRequirements(resetPassword).placeholder}
                                             className="w-full pl-10 pr-10 py-3 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 outline-none text-slate-800 transition text-sm"
                                         />
                                         <button
@@ -770,6 +757,7 @@ function AuthFormInner({
                                             {showResetPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                         </button>
                                     </div>
+                                    <PasswordRequirementsHint password={resetPassword} />
                                 </div>
 
                                 <div>
@@ -1034,7 +1022,11 @@ function AuthFormInner({
                                                 required
                                                 value={formData.password}
                                                 onChange={handleChange}
-                                                placeholder="••••••••"
+                                                placeholder={
+                                                    authMode === 'register'
+                                                        ? getPasswordRequirements(formData.password).placeholder
+                                                        : '••••••••'
+                                                }
                                                 className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 outline-none text-slate-800 text-sm transition"
                                             />
                                             <Lock size={17} className="absolute left-3.5 top-3 text-slate-400" />
@@ -1046,6 +1038,9 @@ function AuthFormInner({
                                                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                                             </button>
                                         </div>
+                                        {authMode === 'register' && (
+                                            <PasswordRequirementsHint password={formData.password} />
+                                        )}
                                     </div>
                                 )}
 
