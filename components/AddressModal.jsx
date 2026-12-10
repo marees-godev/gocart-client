@@ -26,6 +26,8 @@ import {
     GET_LOCATION_BY_PINCODE_QUERY
 } from '@/lib/graphql/address'
 import toast from 'react-hot-toast'
+import { validatePhoneNumber } from '@/lib/phoneValidation'
+import PhoneValidationHint from '@/components/PhoneValidationHint'
 
 const ADDRESS_TYPES = [
     { id: 'Home', label: 'Home', icon: Home, desc: 'All-day delivery' },
@@ -62,23 +64,30 @@ export function resolveUserId(userFromProps, reduxUser) {
     return ''
 }
 
+const buildInitialAddressForm = (editAddress) => ({
+    title: editAddress?.title || editAddress?.label || 'Home',
+    name: editAddress?.name || editAddress?.fullName || '',
+    phone: editAddress?.phone || editAddress?.phoneNumber || '',
+    email: editAddress?.email || editAddress?.emailAddress || '',
+    street: editAddress?.street || editAddress?.addressLine || '',
+    city: editAddress?.city || '',
+    state: editAddress?.state || '',
+    zip: editAddress?.zip || editAddress?.postalCode || '',
+    country: editAddress?.country || 'United States',
+    isDefault: Boolean(editAddress?.isDefault),
+})
+
 const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, onSuccess = null }) => {
     const dispatch = useDispatch()
     const reduxUser = useSelector(state => state.auth?.user)
     const effectiveUserId = resolveUserId(userId, reduxUser)
 
-    const [formData, setFormData] = useState({
-        title: 'Home',
-        name: '',
-        phone: '',
-        email: '',
-        street: '',
-        city: '',
-        state: '',
-        zip: '',
-        country: 'United States',
-        isDefault: false,
-    })
+    const [formData, setFormData] = useState(() => buildInitialAddressForm(editAddress))
+
+    useEffect(() => {
+        setFormData(buildInitialAddressForm(editAddress))
+        setPincodeDetails(null)
+    }, [editAddress])
 
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isLookingUpPincode, setIsLookingUpPincode] = useState(false)
@@ -146,6 +155,12 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
 
         if (!formData.name.trim() || !formData.street.trim() || !formData.city.trim() || !formData.state.trim() || !formData.zip.trim() || !formData.phone.trim()) {
             toast.error('Please fill in all required fields')
+            return
+        }
+
+        const phoneCheck = validatePhoneNumber(formData.phone, { required: true, label: 'Phone number' })
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error)
             return
         }
 
@@ -340,11 +355,12 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
                                         name="phone"
                                         value={formData.phone}
                                         onChange={handleChange}
-                                        placeholder="+1 (555) 000-0000"
+                                        placeholder="+91 98765 43210"
                                         required
                                         className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50/50 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-green-500 rounded-xl text-sm text-slate-800 placeholder-slate-400 outline-none transition ring-0 focus:ring-4 focus:ring-green-500/10"
                                     />
                                 </div>
+                                <PhoneValidationHint value={formData.phone} required label="Phone number" />
                             </div>
                         </div>
 

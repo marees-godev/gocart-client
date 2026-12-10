@@ -78,21 +78,28 @@ const ProductCard = ({ product }) => {
             ? (product.rating.reduce((acc, curr) => acc + (curr.rating || 0), 0) / product.rating.length)
             : 0)
 
-    // Authentic price & discount calculation
-    const price = typeof product.price === 'number' ? product.price : parseFloat(product.price) || 0
-    const mrp = typeof product.mrp === 'number' ? product.mrp : parseFloat(product.mrp) || 0
+    const activeVariants = useMemo(
+        () => (Array.isArray(product?.variants) ? product.variants.filter(v => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED') : []),
+        [product?.variants]
+    )
+
+    // Authentic price & discount calculation (fallback to first active variant if root price is 0)
+    const rawPrice = typeof product.price === 'number' ? product.price : parseFloat(product.price) || 0
+    const price = rawPrice > 0 ? rawPrice : (Number(activeVariants[0]?.price) || 0)
+    const rawMrp = typeof product.mrp === 'number' ? product.mrp : parseFloat(product.mrp) || 0
+    const mrp = rawMrp >= price ? rawMrp : (Number(activeVariants[0]?.mrp) || price)
     const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0
 
-    // Calculate total stock from variants or product stock (verifiable directly from API data)
+    // Calculate total stock from active variants or product stock (verifiable directly from API data)
     const totalStock = useMemo(() => {
-        if (Array.isArray(product?.variants) && product.variants.length > 0) {
-            return product.variants.reduce((acc, v) => acc + (typeof v.stock === 'number' ? v.stock : (parseInt(v.stock, 10) || 0)), 0)
+        if (activeVariants.length > 0) {
+            return activeVariants.reduce((acc, v) => acc + (typeof v.stock === 'number' ? v.stock : (parseInt(v.stock, 10) || 0)), 0)
         }
         if (typeof product?.stock === 'number') {
             return product.stock
         }
         return null
-    }, [product?.variants, product?.stock])
+    }, [activeVariants, product?.stock])
 
     const [liveInventory, setLiveInventory] = useState(() => {
         const cached = getCachedStock(product?.id, null)
@@ -126,7 +133,12 @@ const ProductCard = ({ product }) => {
         return () => { cancelled = true }
     }, [product?.id, variantIdsKey])
 
-    const effectiveStock = liveInventory !== null ? liveInventory.qty : totalStock
+    const effectiveStock = useMemo(() => {
+        if (activeVariants.length > 0 && totalStock !== null) {
+            return liveInventory !== null ? Math.max(liveInventory.qty, totalStock) : totalStock
+        }
+        return liveInventory !== null ? liveInventory.qty : totalStock
+    }, [activeVariants.length, liveInventory, totalStock])
     const lowStockThreshold = liveInventory?.threshold ?? 5
     const statusUpper = String(product?.status || '').toUpperCase()
     const isOutOfStock = statusUpper === 'OUT_OF_STOCK' || product?.inStock === false || (effectiveStock !== null && effectiveStock <= 0)

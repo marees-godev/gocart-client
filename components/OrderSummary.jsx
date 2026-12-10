@@ -23,8 +23,9 @@ import { CREATE_ORDER_MUTATION } from '@/lib/graphql/order';
 import { PROCESS_PAYMENT_MUTATION, VERIFY_PAYMENT_MUTATION } from '@/lib/graphql/payment';
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery';
 import { VALIDATE_COUPON_QUERY } from '@/lib/graphql/store';
-import { CLEAR_CART_MUTATION } from '@/lib/graphql/cart';
-import { clearCart } from '@/lib/features/cart/cartSlice';
+import { ADD_TO_CART_MUTATION, CLEAR_CART_MUTATION, GET_CART_QUERY } from '@/lib/graphql/cart';
+import { clearCart, setCart } from '@/lib/features/cart/cartSlice';
+import { waitForCartSync } from '@/lib/features/cart/cartSync';
 import { setAddresses, normalizeAddress } from '@/lib/features/address/addressSlice';
 import { useCurrency } from '@/lib/features/currency/useCurrency';
 
@@ -45,16 +46,42 @@ const DELIVERY_PARTNERS = [
     },
 ];
 
+const generateIdempotencyKey = () => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+};
+
 const loadRazorpayScript = () => {
     return new Promise((resolve) => {
         if (typeof window === 'undefined') return resolve(false);
-        if (window.Razorpay) return resolve(true);
+        if (typeof window.Razorpay === 'function') return resolve(true);
+
+        const existingScript = document.querySelector('script[src*="checkout.razorpay.com/v1/checkout.js"]');
+        if (existingScript) {
+            if (existingScript.dataset.loaded === 'true' && typeof window.Razorpay === 'function') {
+                return resolve(true);
+            }
+            existingScript.remove();
+        }
 
         const script = document.createElement('script');
         script.src = 'https://checkout.razorpay.com/v1/checkout.js';
         script.async = true;
-        script.onload = () => resolve(true);
+
+        const timeout = setTimeout(() => {
+            console.error('Timed out loading Razorpay SDK');
+            resolve(typeof window.Razorpay === 'function');
+        }, 12000);
+
+        script.onload = () => {
+            clearTimeout(timeout);
+            script.dataset.loaded = 'true';
+            resolve(typeof window.Razorpay === 'function');
+        };
         script.onerror = () => {
+            clearTimeout(timeout);
             console.error('Failed to load Razorpay SDK');
             resolve(false);
         };
@@ -88,6 +115,13 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     const [couponCodeInput, setCouponCodeInput] = useState('');
     const [coupon, setCoupon] = useState('');
     const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+    // Preload Razorpay SDK when online payment is selected
+    useEffect(() => {
+        if (paymentMethod === 'RAZORPAY') {
+            loadRazorpayScript();
+        }
+    }, [paymentMethod]);
 
     // Fetch user addresses from BE if user is logged in and list is empty
     useEffect(() => {
@@ -257,6 +291,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
         if (!selectedAddress) {
             toast.error('Please select or add a delivery address');
+            setShowAddressModal(true);
             return;
         }
 
@@ -277,9 +312,39 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
         let createdOrder = null;
         setIsSubmitting(true);
-        const loadingToastId = toast.loading('Creating order...');
+        let activeToastId = toast.loading('Creating order...');
 
         try {
+            // Ensure any in-flight Buy Now / Add-to-Cart mutations have settled before creating order
+            await waitForCartSync();
+
+            let resolvedCartId = cartId;
+            if (isAuthenticated && !resolvedCartId && items.length > 0) {
+                try {
+                    const cartRes = await graphqlRequest(GET_CART_QUERY);
+                    let backendCart = cartRes?.cart;
+                    if (!backendCart?.items?.length) {
+                        for (const item of items) {
+                            const addRes = await graphqlRequest(ADD_TO_CART_MUTATION, {
+                                input: {
+                                    productId: String(item.id || item.productId),
+                                    quantity: Number(item.quantity) || 1,
+                                },
+                            });
+                            if (addRes?.addToCart) {
+                                backendCart = addRes.addToCart;
+                            }
+                        }
+                    }
+                    if (backendCart) {
+                        dispatch(setCart(backendCart));
+                        resolvedCartId = backendCart.id || resolvedCartId;
+                    }
+                } catch (syncErr) {
+                    console.warn('Cart pre-checkout sync notice:', syncErr);
+                }
+            }
+
             // Check for valid UUID for shippingAddressId
             const isValidUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(selectedAddress.id || ''));
             const shippingAddressId = isValidUUID ? String(selectedAddress.id) : undefined;
@@ -297,7 +362,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
             const discountAmount = coupon
                 ? (coupon.discountAmount !== undefined ? Number(coupon.discountAmount) : (coupon.discount / 100 * totalPrice))
                 : 0;
-            const orderIdempotencyKey = crypto.randomUUID();
+            const orderIdempotencyKey = generateIdempotencyKey();
             const primaryStoreId = coupon?.storeId || items?.find(it => it.storeId)?.storeId;
             const resolvedContact = String(selectedAddress?.phone || reduxUser?.phone || '').trim();
 
@@ -313,7 +378,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 ...(coupon?.code ? { couponCode: coupon.code } : {}),
                 ...(primaryStoreId ? { storeId: String(primaryStoreId) } : {}),
                 ...(shippingAddressId ? { shippingAddressId } : {}),
-                ...(cartId ? { cartId: String(cartId) } : {}),
+                ...(resolvedCartId ? { cartId: String(resolvedCartId) } : {}),
             };
 
             // 1. Create authoritative order on backend
@@ -324,7 +389,8 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 throw new Error('Order creation did not return a valid order ID');
             }
 
-            toast.dismiss(loadingToastId);
+            toast.dismiss(activeToastId);
+            activeToastId = null;
 
             // Handle Multi-vendor info if linked by parentOrderId
             if (createdOrder.parentOrderId && createdOrder.parentOrderId !== createdOrder.id) {
@@ -333,16 +399,17 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
             // 2. Handle Payment Flow based on selection
             if (paymentMethod === 'COD') {
-                const codToastId = toast.loading('Confirming Cash on Delivery order...');
+                activeToastId = toast.loading('Confirming Cash on Delivery order...');
                 const codPaymentRes = await graphqlRequest(PROCESS_PAYMENT_MUTATION, {
                     input: {
                         orderId: createdOrder.id,
                         paymentMethod: 'COD',
-                        idempotencyKey: crypto.randomUUID(),
+                        idempotencyKey: generateIdempotencyKey(),
                     }
                 });
 
-                toast.dismiss(codToastId);
+                toast.dismiss(activeToastId);
+                activeToastId = null;
 
                 if (codPaymentRes?.processPayment) {
                     dispatch(clearCart());
@@ -364,20 +431,21 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 }
             } else if (paymentMethod === 'RAZORPAY') {
                 const sdkLoaded = await loadRazorpayScript();
-                if (!sdkLoaded) {
-                    throw new Error('Unable to load Razorpay payment gateway. Please check your network connection.');
+                if (!sdkLoaded || typeof window.Razorpay !== 'function') {
+                    throw new Error('Unable to load Razorpay payment gateway. Please check your network or ad-blocker and try again.');
                 }
 
                 // 2a. Initialize authoritative payment & Razorpay order on backend
-                const initToastId = toast.loading('Initializing Razorpay payment...');
+                activeToastId = toast.loading('Initializing Razorpay payment...');
                 const initRes = await graphqlRequest(PROCESS_PAYMENT_MUTATION, {
                     input: {
                         orderId: createdOrder.id,
                         paymentMethod: 'RAZORPAY',
-                        idempotencyKey: crypto.randomUUID(),
+                        idempotencyKey: generateIdempotencyKey(),
                     }
                 });
-                toast.dismiss(initToastId);
+                toast.dismiss(activeToastId);
+                activeToastId = null;
 
                 const payInit = initRes?.processPayment;
                 if (!payInit) {
@@ -385,19 +453,6 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 }
                 if (payInit.status === 'FAILED') {
                     throw new Error(payInit.failureReason || 'Payment initialization failed');
-                }
-                if (payInit.status === 'SUCCESS') {
-                    dispatch(clearCart());
-                    try {
-                        await graphqlRequest(CLEAR_CART_MUTATION, { userId: userId ? String(userId) : undefined });
-                    } catch {}
-                    toast.success('Payment verified! Order placed successfully.');
-                    if (onOrderComplete) {
-                        onOrderComplete({ status: 'success', order: createdOrder, ...orderSnapshot });
-                    } else {
-                        router.push('/orders');
-                    }
-                    return;
                 }
 
                 // Get Razorpay Key from environment or active test key
@@ -440,19 +495,22 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     handler: async function (response) {
                         const verifyToastId = toast.loading('Verifying Razorpay payment...');
                         try {
-                            const verifyRes = await graphqlRequest(VERIFY_PAYMENT_MUTATION, {
-                                input: {
-                                    paymentId: payInit.id || undefined,
-                                    orderId: createdOrder.id,
-                                    gatewayOrderId: response.razorpay_order_id || gatewayOrderId || undefined,
-                                    gatewayPaymentId: response.razorpay_payment_id,
-                                    gatewaySignature: response.razorpay_signature || '',
-                                }
-                            });
+                            let verified = payInit;
+                            if (payInit.status !== 'SUCCESS') {
+                                const verifyRes = await graphqlRequest(VERIFY_PAYMENT_MUTATION, {
+                                    input: {
+                                        paymentId: payInit.id || undefined,
+                                        orderId: createdOrder.id,
+                                        gatewayOrderId: response.razorpay_order_id || gatewayOrderId || undefined,
+                                        gatewayPaymentId: response.razorpay_payment_id,
+                                        gatewaySignature: response.razorpay_signature || '',
+                                    }
+                                });
+                                verified = verifyRes?.verifyPayment;
+                            }
 
                             toast.dismiss(verifyToastId);
 
-                            const verified = verifyRes?.verifyPayment;
                             if (verified?.status === 'SUCCESS' || verified?.status === 'PENDING') {
                                 dispatch(clearCart());
                                 try {
@@ -524,7 +582,9 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 rzp.open();
             }
         } catch (error) {
-            toast.dismiss(loadingToastId);
+            if (activeToastId) {
+                toast.dismiss(activeToastId);
+            }
             console.error('Checkout error:', error);
             const errMsg = error.message || 'Failed to complete order. Please try again.';
             toast.error(errMsg);

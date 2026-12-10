@@ -33,6 +33,10 @@ import toast from 'react-hot-toast'
 import { useDialog } from '@/components/DialogProvider'
 import AddressModal, { resolveUserId } from '@/components/AddressModal'
 import ImageCropModal from '@/components/ImageCropModal'
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint'
+import { getPasswordRequirements } from '@/lib/authHelpers'
+import { validatePhoneNumber } from '@/lib/phoneValidation'
+import PhoneValidationHint from '@/components/PhoneValidationHint'
 import DobPicker from '@/components/DobPicker'
 import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
 import { useDispatch, useSelector } from 'react-redux'
@@ -552,6 +556,12 @@ export default function ProfilePage() {
 
         if (!profileData.firstName?.trim()) {
             toast.error('First name is required')
+            return
+        }
+
+        const phoneCheck = validatePhoneNumber(profileData.phone, { required: false, label: 'Phone number' })
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error)
             return
         }
 
@@ -1159,10 +1169,11 @@ export default function ProfilePage() {
                                                         value={profileData.phone}
                                                         onChange={handleProfileChange}
                                                         className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-1 focus:ring-slate-800 outline-none text-slate-800 text-sm transition"
-                                                        placeholder="+1 (555) 000-0000"
+                                                        placeholder="+91 98765 43210"
                                                     />
                                                     <Phone size={16} className="absolute left-3.5 top-3 text-slate-400" />
                                                 </div>
+                                                <PhoneValidationHint value={profileData.phone} required={false} label="Phone number" />
                                             </div>
 
                                             <div>
@@ -1452,7 +1463,7 @@ export default function ProfilePage() {
                                                 name="newPassword"
                                                 value={securityData.newPassword}
                                                 onChange={handleSecurityChange}
-                                                placeholder="••••••••"
+                                                placeholder={getPasswordRequirements(securityData.newPassword).placeholder}
                                                 className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 focus:border-slate-800 focus:ring-1 focus:ring-slate-800 outline-none text-slate-800 text-sm transition"
                                             />
                                             <button
@@ -1463,6 +1474,7 @@ export default function ProfilePage() {
                                                 {showPassword.new ? <EyeOff size={16} /> : <Eye size={16} />}
                                             </button>
                                         </div>
+                                        <PasswordRequirementsHint password={securityData.newPassword} />
                                     </div>
 
                                     <div>

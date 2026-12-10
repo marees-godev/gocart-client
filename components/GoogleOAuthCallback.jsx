@@ -13,6 +13,7 @@ import {
 } from '@/lib/graphql/auth'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { getGoogleRedirectUri, getGoogleOAuthURL } from '@/lib/googleAuth'
+import { resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers'
 import { X, ShieldCheck, CheckCircle2, Loader2, ArrowRight, UserPlus, Sparkles, ArrowLeft } from 'lucide-react'
 
 const STEPS = [
@@ -165,25 +166,14 @@ export default function GoogleOAuthCallback() {
 
                 dispatch(setAuth({ user, token }))
 
-                // Hydrate full user details in the background
-                graphqlRequest(GET_ME_QUERY)
-                    .then((res) => {
-                        if (res?.me) {
-                            const me = res.me
-                            const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim()
-                            const freshUser = {
-                                ...user, ...me,
-                                name: fullName || me.username || user?.name || me.email?.split('@')[0] || 'User',
-                                firstName: me.firstName || '',
-                                lastName: me.lastName || '',
-                                avatar: me.avatarUrl || null,
-                                avatarUrl: me.avatarUrl || null,
-                            }
-                            localStorage.setItem('user', JSON.stringify(freshUser))
-                            dispatch(setAuth({ user: freshUser, token }))
-                        }
-                    })
-                    .catch(() => {})
+                // Hydrate full user details before greeting
+                const resolvedUser = await resolveHydratedUser(
+                    user,
+                    token,
+                    dispatch,
+                    setAuth,
+                    () => graphqlRequest(GET_ME_QUERY)
+                )
 
                 // Restore pending cart item
                 const pending = localStorage.getItem('pendingCartItem')
@@ -196,7 +186,7 @@ export default function GoogleOAuthCallback() {
                 setDone(true)
                 await new Promise((r) => setTimeout(r, 600))
 
-                toast.success(`Welcome, ${user?.name || 'Shopper'}!`)
+                toast.success(`Welcome, ${getWelcomeDisplayName(resolvedUser, 'Shopper')}!`)
 
                 const finalRole = user?.role || authPayload.role || targetRole
                 if (finalRole === 'ADMIN') {

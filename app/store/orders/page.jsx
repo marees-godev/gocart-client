@@ -608,14 +608,21 @@ function StoreOrdersContent() {
                                                             type="button"
                                                             onClick={(e) => {
                                                                 e.stopPropagation()
-                                                                handleCopy(displayOrderNumber, order.id)
+                                                                handleCopy(order.id || displayOrderNumber, order.id)
                                                             }}
                                                             className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
-                                                            title="Copy Order ID"
+                                                            title="Copy actual Order ID"
                                                         >
                                                             {copiedId === order.id ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                                                         </button>
                                                     </div>
+                                                    {order.id && (
+                                                        <div className="flex items-center gap-1 text-[11px] font-mono text-slate-500">
+                                                            <span className="truncate max-w-[170px]" title={order.id}>
+                                                                ID: {order.id}
+                                                            </span>
+                                                        </div>
+                                                    )}
                                                     <div className="flex items-center gap-1 text-[11px] text-slate-400">
                                                         <Calendar size={11} />
                                                         <span>{formattedDate}</span>
@@ -777,13 +784,18 @@ function StoreOrdersContent() {
                                     </h2>
                                     <button
                                         type="button"
-                                        onClick={() => handleCopy(selectedOrder.orderNumber || selectedOrder.id, 'modal')}
+                                        onClick={() => handleCopy(selectedOrder.id || selectedOrder.orderNumber, 'modal')}
                                         className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                                        title="Copy Order ID"
+                                        title="Copy actual Order ID"
                                     >
-                                        <Copy size={13} />
+                                        {copiedId === 'modal' ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                                     </button>
                                 </div>
+                                {selectedOrder.id && (
+                                    <p className="text-[11px] font-mono text-slate-500 mt-0.5 select-all">
+                                        Order ID: {selectedOrder.id}
+                                    </p>
+                                )}
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     Placed on {new Date(selectedOrder.createdAt).toLocaleString()}
                                 </p>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { 
     X, 
     Mail, 
@@ -32,7 +32,8 @@ import { GET_ME_QUERY } from '@/lib/graphql/user';
 import { getGoogleOAuthURL } from '@/lib/googleAuth';
 import { getFacebookOAuthURL } from '@/lib/facebookAuth';
 import NoAccountPrompt from '@/components/NoAccountPrompt';
-import { isAccountNotFoundError } from '@/lib/authHelpers';
+import PasswordRequirementsHint from '@/components/PasswordRequirementsHint';
+import { isAccountNotFoundError, getPasswordRequirements, resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers';
 import toast from 'react-hot-toast';
 
 const ROLE_OPTIONS = [
@@ -65,6 +66,7 @@ export default function LoginModal({
     initialRole = 'USER'
 }) {
     const router = useRouter();
+    const pathname = usePathname();
     const dispatch = useDispatch();
 
     const [mounted, setMounted] = useState(false);
@@ -178,7 +180,7 @@ export default function LoginModal({
         setMode('login');
     };
 
-    const handleAuthSuccess = (authData) => {
+    const handleAuthSuccess = async (authData) => {
         const token = authData.token;
         const refreshToken = authData.refreshToken;
         const expiresIn = authData.expiresIn || 604800;
@@ -198,9 +200,10 @@ export default function LoginModal({
             id: tokenPayload.user_id || tokenPayload.userId || tokenPayload.sub || '',
             email: tokenPayload.email || formData.email,
             role: finalRole,
-            name: tokenPayload.name || formData.firstName || 'User',
+            name: tokenPayload.name || tokenPayload.username || formData.firstName || formData.email?.split('@')[0] || 'Shopper',
             firstName: tokenPayload.first_name || tokenPayload.firstName || formData.firstName || '',
             lastName: tokenPayload.last_name || tokenPayload.lastName || formData.lastName || '',
+            username: tokenPayload.username || '',
         };
 
         if (typeof window !== 'undefined') {
@@ -214,35 +217,50 @@ export default function LoginModal({
 
         dispatch(setAuth({ user, token }));
 
-        // Fetch fresh profile in background
-        graphqlRequest(GET_ME_QUERY)
-            .then((res) => {
-                if (res?.me) {
-                    const me = res.me;
-                    const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim();
-                    const freshUser = {
-                        ...user,
-                        ...me,
-                        role: me.role || user.role || finalRole,
-                        name: fullName || me.username || user.name,
-                    };
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('user', JSON.stringify(freshUser));
-                    }
-                    dispatch(setAuth({ user: freshUser, token }));
-                }
-            })
-            .catch(() => {});
+        const resolvedUser = await resolveHydratedUser(
+            user,
+            token,
+            dispatch,
+            setAuth,
+            () => graphqlRequest(GET_ME_QUERY)
+        );
 
-        toast.success(`Welcome back, ${user.firstName || user.name || 'Shopper'}!`);
+        toast.success(`Welcome back, ${getWelcomeDisplayName(resolvedUser, 'Shopper')}!`);
         
+        const isAuthPage = pathname === '/login' || pathname === '/merchant/login' || pathname === '/delivery/login';
+
         if (onSuccess) {
             onSuccess(user);
+            if (isAuthPage) {
+                const redirectParam = typeof window !== 'undefined'
+                    ? new URLSearchParams(window.location.search).get('redirect')
+                    : null;
+                if (redirectParam) {
+                    router.push(redirectParam);
+                } else if (finalRole === 'ADMIN') {
+                    window.location.href = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
+                } else if (finalRole === 'MERCHANT' || finalRole === 'SELLER') {
+                    router.push('/store');
+                } else if (finalRole === 'DELIVERY_PARTNER') {
+                    router.push('/delivery');
+                } else {
+                    router.push('/');
+                }
+            }
         } else {
-            if (finalRole === 'MERCHANT' || finalRole === 'SELLER') {
+            const redirectParam = isAuthPage && typeof window !== 'undefined'
+                ? new URLSearchParams(window.location.search).get('redirect')
+                : null;
+            if (redirectParam) {
+                router.push(redirectParam);
+            } else if (finalRole === 'ADMIN') {
+                window.location.href = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
+            } else if (finalRole === 'MERCHANT' || finalRole === 'SELLER') {
                 router.push('/store');
             } else if (finalRole === 'DELIVERY_PARTNER') {
                 router.push('/delivery');
+            } else if (isAuthPage) {
+                router.push('/');
             }
         }
         onClose();
@@ -264,7 +282,7 @@ export default function LoginModal({
                 });
 
                 if (res?.login) {
-                    handleAuthSuccess(res.login);
+                    await handleAuthSuccess(res.login);
                 } else {
                     throw new Error('Invalid login response from server');
                 }
@@ -313,7 +331,7 @@ export default function LoginModal({
                                 }
                             });
                             if (loginRes?.login) {
-                                handleAuthSuccess(loginRes.login);
+                                await handleAuthSuccess(loginRes.login);
                                 return;
                             }
                         } catch {
@@ -667,7 +685,11 @@ export default function LoginModal({
                                             required
                                             value={formData.password}
                                             onChange={handleChange}
-                                            placeholder="••••••••"
+                                            placeholder={
+                                                mode === 'register'
+                                                    ? getPasswordRequirements(formData.password).placeholder
+                                                    : '••••••••'
+                                            }
                                             className="w-full pl-9 pr-9 py-2 text-xs rounded-xl border border-slate-200 focus:border-green-500 focus:ring-1 focus:ring-green-500 outline-none text-slate-800 transition"
                                         />
                                         <Lock size={14} className="absolute left-3 top-2.5 text-slate-400" />
@@ -679,6 +701,9 @@ export default function LoginModal({
                                             {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                                         </button>
                                     </div>
+                                    {mode === 'register' && (
+                                        <PasswordRequirementsHint compact password={formData.password} />
+                                    )}
                                 </div>
 
                                 {mode === 'register' && (

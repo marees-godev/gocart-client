@@ -25,6 +25,8 @@ import {
 } from 'lucide-react'
 import { useStore } from '@/components/store/StoreLayout'
 import { graphqlRequest } from '@/lib/apiClient'
+import { validatePhoneNumber } from '@/lib/phoneValidation'
+import PhoneValidationHint from '@/components/PhoneValidationHint'
 import {
     UPDATE_STORE_MUTATION,
     PUBLISH_STORE_MUTATION,
@@ -170,6 +172,12 @@ export default function MerchantStoreSettings() {
         e.preventDefault()
         if (!storeInfo?.id) {
             toast.error("No store record found to update")
+            return
+        }
+
+        const phoneCheck = validatePhoneNumber(storeData.contact, { required: true, label: 'Business phone number' })
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error)
             return
         }
 
@@ -509,6 +517,7 @@ export default function MerchantStoreSettings() {
                                     />
                                     <Phone size={16} className="absolute left-3.5 top-3 text-slate-400" />
                                 </div>
+                                <PhoneValidationHint value={storeData.contact} required label="Business phone number" />
                             </div>
                         </div>
 
@@ -828,11 +837,12 @@ export default function MerchantStoreSettings() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Business Phone</label>
                                 <input
-                                    type="text"
+                                    type="tel"
                                     value={merchantForm.businessPhone}
                                     onChange={(e) => setMerchantForm({ ...merchantForm, businessPhone: e.target.value })}
                                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-slate-800"
                                 />
+                                <PhoneValidationHint value={merchantForm.businessPhone} required={false} label="Business phone" />
                             </div>
                         </div>
 
@@ -842,6 +852,11 @@ export default function MerchantStoreSettings() {
                                     type="button"
                                     disabled={savingMerchant || !storeInfo?.merchantId}
                                     onClick={async () => {
+                                        const merchantPhoneCheck = validatePhoneNumber(merchantForm.businessPhone, { required: false, label: 'Business phone' })
+                                        if (!merchantPhoneCheck.valid) {
+                                            toast.error(merchantPhoneCheck.error)
+                                            return
+                                        }
                                         setSavingMerchant(true)
                                         try {
                                             const res = await graphqlRequest(UPDATE_MERCHANT_MUTATION, {

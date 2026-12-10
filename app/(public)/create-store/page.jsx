@@ -15,6 +15,8 @@ import {
 } from "@/lib/graphql/store"
 import { graphqlRequest } from "@/lib/apiClient"
 import { tryPresignedStoreUpload, isPersistentImageUrl } from "@/lib/imageUpload"
+import { validatePhoneNumber } from "@/lib/phoneValidation"
+import PhoneValidationHint from "@/components/PhoneValidationHint"
 import DraftStoreReviewCard from "@/components/store/DraftStoreReviewCard"
 import ImageCropModal from "@/components/ImageCropModal"
 import {
@@ -248,6 +250,13 @@ export default function CreateStore() {
 
     const onSubmitHandler = async (e) => {
         e.preventDefault()
+
+        const phoneCheck = validatePhoneNumber(storeInfo.contact, { required: true, label: 'Contact number' })
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error)
+            return
+        }
+
         setSubmitting(true)
         try {
             const cleanSlug = (storeInfo.username || storeInfo.name)
@@ -473,15 +482,18 @@ export default function CreateStore() {
                         />
 
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-700 mt-2">Contact Number</p>
-                        <input
-                            name="contact"
-                            onChange={onChangeHandler}
-                            value={storeInfo.contact}
-                            type="tel"
-                            placeholder="+1 (555) 000-0000"
-                            required
-                            className="border border-slate-300 outline-slate-800 w-full max-w-lg p-2.5 rounded-lg text-slate-800 text-sm"
-                        />
+                        <div className="w-full max-w-lg">
+                            <input
+                                name="contact"
+                                onChange={onChangeHandler}
+                                value={storeInfo.contact}
+                                type="tel"
+                                placeholder="+91 98765 43210"
+                                required
+                                className="border border-slate-300 outline-slate-800 w-full p-2.5 rounded-lg text-slate-800 text-sm"
+                            />
+                            <PhoneValidationHint value={storeInfo.contact} required label="Contact number" />
+                        </div>
 
                         <p className="text-xs font-semibold uppercase tracking-wider text-slate-700 mt-2">Address</p>
                         <textarea
