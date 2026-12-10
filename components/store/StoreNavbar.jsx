@@ -18,6 +18,7 @@ import {
 import { logout } from "@/lib/features/auth/authSlice"
 import { graphqlRequest } from "@/lib/apiClient"
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
+import NotificationBell from "@/components/NotificationBell"
 import toast from "react-hot-toast"
 
 const StoreNavbar = ({ storeInfo, sidebar }) => {
@@ -82,7 +83,7 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                 </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 sm:gap-4">
                 {storeInfo?.slug && (approvalStatus === 'APPROVED' || approvalStatus === 'approved') && (
                     <Link
                         href={`/shop/${storeInfo.slug}`}
@@ -92,6 +93,8 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                         Storefront <ExternalLink size={12} />
                     </Link>
                 )}
+
+                <NotificationBell />
 
                 {/* Interactive Profile Pill Button & Dropdown */}
                 <div className="relative" ref={dropdownRef}>

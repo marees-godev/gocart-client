@@ -45,8 +45,28 @@ export default function MerchantCoupons() {
     })
 
     const fetchCoupons = useCallback(async () => {
-        setLoading(false)
-    }, [])
+        if (!storeInfo?.id) {
+            setCoupons([])
+            setLoading(false)
+            return
+        }
+        setLoading(true)
+        try {
+            const res = await graphqlRequest(GET_STORE_COUPONS_QUERY, {
+                storeId: String(storeInfo.id),
+                activeOnly: false,
+                limit: 50,
+                offset: 0,
+            })
+            const list = res?.storeCoupons?.coupons || []
+            setCoupons(list.filter((c) => !c.deletedAt))
+        } catch (err) {
+            toast.error(err.message || 'Failed to load store coupons')
+            setCoupons([])
+        } finally {
+            setLoading(false)
+        }
+    }, [storeInfo?.id])
 
     useEffect(() => {
         fetchCoupons()
@@ -56,6 +76,10 @@ export default function MerchantCoupons() {
         e.preventDefault()
         if (!storeInfo?.id) {
             toast.error('Store is not loaded yet')
+            return
+        }
+        if (!newCoupon.expiresAt) {
+            toast.error('Please select an expiration date')
             return
         }
         setSaving(true)
@@ -70,7 +94,7 @@ export default function MerchantCoupons() {
                 minOrderAmount: newCoupon.minOrderAmount ? Number(newCoupon.minOrderAmount) : 0,
                 ...(newCoupon.maxDiscountAmount ? { maxDiscountAmount: Number(newCoupon.maxDiscountAmount) } : {}),
                 ...(newCoupon.usageLimit ? { usageLimit: parseInt(newCoupon.usageLimit, 10) } : {}),
-                ...(newCoupon.expiresAt ? { expiresAt: new Date(`${newCoupon.expiresAt}T23:59:59Z`).toISOString() } : {}),
+                expiresAt: new Date(`${newCoupon.expiresAt}T23:59:59Z`).toISOString(),
                 isActive: true,
             }
             const res = await graphqlRequest(CREATE_COUPON_MUTATION, { input })
@@ -395,10 +419,11 @@ export default function MerchantCoupons() {
 
                             <div>
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                    Expiration Date
+                                    Expiration Date <span className="text-rose-500">*</span>
                                 </label>
                                 <input
                                     type="date"
+                                    required
                                     value={newCoupon.expiresAt}
                                     onChange={(e) => setNewCoupon({ ...newCoupon, expiresAt: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
