@@ -40,6 +40,8 @@ const StoreLayout = ({ children }) => {
     const pathname = usePathname()
     const dispatch = useDispatch()
     const authLoading = useSelector((state) => state.auth.loading)
+    const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
+    const authUser = useSelector((state) => state.auth.user)
 
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
@@ -55,20 +57,12 @@ const StoreLayout = ({ children }) => {
 
     const fetchStore = async () => {
         try {
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            if (!token) {
+            if (!isAuthenticated) {
                 router.push('/merchant/login?redirect=/store')
                 return
             }
 
-            let tokenRole = ''
-            try {
-                const base64Url = token.split('.')[1]
-                if (base64Url) {
-                    const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
-                    tokenRole = String(payload.role || '').toUpperCase()
-                }
-            } catch { }
+            const tokenRole = String(authUser?.role || '').toUpperCase()
             if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
                 setStoreInfo(null)
                 setIsSeller(false)

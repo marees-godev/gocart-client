@@ -196,57 +196,39 @@ function AuthFormInner({
         }
     }
 
-    // Handles storing session data and redirecting user
+    // Handles storing session data in Redux memory (HttpOnly cookies are set by /api/graphql)
     const handleAuthSuccess = async (authData) => {
-        const token = authData.token
-        const refreshToken = authData.refreshToken
-        let user = authData.user || null
+        const regFullName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim()
+        let user = authData.user || authData.sessionUser || null
 
-        if (!user && token) {
-            try {
-                const base64Url = token.split('.')[1]
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-                const decoded = JSON.parse(atob(base64))
-                const regFullName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim()
-                user = {
-                    id: decoded.userId || decoded.id || decoded.sub || '',
-                    name: decoded.name || regFullName || formData.email.split('@')[0],
-                    firstName: formData.firstName || '',
-                    lastName: formData.lastName || '',
-                    email: decoded.email || formData.email,
-                    role: authData.role || decoded.role || currentRole,
-                }
-            } catch {
-                const regFullName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim()
-                user = {
-                    id: '',
-                    name: regFullName || formData.email.split('@')[0],
-                    firstName: formData.firstName || '',
-                    lastName: formData.lastName || '',
-                    email: formData.email,
-                    role: authData.role || currentRole,
-                }
+        if (!user) {
+            user = {
+                id: '',
+                name: regFullName || formData.email.split('@')[0],
+                firstName: formData.firstName || '',
+                lastName: formData.lastName || '',
+                email: formData.email,
+                role: authData.role || currentRole,
+            }
+        } else {
+            user = {
+                ...user,
+                firstName: user.firstName || formData.firstName || '',
+                lastName: user.lastName || formData.lastName || '',
+                email: user.email || formData.email,
+                role: authData.role || user.role || currentRole,
             }
         }
 
-        localStorage.setItem('token', token)
-        if (refreshToken) {
-            localStorage.setItem('refreshToken', refreshToken)
-        }
-        if (user) {
-            localStorage.setItem('user', JSON.stringify(user))
-        }
-        setAuthCookie(token, authData.expiresIn)
-
         dispatch(setAuth({
             user: user,
-            token: token,
+            token: null,
         }))
 
         // Hydrate complete user profile before greeting
         const resolvedUser = await resolveHydratedUser(
             user,
-            token,
+            null,
             dispatch,
             setAuth,
             () => graphqlRequest(GET_ME_QUERY)
@@ -255,11 +237,11 @@ function AuthFormInner({
         toast.success(`Welcome back, ${getWelcomeDisplayName(resolvedUser, activeConfig.label)}!`)
 
         // Add pending cart item if user attempted to add-to-cart before login
-        const pendingCartItem = searchParams.get('addCart') || (typeof window !== 'undefined' ? localStorage.getItem('pendingCartItem') : null)
+        const pendingCartItem = searchParams.get('addCart') || (typeof window !== 'undefined' ? sessionStorage.getItem('pendingCartItem') : null)
         if (pendingCartItem) {
             dispatch(addToCart({ productId: pendingCartItem }))
             if (typeof window !== 'undefined') {
-                localStorage.removeItem('pendingCartItem')
+                sessionStorage.removeItem('pendingCartItem')
             }
             toast.success('Product added to your cart!')
         }

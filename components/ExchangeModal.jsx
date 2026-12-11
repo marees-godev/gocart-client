@@ -111,7 +111,7 @@ export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
             if (res?.lockExchangeQuote) {
                 setLockedQuote(res.lockExchangeQuote)
                 if (typeof window !== 'undefined') {
-                    localStorage.setItem(`exchange_quote_${product.id}`, JSON.stringify(res.lockExchangeQuote))
+                    sessionStorage.setItem(`exchange_quote_${product.id}`, JSON.stringify(res.lockExchangeQuote))
                 }
                 if (onQuoteLocked) onQuoteLocked(res.lockExchangeQuote)
                 toast.success('Exchange quote locked!')

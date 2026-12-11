@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useSelector } from 'react-redux'
 import {
     Store,
     TrendingUp,
@@ -21,25 +22,19 @@ import { GET_USER_STORE_QUERY } from '@/lib/graphql/store'
 import DraftStoreReviewCard from '@/components/store/DraftStoreReviewCard'
 
 export default function MerchantPortalLanding() {
+    const { isAuthenticated, loading: authLoading, user } = useSelector((state) => state.auth)
     const [userStore, setUserStore] = useState(null)
     const [loadingStore, setLoadingStore] = useState(true)
 
     useEffect(() => {
+        if (authLoading) return
         const fetchUserStore = async () => {
             try {
-                const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-                if (!token) {
+                if (!isAuthenticated) {
                     setLoadingStore(false)
                     return
                 }
-                let tokenRole = ''
-                try {
-                    const base64Url = token.split('.')[1]
-                    if (base64Url) {
-                        const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
-                        tokenRole = String(payload.role || '').toUpperCase()
-                    }
-                } catch {}
+                const tokenRole = String(user?.role || '').toUpperCase()
                 if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
                     setLoadingStore(false)
                     return
@@ -49,44 +44,39 @@ export default function MerchantPortalLanding() {
 
                 if (!store || !store.id) {
                     try {
-                        const base64Url = token.split('.')[1]
-                        if (base64Url) {
-                            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-                            const payload = JSON.parse(atob(base64))
-                            const merchantId = payload.merchant_id || payload.user_id || payload.sub
-                            if (merchantId) {
-                                const fallbackRes = await graphqlRequest(
-                                    `query GetStoresByMerchant($merchantId: ID) {
-                                        stores(merchantId: $merchantId, limit: 1) {
-                                            stores {
-                                                id
-                                                merchantId
-                                                name
-                                                slug
-                                                approvalStatus
-                                                rejectionReason
-                                                businessEmail
-                                                businessPhone
-                                                description
-                                                logoUrl
-                                                address
-                                                isVacationMode
-                                                isPublished
-                                                kycStatus
-                                                gstin
-                                                avgStoreRating
-                                                createdAt
-                                                updatedAt
-                                            }
+                        const merchantId = user?.merchant_id || user?.merchantId || user?.id
+                        if (merchantId) {
+                            const fallbackRes = await graphqlRequest(
+                                `query GetStoresByMerchant($merchantId: ID) {
+                                    stores(merchantId: $merchantId, limit: 1) {
+                                        stores {
+                                            id
+                                            merchantId
+                                            name
+                                            slug
+                                            approvalStatus
+                                            rejectionReason
+                                            businessEmail
+                                            businessPhone
+                                            description
+                                            logoUrl
+                                            address
+                                            isVacationMode
+                                            isPublished
+                                            kycStatus
+                                            gstin
+                                            avgStoreRating
+                                            createdAt
+                                            updatedAt
                                         }
-                                    }`,
-                                    { merchantId }
-                                ).catch(() => null)
+                                    }
+                                }`,
+                                { merchantId }
+                            ).catch(() => null)
 
-                                const fallbackStore = fallbackRes?.stores?.stores?.[0]
-                                if (fallbackStore) {
-                                    store = fallbackStore
-                                }
+                            const fallbackStore = fallbackRes?.stores?.stores?.[0]
+                            if (fallbackStore) {
+                                store = fallbackStore
                             }
                         }
                     } catch (fallbackErr) {
@@ -104,7 +94,7 @@ export default function MerchantPortalLanding() {
             }
         }
         fetchUserStore()
-    }, [])
+    }, [authLoading, isAuthenticated, user?.role, user?.id, user?.merchant_id, user?.merchantId])
 
     const isDraft = userStore?.approvalStatus === 'DRAFT' || userStore?.approvalStatus === 'draft'
 

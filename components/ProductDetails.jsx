@@ -73,10 +73,10 @@ const ProductDetails = ({ product }) => {
     // Restore pending cart item if user just returned from login
     useEffect(() => {
         if (isAuthenticated && typeof window !== 'undefined') {
-            const pendingItem = localStorage.getItem('pendingCartItem')
+            const pendingItem = sessionStorage.getItem('pendingCartItem')
             if (pendingItem === productId) {
                 dispatch(addToCart({ productId }))
-                localStorage.removeItem('pendingCartItem')
+                sessionStorage.removeItem('pendingCartItem')
                 toast.success('Product added to your cart!')
             }
         }
