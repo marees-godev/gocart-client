@@ -325,9 +325,11 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     let backendCart = cartRes?.cart;
                     if (!backendCart?.items?.length) {
                         for (const item of items) {
+                            const resolvedVariantId = item.variantId || (Array.isArray(item.variants) && item.variants.length > 0 ? item.variants[0].id : undefined);
                             const addRes = await graphqlRequest(ADD_TO_CART_MUTATION, {
                                 input: {
                                     productId: String(item.id || item.productId),
+                                    ...(resolvedVariantId ? { variantId: String(resolvedVariantId) } : {}),
                                     quantity: Number(item.quantity) || 1,
                                 },
                             });

@@ -36,11 +36,14 @@ import {
     PieChart,
     Pie,
     Cell,
+    Sector,
+    Rectangle,
     XAxis,
     YAxis,
     CartesianGrid,
     Tooltip,
-    Legend
+    Legend,
+    ReferenceLine
 } from 'recharts'
 import Loading from '@/components/Loading'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
@@ -136,24 +139,81 @@ function getStorageKey(storeId) {
 
 function CustomDarkTooltip({ active, payload, label, formatPrice }) {
     if (!active || !payload || payload.length === 0) return null
+    const rowData = payload[0]?.payload
     return (
-        <div className="rounded-2xl bg-slate-950/95 backdrop-blur-md text-white px-3.5 py-2.5 shadow-xl border border-slate-800 text-xs space-y-1.5">
-            {label && <p className="font-bold text-slate-200 border-b border-slate-800 pb-1">{label}</p>}
+        <div className="rounded-2xl bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 shadow-2xl border border-white/10 text-xs space-y-1.5 animate-in fade-in zoom-in-95 duration-150 min-w-[165px]">
+            {label && <p className="font-bold text-slate-100 border-b border-white/10 pb-1">{label}</p>}
             {payload.map((entry, idx) => {
                 const isMoney = String(entry.name || '').toLowerCase().includes('revenue')
+                const dotColor =
+                    entry.payload?.fill ||
+                    (entry.color && entry.color !== '#808080' ? entry.color : null) ||
+                    entry.fill ||
+                    '#10b981'
                 return (
                     <div key={idx} className="flex items-center justify-between gap-4">
                         <span className="flex items-center gap-1.5 text-slate-300">
-                            <span className="size-2 rounded-full" style={{ backgroundColor: entry.color || '#10b981' }} />
+                            <span className="size-2 rounded-full ring-2 ring-white/20" style={{ backgroundColor: dotColor }} />
                             {entry.name}
                         </span>
-                        <span className="font-bold text-white">
+                        <span className="font-bold text-white tabular-nums">
                             {isMoney ? formatPrice(entry.value) : entry.value}
                         </span>
                     </div>
                 )
             })}
+            {rowData?.rawOrders > 0 && rowData?.rawRevenue > 0 && (
+                <div className="flex items-center justify-between gap-4 pt-1 border-t border-white/10 text-[11px] text-slate-400">
+                    <span>Avg / order</span>
+                    <span className="font-semibold text-slate-200 tabular-nums">
+                        {formatPrice(rowData.rawRevenue / rowData.rawOrders)}
+                    </span>
+                </div>
+            )}
         </div>
+    )
+}
+
+function renderActivePieShape(props) {
+    const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload } = props
+    const sliceColor = payload?.fill || fill
+    return (
+        <g>
+            <Sector
+                cx={cx}
+                cy={cy}
+                innerRadius={innerRadius}
+                outerRadius={outerRadius + 6}
+                startAngle={startAngle}
+                endAngle={endAngle}
+                fill={sliceColor}
+                style={{ filter: 'drop-shadow(0 6px 14px rgba(15, 23, 42, 0.18))', transition: 'all 180ms ease-out' }}
+            />
+            <Sector
+                cx={cx}
+                cy={cy}
+                startAngle={startAngle}
+                endAngle={endAngle}
+                innerRadius={outerRadius + 9}
+                outerRadius={outerRadius + 12}
+                fill={sliceColor}
+                fillOpacity={0.3}
+            />
+        </g>
+    )
+}
+
+function renderActiveBar(props) {
+    const { payload, fill, ...rest } = props
+    const barColor = payload?.fill || fill
+    return (
+        <Rectangle
+            {...rest}
+            fill={barColor}
+            stroke="#ffffff"
+            strokeWidth={2}
+            style={{ filter: 'drop-shadow(0 6px 14px rgba(15, 23, 42, 0.18))', transition: 'all 150ms ease-out' }}
+        />
     )
 }
 
@@ -496,15 +556,21 @@ export default function MerchantAnalytics() {
                 rawStatus: k,
                 value: v,
             }))
-        const filteredStatuses = rawStatuses.filter((s) => s.value > 0)
+        const filteredStatuses = rawStatuses
+            .filter((s) => s.value > 0)
+            .map((s, idx) => ({
+                ...s,
+                fill: STATUS_COLORS[s.rawStatus] || PALETTE[idx % PALETTE.length],
+            }))
         const totalPie = filteredStatuses.reduce((sum, s) => sum + s.value, 0)
 
         const categoriesList = (analyticsData?.topCategories?.length > 0)
-            ? analyticsData.topCategories.map((c) => ({
+            ? analyticsData.topCategories.map((c, idx) => ({
                 id: c.categoryId,
                 name: c.categoryName || 'General',
                 units: Number(c.totalQuantity) || 0,
                 revenue: Number(Number(c.totalRevenue || 0).toFixed(2)),
+                fill: PALETTE[idx % PALETTE.length],
             }))
             : []
 
@@ -559,8 +625,8 @@ export default function MerchantAnalytics() {
                 pendingPayCount,
                 failedPayCount,
                 chartData: [
-                    { method: 'Online (Razorpay)', orders: onlineCount, revenue: Number(onlineRev.toFixed(2)) },
-                    { method: 'Cash on Delivery', orders: codCount, revenue: Number(codRev.toFixed(2)) },
+                    { method: 'Online (Razorpay)', orders: onlineCount, revenue: Number(onlineRev.toFixed(2)), fill: '#10b981' },
+                    { method: 'Cash on Delivery', orders: codCount, revenue: Number(codRev.toFixed(2)), fill: '#f59e0b' },
                 ],
             },
             insights: computedInsights,
@@ -1004,48 +1070,173 @@ export default function MerchantAnalytics() {
                                 <div className="h-[300px] flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                                     No sales trend data recorded in this timeframe yet.
                                 </div>
-                            ) : (
-                                <div className="h-[300px] w-full">
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <ComposedChart data={salesTrendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                                            <defs>
-                                                <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="5%" stopColor={activeTheme.primary} stopOpacity={0.4} />
-                                                    <stop offset="95%" stopColor={activeTheme.primary} stopOpacity={0.02} />
-                                                </linearGradient>
-                                                <linearGradient id="ordBarGradient" x1="0" y1="0" x2="0" y2="1">
-                                                    <stop offset="0%" stopColor={activeTheme.secondary} stopOpacity={0.95} />
-                                                    <stop offset="100%" stopColor={activeTheme.secondary} stopOpacity={0.55} />
-                                                </linearGradient>
-                                            </defs>
-                                            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                                            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                                            <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${symbol}${v}`} />
-                                            <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                                            <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
-                                            <Legend wrapperStyle={{ fontSize: '12px' }} />
+                            ) : (() => {
+                                const totalTrendRev = salesTrendData.reduce((sum, d) => sum + (d.rawRevenue || 0), 0)
+                                const totalTrendOrders = salesTrendData.reduce((sum, d) => sum + (d.rawOrders || 0), 0)
+                                const avgDailyRev = salesTrendData.length > 0 ? totalTrendRev / salesTrendData.length : 0
+                                const peakDay = [...salesTrendData].sort((a, b) => (b.rawRevenue || 0) - (a.rawRevenue || 0))[0]
+                                const formatCompactAxis = (v) => {
+                                    if (v >= 1000000) return `${symbol}${(v / 1000000).toFixed(1).replace(/\.0$/, '')}M`
+                                    if (v >= 1000) return `${symbol}${(v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`
+                                    return `${symbol}${v}`
+                                }
+                                const dynamicBarSize = salesTrendData.length > 24 ? 10 : salesTrendData.length > 14 ? 14 : 20
 
-                                            {(prefs.trendMetric === 'combined' || prefs.trendMetric === 'revenue') && (
-                                                prefs.trendChartStyle === 'bar' ? (
-                                                    <Bar yAxisId="left" dataKey="revenue" name="Revenue" fill={activeTheme.primary} radius={[8, 8, 0, 0]} barSize={20} />
-                                                ) : prefs.trendChartStyle === 'line' ? (
-                                                    <Line yAxisId="left" type="monotone" dataKey="revenue" name="Revenue" stroke={activeTheme.primary} strokeWidth={3} dot={{ r: 3.5 }} />
-                                                ) : (
-                                                    <Area yAxisId="left" type="monotone" dataKey="revenue" name="Revenue" stroke={activeTheme.primary} strokeWidth={3} fill="url(#revGradient)" />
-                                                )
-                                            )}
+                                return (
+                                    <div className="space-y-4">
+                                        {/* Quick Velocity Summary Strip */}
+                                        <div className="grid grid-cols-3 gap-2.5">
+                                            <div className="rounded-2xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5">
+                                                <p className="text-[11px] font-semibold text-slate-500">Period Revenue</p>
+                                                <p className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">{formatPrice(totalTrendRev)}</p>
+                                            </div>
+                                            <div className="rounded-2xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5">
+                                                <p className="text-[11px] font-semibold text-slate-500">Avg / Day</p>
+                                                <p className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">{formatPrice(avgDailyRev)}</p>
+                                            </div>
+                                            <div className="rounded-2xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5">
+                                                <p className="text-[11px] font-semibold text-slate-500">Peak Day</p>
+                                                <p className="text-sm font-extrabold text-slate-900 truncate mt-0.5">
+                                                    {peakDay?.rawRevenue > 0 ? `${peakDay.label} • ${formatPrice(peakDay.rawRevenue)}` : `${totalTrendOrders} orders`}
+                                                </p>
+                                            </div>
+                                        </div>
 
-                                            {(prefs.trendMetric === 'combined' || prefs.trendMetric === 'orders') && (
-                                                prefs.trendChartStyle === 'line' ? (
-                                                    <Line yAxisId="right" type="monotone" dataKey="orders" name="Orders" stroke={activeTheme.secondary} strokeWidth={2.5} dot={{ r: 3.5 }} />
-                                                ) : (
-                                                    <Bar yAxisId="right" dataKey="orders" name="Orders" fill="url(#ordBarGradient)" radius={[8, 8, 0, 0]} barSize={16} />
-                                                )
-                                            )}
-                                        </ComposedChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            )}
+                                        <div className="h-[290px] w-full">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <ComposedChart data={salesTrendData} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                                                    <defs>
+                                                        <linearGradient id="revGradient" x1="0" y1="0" x2="0" y2="1">
+                                                            <stop offset="0%" stopColor={activeTheme.primary} stopOpacity={0.35} />
+                                                            <stop offset="55%" stopColor={activeTheme.primary} stopOpacity={0.12} />
+                                                            <stop offset="100%" stopColor={activeTheme.primary} stopOpacity={0.0} />
+                                                        </linearGradient>
+                                                        <linearGradient id="ordBarGradient" x1="0" y1="0" x2="0" y2="1">
+                                                            <stop offset="0%" stopColor={activeTheme.secondary} stopOpacity={0.92} />
+                                                            <stop offset="100%" stopColor={activeTheme.secondary} stopOpacity={0.45} />
+                                                        </linearGradient>
+                                                    </defs>
+                                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.7} />
+                                                    <XAxis
+                                                        dataKey="label"
+                                                        tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }}
+                                                        axisLine={false}
+                                                        tickLine={false}
+                                                        dy={6}
+                                                        minTickGap={16}
+                                                    />
+                                                    <YAxis
+                                                        yAxisId="left"
+                                                        width={58}
+                                                        tick={{ fontSize: 11, fill: '#64748b' }}
+                                                        axisLine={false}
+                                                        tickLine={false}
+                                                        tickFormatter={formatCompactAxis}
+                                                    />
+                                                    <YAxis
+                                                        yAxisId="right"
+                                                        orientation="right"
+                                                        width={36}
+                                                        tick={{ fontSize: 11, fill: '#94a3b8' }}
+                                                        axisLine={false}
+                                                        tickLine={false}
+                                                        allowDecimals={false}
+                                                    />
+                                                    <Tooltip
+                                                        content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                                        cursor={{
+                                                            stroke: activeTheme.primary,
+                                                            strokeWidth: 1.5,
+                                                            strokeDasharray: '4 4',
+                                                            strokeOpacity: 0.6,
+                                                        }}
+                                                        wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                                    />
+                                                    <Legend
+                                                        verticalAlign="top"
+                                                        align="right"
+                                                        iconType="circle"
+                                                        iconSize={8}
+                                                        wrapperStyle={{ fontSize: '11px', fontWeight: 600, paddingBottom: '10px' }}
+                                                    />
+
+                                                    {!prefs.trendCumulative && avgDailyRev > 0 && (prefs.trendMetric === 'combined' || prefs.trendMetric === 'revenue') && (
+                                                        <ReferenceLine
+                                                            yAxisId="left"
+                                                            y={avgDailyRev}
+                                                            stroke={activeTheme.primary}
+                                                            strokeDasharray="4 4"
+                                                            strokeOpacity={0.45}
+                                                        />
+                                                    )}
+
+                                                    {(prefs.trendMetric === 'combined' || prefs.trendMetric === 'revenue') && (
+                                                        prefs.trendChartStyle === 'bar' ? (
+                                                            <Bar
+                                                                yAxisId="left"
+                                                                dataKey="revenue"
+                                                                name="Revenue"
+                                                                fill={activeTheme.primary}
+                                                                radius={[6, 6, 0, 0]}
+                                                                barSize={dynamicBarSize}
+                                                                activeBar={(props) => renderActiveBar({ ...props, fill: activeTheme.primary })}
+                                                            />
+                                                        ) : prefs.trendChartStyle === 'line' ? (
+                                                            <Line
+                                                                yAxisId="left"
+                                                                type="monotone"
+                                                                dataKey="revenue"
+                                                                name="Revenue"
+                                                                stroke={activeTheme.primary}
+                                                                strokeWidth={3}
+                                                                dot={salesTrendData.length <= 14 ? { r: 3.5, fill: '#ffffff', stroke: activeTheme.primary, strokeWidth: 2 } : false}
+                                                                activeDot={{ r: 6, strokeWidth: 3, stroke: '#ffffff', fill: activeTheme.primary }}
+                                                            />
+                                                        ) : (
+                                                            <Area
+                                                                yAxisId="left"
+                                                                type="monotone"
+                                                                dataKey="revenue"
+                                                                name="Revenue"
+                                                                stroke={activeTheme.primary}
+                                                                strokeWidth={3}
+                                                                fill="url(#revGradient)"
+                                                                dot={salesTrendData.length <= 14 ? { r: 3, fill: '#ffffff', stroke: activeTheme.primary, strokeWidth: 2 } : false}
+                                                                activeDot={{ r: 6, strokeWidth: 3, stroke: '#ffffff', fill: activeTheme.primary }}
+                                                            />
+                                                        )
+                                                    )}
+
+                                                    {(prefs.trendMetric === 'combined' || prefs.trendMetric === 'orders') && (
+                                                        prefs.trendChartStyle === 'line' ? (
+                                                            <Line
+                                                                yAxisId="right"
+                                                                type="monotone"
+                                                                dataKey="orders"
+                                                                name="Orders"
+                                                                stroke={activeTheme.secondary}
+                                                                strokeWidth={2.5}
+                                                                dot={salesTrendData.length <= 14 ? { r: 3, fill: '#ffffff', stroke: activeTheme.secondary, strokeWidth: 2 } : false}
+                                                                activeDot={{ r: 5.5, strokeWidth: 2.5, stroke: '#ffffff', fill: activeTheme.secondary }}
+                                                            />
+                                                        ) : (
+                                                            <Bar
+                                                                yAxisId="right"
+                                                                dataKey="orders"
+                                                                name="Orders"
+                                                                fill="url(#ordBarGradient)"
+                                                                radius={[6, 6, 0, 0]}
+                                                                barSize={Math.max(8, dynamicBarSize - 4)}
+                                                                activeBar={(props) => renderActiveBar({ ...props, fill: activeTheme.secondary })}
+                                                            />
+                                                        )
+                                                    )}
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    </div>
+                                )
+                            })()}
                         </div>
                     )}
 
@@ -1076,15 +1267,20 @@ export default function MerchantAnalytics() {
                                                     innerRadius={58}
                                                     outerRadius={88}
                                                     paddingAngle={3}
+                                                    activeShape={renderActivePieShape}
                                                 >
                                                     {statusPieData.map((entry, idx) => (
                                                         <Cell
                                                             key={entry.rawStatus}
                                                             fill={STATUS_COLORS[entry.rawStatus] || PALETTE[idx % PALETTE.length]}
+                                                            className="cursor-pointer outline-none"
                                                         />
                                                     ))}
                                                 </Pie>
-                                                <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
+                                                <Tooltip
+                                                    content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                                    wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                                />
                                             </PieChart>
                                         </ResponsiveContainer>
                                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -1145,8 +1341,18 @@ export default function MerchantAnalytics() {
                                         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                         <XAxis dataKey="method" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                                         <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${symbol}${v}`} />
-                                        <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
-                                        <Bar dataKey="revenue" name="Revenue" radius={[10, 10, 0, 0]} barSize={42}>
+                                        <Tooltip
+                                            content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                            cursor={{ fill: activeTheme.primary, fillOpacity: 0.08, radius: 12 }}
+                                            wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                        />
+                                        <Bar
+                                            dataKey="revenue"
+                                            name="Revenue"
+                                            radius={[10, 10, 0, 0]}
+                                            barSize={42}
+                                            activeBar={renderActiveBar}
+                                        >
                                             <Cell fill="#10b981" />
                                             <Cell fill="#f59e0b" />
                                         </Bar>
@@ -1233,12 +1439,16 @@ export default function MerchantAnalytics() {
                                                     innerRadius={52}
                                                     outerRadius={88}
                                                     paddingAngle={3}
+                                                    activeShape={renderActivePieShape}
                                                 >
                                                     {categoryData.map((c, idx) => (
-                                                        <Cell key={c.id || idx} fill={PALETTE[idx % PALETTE.length]} />
+                                                        <Cell key={c.id || idx} fill={PALETTE[idx % PALETTE.length]} className="cursor-pointer outline-none" />
                                                     ))}
                                                 </Pie>
-                                                <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
+                                                <Tooltip
+                                                    content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                                    wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                                />
                                             </PieChart>
                                         </ResponsiveContainer>
                                     </div>
@@ -1262,8 +1472,18 @@ export default function MerchantAnalytics() {
                                                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                                 <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${symbol}${v}`} />
                                                 <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11, fill: '#334155', fontWeight: 600 }} axisLine={false} tickLine={false} />
-                                                <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
-                                                <Bar dataKey="revenue" name="Revenue" radius={[0, 10, 10, 0]} barSize={22}>
+                                                <Tooltip
+                                                    content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                                    cursor={{ fill: activeTheme.primary, fillOpacity: 0.08, radius: 10 }}
+                                                    wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                                />
+                                                <Bar
+                                                    dataKey="revenue"
+                                                    name="Revenue"
+                                                    radius={[0, 10, 10, 0]}
+                                                    barSize={22}
+                                                    activeBar={renderActiveBar}
+                                                >
                                                     {categoryData.map((c, idx) => (
                                                         <Cell key={c.id || idx} fill={PALETTE[idx % PALETTE.length]} />
                                                     ))}
@@ -1344,7 +1564,7 @@ export default function MerchantAnalytics() {
                     {visibleProducts.length > 0 && (
                         <div className="h-[230px] w-full">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={visibleProducts.slice(0, 8)} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                                <BarChart data={visibleProducts.slice(0, 8).map((p, idx) => ({ ...p, fill: PALETTE[idx % PALETTE.length] }))} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                                     <XAxis
                                         dataKey="name"
@@ -1360,12 +1580,17 @@ export default function MerchantAnalytics() {
                                         tickFormatter={(v) => (prefs.productChartMetric === 'units' ? v : `${symbol}${v}`)}
                                         allowDecimals={prefs.productChartMetric !== 'units'}
                                     />
-                                    <Tooltip content={<CustomDarkTooltip formatPrice={formatPrice} />} />
+                                    <Tooltip
+                                        content={<CustomDarkTooltip formatPrice={formatPrice} />}
+                                        cursor={{ fill: activeTheme.primary, fillOpacity: 0.08, radius: 12 }}
+                                        wrapperStyle={{ outline: 'none', pointerEvents: 'none' }}
+                                    />
                                     <Bar
                                         dataKey={prefs.productChartMetric === 'units' ? 'sales' : 'revenueRaw'}
                                         name={prefs.productChartMetric === 'units' ? 'Units Sold' : 'Revenue'}
                                         radius={[10, 10, 0, 0]}
                                         barSize={34}
+                                        activeBar={renderActiveBar}
                                     >
                                         {visibleProducts.slice(0, 8).map((p, idx) => (
                                             <Cell key={p.id || idx} fill={PALETTE[idx % PALETTE.length]} />

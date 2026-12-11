@@ -19,7 +19,7 @@ import { normalizeProduct } from "@/lib/features/product/productSlice";
 export default function Cart() {
     const { formatPrice } = useCurrency();
 
-    const { cartItems } = useSelector(state => state.cart);
+    const { cartItems, items: cartItemList } = useSelector(state => state.cart);
     const { isAuthenticated, user } = useSelector(state => state.auth);
     const products = useSelector(state => state.product.list);
 
@@ -74,28 +74,57 @@ export default function Cart() {
     const createCartArray = () => {
         let runningTotal = 0;
         const nextArray = [];
-        for (const [key, value] of Object.entries(cartItems || {})) {
-            const product =
-                products.find((p) => String(p.id) === String(key)) ||
-                fetchedCartProducts[String(key)];
-            if (product) {
-                nextArray.push({
-                    ...product,
-                    quantity: value,
-                });
-                runningTotal += (Number(product.price) || 0) * (Number(value) || 0);
+
+        if (Array.isArray(cartItemList) && cartItemList.length > 0) {
+            for (const cartRow of cartItemList) {
+                const product =
+                    products.find((p) => String(p.id) === String(cartRow.productId)) ||
+                    fetchedCartProducts[String(cartRow.productId)];
+                if (product) {
+                    const matchedVariant = cartRow.variantId && Array.isArray(product.variants)
+                        ? product.variants.find((v) => String(v.id) === String(cartRow.variantId))
+                        : null;
+                    const effectivePrice = Number(cartRow.unitPrice) || Number(matchedVariant?.price) || Number(product.price) || 0;
+                    const qty = Number(cartRow.quantity) || 0;
+                    if (qty > 0) {
+                        nextArray.push({
+                            ...product,
+                            variantId: cartRow.variantId || null,
+                            variantName: matchedVariant?.name || null,
+                            price: effectivePrice,
+                            quantity: qty,
+                        });
+                        runningTotal += effectivePrice * qty;
+                    }
+                }
+            }
+        } else {
+            for (const [key, value] of Object.entries(cartItems || {})) {
+                const product =
+                    products.find((p) => String(p.id) === String(key)) ||
+                    fetchedCartProducts[String(key)];
+                if (product) {
+                    nextArray.push({
+                        ...product,
+                        variantId: null,
+                        variantName: null,
+                        quantity: value,
+                    });
+                    runningTotal += (Number(product.price) || 0) * (Number(value) || 0);
+                }
             }
         }
         setTotalPrice(runningTotal);
         setCartArray(nextArray);
     };
 
-    const handleDeleteItemFromCart = async (productId) => {
-        dispatch(deleteItemFromCart({ productId }));
+    const handleDeleteItemFromCart = async (productId, variantId = null) => {
+        dispatch(deleteItemFromCart({ productId, variantId }));
         if (isAuthenticated) {
             try {
                 const res = await graphqlRequest(REMOVE_FROM_CART_MUTATION, {
                     productId: String(productId),
+                    ...(variantId ? { variantId: String(variantId) } : {}),
                     userId: user?.id ? String(user.id) : undefined,
                 });
                 if (res?.removeFromCart) {
@@ -122,7 +151,7 @@ export default function Cart() {
 
     useEffect(() => {
         createCartArray();
-    }, [cartItems, products, fetchedCartProducts]);
+    }, [cartItems, cartItemList, products, fetchedCartProducts]);
 
     return (
         <>
@@ -354,17 +383,22 @@ export default function Cart() {
                                                         >
                                                             {item.name}
                                                         </Link>
+                                                        {item.variantName && (
+                                                            <p className="text-[11px] font-medium text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mt-0.5">
+                                                                {item.variantName}
+                                                            </p>
+                                                        )}
                                                         <p className="text-xs text-slate-500">{item.category}</p>
                                                         <p className="text-slate-700 font-medium">{formatPrice(item.price)}</p>
                                                     </div>
                                                 </td>
                                                 <td className="text-center">
-                                                    <Counter productId={item.id} />
+                                                    <Counter productId={item.id} variantId={item.variantId || null} />
                                                 </td>
                                                 <td className="text-center font-medium">{formatPrice(item.price * item.quantity)}</td>
                                                 <td className="text-center max-md:hidden">
                                                     <button 
-                                                        onClick={() => handleDeleteItemFromCart(item.id)} 
+                                                        onClick={() => handleDeleteItemFromCart(item.id, item.variantId || null)} 
                                                         className="text-red-500 hover:bg-red-50 p-2.5 rounded-full active:scale-95 transition-all cursor-pointer"
                                                         title="Remove item"
                                                     >

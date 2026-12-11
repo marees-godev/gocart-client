@@ -374,7 +374,8 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
     const handleBuyAgain = async (item) => {
         if (!item.productId) return
         setAddingItemId(item.id)
-        dispatch(addToCart({ productId: item.productId, quantity: 1 }))
+        const variantId = item.variantId ? String(item.variantId) : undefined
+        dispatch(addToCart({ productId: item.productId, variantId: variantId || null, quantity: 1, unitPrice: item.unitPrice }))
         triggerCartPopup({
             id: item.productId,
             name: item.productName,
@@ -387,6 +388,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(item.productId),
+                        ...(variantId ? { variantId } : {}),
                         quantity: 1,
                     },
                 })
@@ -579,7 +581,15 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                     >
                                         {item.productName}
                                     </Link>
-                                    <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
+                                    <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500 flex-wrap">
+                                        {item.variantId && (
+                                            <>
+                                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-mono">
+                                                    Variant: {String(item.variantId).slice(0, 8)}
+                                                </span>
+                                                <span>•</span>
+                                            </>
+                                        )}
                                         <span>Qty: <strong className="text-slate-700">{item.quantity}</strong></span>
                                         <span>•</span>
                                         <span>Unit: {formatPrice(item.unitPrice)}</span>

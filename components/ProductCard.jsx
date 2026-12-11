@@ -221,10 +221,15 @@ const ProductCard = ({ product }) => {
         return () => clearTimeout(timer)
     }, [imageSrc])
 
+    const defaultVariant = Array.isArray(product.variants)
+        ? product.variants.find((v) => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
+        : null
+    const defaultVariantId = defaultVariant?.id ? String(defaultVariant.id) : undefined
+
     const handleQuickAddToCart = (e) => {
         e.preventDefault()
         e.stopPropagation()
-        dispatch(addToCart({ productId: product.id, quantity: 1 }))
+        dispatch(addToCart({ productId: product.id, variantId: defaultVariantId || null, quantity: 1 }))
         triggerCartPopup(product)
 
         if (isAuthenticated) {
@@ -232,6 +237,7 @@ const ProductCard = ({ product }) => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(product.id),
+                        ...(defaultVariantId ? { variantId: defaultVariantId } : {}),
                         quantity: 1,
                     },
                 })
@@ -243,7 +249,7 @@ const ProductCard = ({ product }) => {
     const handleIncrementQty = (e) => {
         e.preventDefault()
         e.stopPropagation()
-        dispatch(addToCart({ productId: product.id, quantity: 1 }))
+        dispatch(addToCart({ productId: product.id, variantId: defaultVariantId || null, quantity: 1 }))
         triggerCartPopup(product)
 
         if (isAuthenticated) {
@@ -251,6 +257,7 @@ const ProductCard = ({ product }) => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(product.id),
+                        ...(defaultVariantId ? { variantId: defaultVariantId } : {}),
                         quantity: 1,
                     },
                 })
@@ -262,12 +269,13 @@ const ProductCard = ({ product }) => {
     const handleDecrementQty = (e) => {
         e.preventDefault()
         e.stopPropagation()
-        dispatch(removeFromCart({ productId: product.id, quantity: 1 }))
+        dispatch(removeFromCart({ productId: product.id, variantId: defaultVariantId || null, quantity: 1 }))
 
         if (isAuthenticated) {
             enqueueCartSync(dispatch, async () => {
                 const res = await graphqlRequest(REMOVE_FROM_CART_MUTATION, {
                     productId: String(product.id),
+                    ...(defaultVariantId ? { variantId: defaultVariantId } : {}),
                     userId: user?.id ? String(user.id) : undefined,
                 })
                 return res?.removeFromCart
@@ -281,12 +289,13 @@ const ProductCard = ({ product }) => {
         if (isOutOfStock) return
 
         if (cartQty <= 0) {
-            dispatch(addToCart({ productId: product.id, quantity: 1 }))
+            dispatch(addToCart({ productId: product.id, variantId: defaultVariantId || null, quantity: 1 }))
             if (isAuthenticated) {
                 enqueueCartSync(dispatch, async () => {
                     const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                         input: {
                             productId: String(product.id),
+                            ...(defaultVariantId ? { variantId: defaultVariantId } : {}),
                             quantity: 1,
                         },
                     })
