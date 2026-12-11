@@ -28,6 +28,7 @@ const ProductDetails = ({ product }) => {
     const { formatPrice } = useCurrency()
 
     const cart = useSelector((state) => state.cart.cartItems)
+    const cartItemList = useSelector((state) => state.cart.items)
     const { isAuthenticated } = useSelector((state) => state.auth)
     const dispatch = useDispatch()
     const router = useRouter()
@@ -82,8 +83,9 @@ const ProductDetails = ({ product }) => {
     }, [isAuthenticated, productId, dispatch])
 
     const addToCartHandler = () => {
+        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
         // Optimistically add to cart for both guests and authenticated users
-        dispatch(addToCart({ productId }))
+        dispatch(addToCart({ productId, variantId: variantId || null, unitPrice: activePrice }))
         triggerCartPopup(product)
 
         if (isAuthenticated) {
@@ -91,6 +93,7 @@ const ProductDetails = ({ product }) => {
                 const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
                     input: {
                         productId: String(productId),
+                        ...(variantId ? { variantId } : {}),
                         quantity: 1,
                     },
                 })
@@ -214,14 +217,24 @@ const ProductDetails = ({ product }) => {
     const discount = activeMrp > activePrice ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0
     const activeImageIndex = Math.max(0, images.indexOf(mainImage))
 
+    const selectedVariantId = selectedVariant?.id ? String(selectedVariant.id) : null
+    const isCurrentInCart = Array.isArray(cartItemList) && cartItemList.length > 0
+        ? cartItemList.some((it) => String(it.productId) === String(productId) && (it.variantId ? String(it.variantId) : null) === selectedVariantId)
+        : Boolean(cart[productId])
+
     const handleBuyNow = () => {
         if (isOutOfStock) return
-        if (!cart[productId]) {
-            dispatch(addToCart({ productId }))
+        const variantId = selectedVariantId || undefined
+        if (!isCurrentInCart) {
+            dispatch(addToCart({ productId, variantId: variantId || null, unitPrice: activePrice }))
             if (isAuthenticated) {
                 enqueueCartSync(dispatch, async () => {
                     const res = await graphqlRequest(ADD_TO_CART_MUTATION, {
-                        input: { productId: String(productId), quantity: 1 },
+                        input: {
+                            productId: String(productId),
+                            ...(variantId ? { variantId } : {}),
+                            quantity: 1,
+                        },
                     })
                     return res?.addToCart
                 })
@@ -463,7 +476,7 @@ const ProductDetails = ({ product }) => {
                                 disabled={isOutOfStock}
                                 onClick={() => {
                                     if (isOutOfStock) return
-                                    !cart[productId] ? addToCartHandler() : router.push('/cart')
+                                    !isCurrentInCart ? addToCartHandler() : router.push('/cart')
                                 }}
                                 className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl transition shadow-sm ${
                                     isOutOfStock
@@ -472,7 +485,7 @@ const ProductDetails = ({ product }) => {
                                 }`}
                             >
                                 <ShoppingBag size={16} />
-                                <span>{isOutOfStock ? 'Out of Stock' : !cart[productId] ? 'Add to Cart' : 'View in Cart'}</span>
+                                <span>{isOutOfStock ? 'Out of Stock' : !isCurrentInCart ? 'Add to Cart' : 'View in Cart'}</span>
                             </button>
 
                             {!isOutOfStock && (

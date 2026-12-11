@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { makeStore } from '../lib/store'
 import { setAuth, logout, setLoading } from '@/lib/features/auth/authSlice'
-import { setCart, loadGuestCart, addToCart } from '@/lib/features/cart/cartSlice'
+import { setCart, loadGuestCart, loadGuestCartItems, addToCart } from '@/lib/features/cart/cartSlice'
 import { refreshAuthToken, isTokenExpired, decodeJwtPayload, setAuthCookie, clearAuthStorage, graphqlRequest } from '@/lib/apiClient'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
@@ -392,10 +392,23 @@ function CartInitializer() {
 
   // On mount (before auth resolved): seed Redux with the guest localStorage cart
   useEffect(() => {
+    const guestItemList = loadGuestCartItems()
+    if (guestItemList.length > 0) {
+      for (const item of guestItemList) {
+        if (item?.productId && item?.quantity > 0) {
+          dispatch(addToCart({
+            productId: item.productId,
+            variantId: item.variantId || null,
+            quantity: Number(item.quantity),
+            ...(item.unitPrice !== undefined ? { unitPrice: item.unitPrice } : {}),
+          }))
+        }
+      }
+      return
+    }
     const guestItems = loadGuestCart()
     const hasItems = Object.keys(guestItems).length > 0
     if (hasItems) {
-      // Dispatch individual addToCart so total stays correct
       for (const [productId, qty] of Object.entries(guestItems)) {
         for (let i = 0; i < qty; i++) {
           dispatch(addToCart({ productId }))
@@ -417,18 +430,35 @@ function CartInitializer() {
     const syncCart = async () => {
       try {
         // 1. Push any local guest items to the backend
+        const guestItemList = loadGuestCartItems()
         const guestItems = loadGuestCart()
         const pushPromises = []
-        for (const [productId, qty] of Object.entries(guestItems)) {
-          if (qty > 0) {
-            pushPromises.push(
-              graphqlRequest(ADD_TO_CART_MUTATION, {
-                input: {
-                  productId: String(productId),
-                  quantity: Number(qty),
-                },
-              }).catch(() => null)
-            )
+        if (guestItemList.length > 0) {
+          for (const item of guestItemList) {
+            if (item?.productId && item?.quantity > 0) {
+              pushPromises.push(
+                graphqlRequest(ADD_TO_CART_MUTATION, {
+                  input: {
+                    productId: String(item.productId),
+                    ...(item.variantId ? { variantId: String(item.variantId) } : {}),
+                    quantity: Number(item.quantity),
+                  },
+                }).catch(() => null)
+              )
+            }
+          }
+        } else {
+          for (const [productId, qty] of Object.entries(guestItems)) {
+            if (qty > 0) {
+              pushPromises.push(
+                graphqlRequest(ADD_TO_CART_MUTATION, {
+                  input: {
+                    productId: String(productId),
+                    quantity: Number(qty),
+                  },
+                }).catch(() => null)
+              )
+            }
           }
         }
         if (pushPromises.length > 0) {
