@@ -71,19 +71,19 @@ const Navbar = () => {
 
     const getSearchSessionId = () => {
         if (typeof window === 'undefined') return undefined
-        let sid = localStorage.getItem('gocart_session_id')
+        let sid = sessionStorage.getItem('gocart_session_id')
         if (!sid) {
             sid = `sess_${Math.random().toString(36).slice(2)}_${Date.now()}`
-            localStorage.setItem('gocart_session_id', sid)
+            sessionStorage.setItem('gocart_session_id', sid)
         }
         return sid
     }
 
-    // Load recent search history from localStorage (persisted alongside backend recordRecentSearch)
+    // Load recent search history from sessionStorage (persisted alongside backend recordRecentSearch)
     useEffect(() => {
         if (isShopPage || typeof window === 'undefined') return
         try {
-            const raw = localStorage.getItem('gocart_recent_searches')
+            const raw = sessionStorage.getItem('gocart_recent_searches')
             if (raw) {
                 const parsed = JSON.parse(raw)
                 if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 6))
@@ -170,7 +170,7 @@ const Navbar = () => {
             setRecentSearches((prev) => {
                 const next = [fallbackEntry, ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase())].slice(0, 6)
                 if (typeof window !== 'undefined') {
-                    try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+                    try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
                 }
                 return next
             })
@@ -183,7 +183,7 @@ const Navbar = () => {
                                 ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase()),
                             ].slice(0, 6)
                             if (typeof window !== 'undefined') {
-                                try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+                                try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
                             }
                             return next
                         })
@@ -200,7 +200,7 @@ const Navbar = () => {
         setRecentSearches((prev) => {
             const next = prev.filter((r) => r.id !== id)
             if (typeof window !== 'undefined') {
-                try { localStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
+                try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
             }
             return next
         })
@@ -213,7 +213,7 @@ const Navbar = () => {
     const handleClearRecentSearches = async () => {
         setRecentSearches([])
         if (typeof window !== 'undefined') {
-            try { localStorage.removeItem('gocart_recent_searches') } catch {}
+            try { sessionStorage.removeItem('gocart_recent_searches') } catch {}
         }
         const sessionId = isAuthenticated ? undefined : getSearchSessionId()
         graphqlRequest(CLEAR_MY_RECENT_SEARCHES_MUTATION, { sessionId }).catch(() => {})

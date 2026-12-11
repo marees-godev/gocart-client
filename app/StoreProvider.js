@@ -5,7 +5,7 @@ import { Provider, useDispatch, useSelector } from 'react-redux'
 import { makeStore } from '../lib/store'
 import { setAuth, logout, setLoading } from '@/lib/features/auth/authSlice'
 import { setCart, loadGuestCart, loadGuestCartItems, addToCart } from '@/lib/features/cart/cartSlice'
-import { refreshAuthToken, isTokenExpired, decodeJwtPayload, setAuthCookie, clearAuthStorage, graphqlRequest } from '@/lib/apiClient'
+import { refreshAuthToken, clearAuthStorage, graphqlRequest } from '@/lib/apiClient'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
 import { GET_ALL_STORES_QUERY } from '@/lib/graphql/store'
@@ -18,207 +18,130 @@ import { DialogProvider } from '@/components/DialogProvider'
 function AuthInitializer() {
   const dispatch = useDispatch()
   const refreshTimerRef = useRef(null)
+  const expiresAtRef = useRef(null)
+  const userRef = useRef(null)
 
   useEffect(() => {
     let isMounted = true
 
-    const scheduleProactiveRefresh = (activeToken) => {
+    const scheduleProactiveRefresh = (expiresAtMs) => {
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current)
         refreshTimerRef.current = null
       }
-      if (!activeToken || typeof window === 'undefined') return
-      if (!localStorage.getItem('refreshToken')) return
-
-      const payload = decodeJwtPayload(activeToken)
-      if (!payload?.exp) return
+      expiresAtRef.current = expiresAtMs || null
+      if (!expiresAtMs || typeof window === 'undefined') return
 
       // Refresh 60s before expiry (minimum 5s delay to avoid tight loops)
-      const refreshAtMs = (payload.exp - 60) * 1000
+      const refreshAtMs = expiresAtMs - 60 * 1000
       const delayMs = Math.max(5000, refreshAtMs - Date.now())
       // Cap at ~24 days to avoid 32-bit signed int overflow in setTimeout
       const safeDelayMs = Math.min(delayMs, 2147483647)
 
       refreshTimerRef.current = setTimeout(async () => {
         if (!isMounted) return
-        const currentRefresh = localStorage.getItem('refreshToken')
-        if (!currentRefresh) return
-        const nextToken = await refreshAuthToken()
-        if (nextToken && isMounted) {
-          scheduleProactiveRefresh(nextToken)
+        const refreshed = await refreshAuthToken()
+        if (refreshed?.expiresAt && isMounted) {
+          scheduleProactiveRefresh(refreshed.expiresAt)
         }
       }, safeDelayMs)
     }
 
-    const resolveCachedUser = (storedUser, activeToken) => {
-      let user = null
-      if (storedUser) {
-        try {
-          user = JSON.parse(storedUser)
-        } catch {
-          user = null
-        }
+    const normalizeUser = (baseUser) => {
+      if (!baseUser) return null
+      const user = { ...baseUser }
+      const computedFullName = `${user.firstName || ''} ${user.lastName || ''}`.trim()
+      if (computedFullName && (!user.name || user.name === user.email?.split('@')[0])) {
+        user.name = computedFullName
       }
-
-      if (!user && activeToken) {
-        const decoded = decodeJwtPayload(activeToken)
-        if (decoded) {
-          user = {
-            id: decoded.userId || decoded.id || decoded.sub || '',
-            name: decoded.name || decoded.email?.split('@')[0] || 'User',
-            email: decoded.email || '',
-            role: decoded.role || 'CUSTOMER',
-          }
-        }
-      }
-
-      if (user) {
-        const computedFullName = `${user.firstName || ''} ${user.lastName || ''}`.trim()
-        if (computedFullName && (!user.name || user.name === user.email?.split('@')[0])) {
-          user.name = computedFullName
-        }
-
-        const resolvedId = user?.id || user?.userId
-        if (resolvedId && (!user.avatar && !user.avatarUrl)) {
-          const dedicatedAvatar = localStorage.getItem(`user_avatar_${resolvedId}`)
-          if (dedicatedAvatar) {
-            user.avatar = dedicatedAvatar
-            user.avatarUrl = dedicatedAvatar
-          }
-        }
-      }
-
       return user
     }
 
     const initializeAuth = async () => {
       if (typeof window === 'undefined') return
 
-      let token = localStorage.getItem('token')
-      const refreshToken = localStorage.getItem('refreshToken')
-      const storedUser = localStorage.getItem('user')
+      // Remove any legacy auth keys from client storage
+      try {
+        localStorage.removeItem('token')
+        localStorage.removeItem('refreshToken')
+        localStorage.removeItem('user')
+        localStorage.removeItem('adminKey')
+      } catch {}
 
-      const adminKey = localStorage.getItem('adminKey')
-      if (adminKey) {
-        document.cookie = `adminKey=${adminKey}; path=/; max-age=2592000; SameSite=Lax`
-        
-        let adminUser = {
-          id: 'admin-root',
-          name: 'System Administrator',
-          email: 'admin@gocart.local',
-          role: 'ADMIN',
-        }
-        if (storedUser) {
-          try { adminUser = JSON.parse(storedUser) } catch {}
-        }
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'GET',
+          credentials: 'include',
+        })
+        const session = await res.json().catch(() => null)
+        if (!isMounted) return
 
-        if (!token) {
-          const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-          const payload = btoa(JSON.stringify({
-            sub: 'admin-root',
-            name: adminUser.name || 'System Administrator',
-            email: adminUser.email || 'admin@gocart.local',
-            role: 'ADMIN',
-            exp: Math.floor(Date.now() / 1000) + (86400 * 30),
-          }))
-          token = `${header}.${payload}.${btoa('admin_signature')}`
-          localStorage.setItem('token', token)
-        }
-
-        setAuthCookie(token, 2592000)
-        dispatch(setAuth({ user: adminUser, token }))
-        return
-      }
-
-      if (!token && !refreshToken) {
-        dispatch(setLoading(false))
-        return
-      }
-
-      // Check if token expired or missing and refresh using refresh token
-      if ((!token || isTokenExpired(token)) && refreshToken) {
-        const refreshedToken = await refreshAuthToken()
-        if (refreshedToken) {
-          token = refreshedToken
-        } else if (!localStorage.getItem('refreshToken')) {
-          // Server explicitly rejected refreshToken
-          token = null
-        } else {
-          // Transient error (e.g. PC just booted, network/backend temporarily unreachable):
-          // keep cached user session alive and retry when online/visible
-          const fallbackUser = resolveCachedUser(storedUser, token)
-          if (fallbackUser) {
-            if (token) setAuthCookie(token)
-            dispatch(setAuth({ user: fallbackUser, token: token || null }))
-          } else {
-            dispatch(setLoading(false))
-          }
+        if (!session?.authenticated || !session?.user) {
+          dispatch(setLoading(false))
           return
         }
-      } else if (token && isTokenExpired(token) && !refreshToken) {
-        // Token is expired and cannot be refreshed - clean up upfront
-        clearAuthStorage()
-        token = null
-      }
 
-      if (token) {
-        const user = resolveCachedUser(storedUser, token)
-        const resolvedId = user?.id || user?.userId
+        const initialUser = normalizeUser(session.user)
+        userRef.current = initialUser
+        dispatch(setAuth({ user: initialUser, token: null }))
 
-        // Keep cookie in sync so middleware doesn't reject routes on refresh
-        setAuthCookie(token)
+        if (session.expiresAt) {
+          scheduleProactiveRefresh(session.expiresAt)
+        }
 
-        dispatch(setAuth({ user, token }))
-        scheduleProactiveRefresh(token)
+        if (session.isAdmin) {
+          return
+        }
 
-        // Fetch fresh user profile from backend in background to populate real name & avatar
+        // Fetch fresh user profile from backend into Redux memory
         graphqlRequest(GET_ME_QUERY)
-          .then((res) => {
+          .then((meRes) => {
             if (!isMounted) return
-            const me = res?.me
+            const me = meRes?.me
             if (me) {
               const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim()
-              const uid = me.id || resolvedId
-              const dedicatedAvatar = uid && typeof window !== 'undefined'
-                ? localStorage.getItem(`user_avatar_${uid}`)
-                : null
-              const resolvedAvatar = me.avatarUrl || user?.avatar || user?.avatarUrl || dedicatedAvatar || null
+              const resolvedAvatar = me.avatarUrl || initialUser?.avatar || initialUser?.avatarUrl || null
 
               const freshUser = {
-                ...user,
+                ...initialUser,
                 ...me,
-                name: fullName || me.username || (user?.name && user.name !== user?.email?.split('@')[0] ? user.name : '') || me.email?.split('@')[0] || 'User',
-                firstName: me.firstName || user?.firstName || '',
-                lastName: me.lastName || user?.lastName || '',
+                name:
+                  fullName ||
+                  me.username ||
+                  (initialUser?.name && initialUser.name !== initialUser?.email?.split('@')[0]
+                    ? initialUser.name
+                    : '') ||
+                  me.email?.split('@')[0] ||
+                  'User',
+                firstName: me.firstName || initialUser?.firstName || '',
+                lastName: me.lastName || initialUser?.lastName || '',
                 avatar: resolvedAvatar,
                 avatarUrl: resolvedAvatar,
               }
 
-              const latestToken = localStorage.getItem('token') || token
-              localStorage.setItem('user', JSON.stringify(freshUser))
-              dispatch(setAuth({ user: freshUser, token: latestToken }))
+              userRef.current = freshUser
+              dispatch(setAuth({ user: freshUser, token: null }))
             }
           })
           .catch((err) => {
             console.warn('AuthInitializer profile fetch notice:', err)
-            // Only log out if refreshToken was explicitly cleared (session rejected)
-            if (typeof window !== 'undefined' && !localStorage.getItem('refreshToken')) {
-              clearAuthStorage()
-              dispatch(logout())
-            }
           })
-      } else {
-        dispatch(setLoading(false))
+      } catch (err) {
+        console.warn('Failed to initialize auth session:', err)
+        if (isMounted) dispatch(setLoading(false))
       }
     }
 
     const handleTokenRefreshed = (event) => {
       if (!isMounted) return
-      const newToken = event?.detail?.token || localStorage.getItem('token')
-      if (!newToken) return
-      const user = resolveCachedUser(localStorage.getItem('user'), newToken)
-      dispatch(setAuth({ user, token: newToken }))
-      scheduleProactiveRefresh(newToken)
+      const nextUser = event?.detail?.user ? normalizeUser({ ...userRef.current, ...event.detail.user }) : userRef.current
+      if (nextUser) {
+        userRef.current = nextUser
+        dispatch(setAuth({ user: nextUser, token: null }))
+      }
+      if (event?.detail?.expiresAt) {
+        scheduleProactiveRefresh(event.detail.expiresAt)
+      }
     }
 
     const handleSessionExpired = () => {
@@ -227,18 +150,18 @@ function AuthInitializer() {
         clearTimeout(refreshTimerRef.current)
         refreshTimerRef.current = null
       }
+      expiresAtRef.current = null
+      userRef.current = null
       dispatch(logout())
     }
 
     const handleVisibilityOrOnline = async () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      const currentRefresh = localStorage.getItem('refreshToken')
-      if (!currentRefresh) return
-      const currentToken = localStorage.getItem('token')
-      if (!currentToken || isTokenExpired(currentToken)) {
+      if (!userRef.current) return
+      if (expiresAtRef.current && Date.now() >= expiresAtRef.current - 30 * 1000) {
         const refreshed = await refreshAuthToken()
-        if (refreshed && isMounted) {
-          scheduleProactiveRefresh(refreshed)
+        if (refreshed?.expiresAt && isMounted) {
+          scheduleProactiveRefresh(refreshed.expiresAt)
         }
       }
     }

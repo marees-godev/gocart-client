@@ -74,9 +74,11 @@ import { GET_STORE_ANALYTICS_QUERY } from "@/lib/graphql/store"
 import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
+import { useSelector } from "react-redux"
 
 export default function Dashboard() {
     const { formatPrice } = useCurrency()
+    const authUser = useSelector((state) => state.auth.user)
     const router = useRouter()
     const { storeInfo, setStoreInfo, submittingStatus, submitDraftStore } = useStore()
 
@@ -257,8 +259,7 @@ export default function Dashboard() {
 
             // Resolve reviewer names & avatars (user(id) is ADMIN-only in backend)
             const userMap = new Map()
-            const storedUser = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('user') || 'null') } catch { return null } })() : null
-            if (String(storedUser?.role || '').toUpperCase() === 'ADMIN') {
+            if (String(authUser?.role || '').toUpperCase() === 'ADMIN') {
                 const uniqueUserIds = [...new Set(collectedRatings.slice(0, 10).map((r) => r.userId).filter(Boolean))]
                 if (uniqueUserIds.length > 0) {
                     const userResults = await Promise.allSettled(

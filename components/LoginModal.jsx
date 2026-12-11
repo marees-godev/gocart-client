@@ -181,45 +181,24 @@ export default function LoginModal({
     };
 
     const handleAuthSuccess = async (authData) => {
-        const token = authData.token;
-        const refreshToken = authData.refreshToken;
-        const expiresIn = authData.expiresIn || 604800;
-
-        let tokenPayload = {};
-        try {
-            const base64Url = token.split('.')[1];
-            if (base64Url) {
-                const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-                tokenPayload = JSON.parse(atob(base64));
-            }
-        } catch {}
-
-        const finalRole = authData.role || tokenPayload.role || selectedRole || 'USER';
+        const sessionUser = authData.sessionUser || authData.user || {};
+        const finalRole = authData.role || sessionUser.role || selectedRole || 'USER';
 
         const user = {
-            id: tokenPayload.user_id || tokenPayload.userId || tokenPayload.sub || '',
-            email: tokenPayload.email || formData.email,
+            id: sessionUser.id || '',
+            email: sessionUser.email || formData.email,
             role: finalRole,
-            name: tokenPayload.name || tokenPayload.username || formData.firstName || formData.email?.split('@')[0] || 'Shopper',
-            firstName: tokenPayload.first_name || tokenPayload.firstName || formData.firstName || '',
-            lastName: tokenPayload.last_name || tokenPayload.lastName || formData.lastName || '',
-            username: tokenPayload.username || '',
+            name: sessionUser.name || sessionUser.username || formData.firstName || formData.email?.split('@')[0] || 'Shopper',
+            firstName: sessionUser.firstName || formData.firstName || '',
+            lastName: sessionUser.lastName || formData.lastName || '',
+            username: sessionUser.username || '',
         };
 
-        if (typeof window !== 'undefined') {
-            localStorage.setItem('token', token);
-            if (refreshToken) {
-                localStorage.setItem('refreshToken', refreshToken);
-            }
-            localStorage.setItem('user', JSON.stringify(user));
-            setAuthCookie(token, expiresIn);
-        }
-
-        dispatch(setAuth({ user, token }));
+        dispatch(setAuth({ user, token: null }));
 
         const resolvedUser = await resolveHydratedUser(
             user,
-            token,
+            null,
             dispatch,
             setAuth,
             () => graphqlRequest(GET_ME_QUERY)

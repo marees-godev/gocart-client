@@ -35,32 +35,10 @@ const ADDRESS_TYPES = [
     { id: 'Other', label: 'Other', icon: MapPin, desc: 'Custom address' },
 ]
 
-// Extract user ID safely from state, localStorage, or JWT token
+// Extract user ID safely from props or Redux state
 export function resolveUserId(userFromProps, reduxUser) {
     if (userFromProps) return userFromProps
     if (reduxUser?.id) return reduxUser.id
-
-    if (typeof window !== 'undefined') {
-        const storedUser = localStorage.getItem('user')
-        if (storedUser) {
-            try {
-                const parsed = JSON.parse(storedUser)
-                if (parsed?.id) return parsed.id
-            } catch {}
-        }
-
-        const token = localStorage.getItem('token')
-        if (token) {
-            try {
-                const base64Url = token.split('.')[1]
-                if (base64Url) {
-                    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-                    const payload = JSON.parse(atob(base64))
-                    return payload.user_id || payload.userId || payload.sub || payload.customer_id || ''
-                }
-            } catch {}
-        }
-    }
     return ''
 }
 

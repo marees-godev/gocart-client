@@ -129,22 +129,12 @@ export default function CreateStore() {
 
     const fetchSellerStatus = async () => {
         try {
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            if (!token) {
+            if (!isAuthenticated) {
                 router.push('/login?redirect=/create-store')
                 return
             }
 
-            let tokenRole = String(user?.role || '').toUpperCase()
-            if (!tokenRole) {
-                try {
-                    const base64Url = token.split('.')[1]
-                    if (base64Url) {
-                        const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
-                        tokenRole = String(payload.role || '').toUpperCase()
-                    }
-                } catch {}
-            }
+            const tokenRole = String(user?.role || '').toUpperCase()
             if (tokenRole && tokenRole !== 'MERCHANT' && tokenRole !== 'SELLER' && tokenRole !== 'ADMIN') {
                 setLoading(false)
                 return

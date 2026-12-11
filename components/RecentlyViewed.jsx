@@ -18,7 +18,7 @@ export default function RecentlyViewed() {
 
         const sessionId =
             typeof window !== 'undefined'
-                ? localStorage.getItem('gocart_session_id') || 'guest-session'
+                ? sessionStorage.getItem('gocart_session_id') || 'guest-session'
                 : undefined
 
         graphqlRequest(GET_RECENTLY_VIEWED_PRODUCTS_QUERY, {

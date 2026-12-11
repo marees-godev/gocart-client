@@ -110,6 +110,7 @@ export default function ProfilePage() {
     const dispatch = useDispatch()
     const { confirm: confirmDialog, prompt: promptDialog } = useDialog()
     const reduxUser = useSelector((state) => state.auth?.user)
+    const isAuthenticated = useSelector((state) => state.auth?.isAuthenticated)
     const cartTotal = useSelector((state) => state.cart?.total || 0)
     const effectiveUserId = resolveUserId(null, reduxUser)
 
@@ -127,19 +128,9 @@ export default function ProfilePage() {
     const [deliveryPartner, setDeliveryPartner] = useState(null)
 
     useEffect(() => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-        if (!token) return
+        if (!isAuthenticated) return
 
-        let tokenRole = ''
-        try {
-            const base64Url = token.split('.')[1]
-            if (base64Url) {
-                const payload = JSON.parse(atob(base64Url.replace(/-/g, '+').replace(/_/g, '/')))
-                tokenRole = String(payload.role || '').toUpperCase()
-            }
-        } catch {}
-
-        const effectiveRole = tokenRole || String(reduxUser?.role || '').toUpperCase()
+        const effectiveRole = String(reduxUser?.role || '').toUpperCase()
         if (!effectiveRole) return
 
         const canQueryStore = effectiveRole === 'MERCHANT' || effectiveRole === 'SELLER'
@@ -161,9 +152,9 @@ export default function ProfilePage() {
             }
         })
         return () => { cancelled = true }
-    }, [effectiveUserId, reduxUser?.role])
+    }, [isAuthenticated, effectiveUserId, reduxUser?.role])
 
-    // Profile form state (SSR-safe defaults; localStorage hydrated after mount to avoid hydration mismatch)
+    // Profile form state (SSR-safe defaults; hydrated from Redux memory)
     const [profileData, setProfileData] = useState({
         firstName: '',
         lastName: '',
@@ -177,29 +168,24 @@ export default function ProfilePage() {
     })
 
     useEffect(() => {
-        try {
-            const cached = JSON.parse(localStorage.getItem('user') || '{}')
-            const dedicatedAvatar = cached?.id ? localStorage.getItem(`user_avatar_${cached.id}`) : null
-            const effectiveAvatar = cached.avatarUrl || cached.avatar || dedicatedAvatar || null
-            if (cached && (cached.email || cached.firstName || cached.name)) {
-                const parts = (cached.name || '').trim().split(' ')
-                setProfileData(prev => ({
-                    ...prev,
-                    firstName: prev.firstName || cached.firstName || parts[0] || '',
-                    lastName: prev.lastName || cached.lastName || parts.slice(1).join(' ') || '',
-                    email: prev.email || cached.email || '',
-                    phone: prev.phone || cached.phone || '',
-                    gender: cached.gender === 'female' || cached.gender === 'others' ? cached.gender : prev.gender,
-                    dob: prev.dob || (cached.dateOfBirth || cached.dob || '').split('T')[0],
-                    bio: prev.bio || cached.bio || '',
-                    avatar: prev.avatar || effectiveAvatar,
-                    memberSince: prev.memberSince || (cached.createdAt
-                        ? new Date(cached.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-                        : '')
-                }))
-            }
-        } catch {}
-    }, [])
+        if (!reduxUser) return
+        const effectiveAvatar = reduxUser.avatarUrl || reduxUser.avatar || null
+        const parts = (reduxUser.name || '').trim().split(' ')
+        setProfileData(prev => ({
+            ...prev,
+            firstName: prev.firstName || reduxUser.firstName || parts[0] || '',
+            lastName: prev.lastName || reduxUser.lastName || parts.slice(1).join(' ') || '',
+            email: prev.email || reduxUser.email || '',
+            phone: prev.phone || reduxUser.phone || '',
+            gender: reduxUser.gender === 'female' || reduxUser.gender === 'others' ? reduxUser.gender : prev.gender,
+            dob: prev.dob || (reduxUser.dateOfBirth || reduxUser.dob || '').split('T')[0],
+            bio: prev.bio || reduxUser.bio || '',
+            avatar: prev.avatar || effectiveAvatar,
+            memberSince: prev.memberSince || (reduxUser.createdAt
+                ? new Date(reduxUser.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                : '')
+        }))
+    }, [reduxUser])
 
     const [loadingProfile, setLoadingProfile] = useState(true)
     const [savingProfile, setSavingProfile] = useState(false)
@@ -222,8 +208,7 @@ export default function ProfilePage() {
 
     // Fetch user profile from backend (called once on mount, or forced on discard)
     const fetchUserProfile = useCallback(async (force = false) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-        if (!token && !effectiveUserId) {
+        if (!isAuthenticated && !effectiveUserId) {
             setLoadingProfile(false)
             return
         }
@@ -243,25 +228,20 @@ export default function ProfilePage() {
                     ? new Date(me.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
                     : ''
 
-                const cached = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
-                const dedicatedAvatar = effectiveUserId && typeof window !== 'undefined' ? localStorage.getItem(`user_avatar_${effectiveUserId}`) : null
-                const preservedAvatar = me.avatarUrl || profileData.avatar || cached.avatarUrl || cached.avatar || dedicatedAvatar || null
+                const preservedAvatar = me.avatarUrl || profileData.avatar || reduxUser?.avatarUrl || reduxUser?.avatar || null
                 const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim()
 
                 const updatedUser = {
-                    ...cached,
+                    ...reduxUser,
                     ...me,
-                    name: fullName || me.username || cached.name || me.email?.split('@')[0] || 'User',
-                    firstName: me.firstName || cached.firstName || '',
-                    lastName: me.lastName || cached.lastName || '',
+                    name: fullName || me.username || reduxUser?.name || me.email?.split('@')[0] || 'User',
+                    firstName: me.firstName || reduxUser?.firstName || '',
+                    lastName: me.lastName || reduxUser?.lastName || '',
                     avatar: preservedAvatar,
                     avatarUrl: preservedAvatar
                 }
 
-                if (typeof window !== 'undefined') {
-                    localStorage.setItem('user', JSON.stringify(updatedUser))
-                }
-                dispatch(setAuth({ user: updatedUser, token }))
+                dispatch(setAuth({ user: updatedUser, token: null }))
 
                 setProfileData(prev => ({
                     firstName: me.firstName || prev.firstName || '',
@@ -278,25 +258,20 @@ export default function ProfilePage() {
                 const userRes = await graphqlRequest(GET_USER_QUERY, { id: effectiveUserId })
                 const u = userRes?.user
                 if (u) {
-                    const cached = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
-                    const dedicatedAvatar = effectiveUserId && typeof window !== 'undefined' ? localStorage.getItem(`user_avatar_${effectiveUserId}`) : null
-                    const preservedAvatar = u.avatarUrl || profileData.avatar || cached.avatarUrl || cached.avatar || dedicatedAvatar || null
+                    const preservedAvatar = u.avatarUrl || profileData.avatar || reduxUser?.avatarUrl || reduxUser?.avatar || null
                     const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim()
 
                     const updatedUser = {
-                        ...cached,
+                        ...reduxUser,
                         ...u,
-                        name: fullName || u.username || cached.name || u.email?.split('@')[0] || 'User',
-                        firstName: u.firstName || cached.firstName || '',
-                        lastName: u.lastName || cached.lastName || '',
+                        name: fullName || u.username || reduxUser?.name || u.email?.split('@')[0] || 'User',
+                        firstName: u.firstName || reduxUser?.firstName || '',
+                        lastName: u.lastName || reduxUser?.lastName || '',
                         avatar: preservedAvatar,
                         avatarUrl: preservedAvatar
                     }
 
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('user', JSON.stringify(updatedUser))
-                    }
-                    dispatch(setAuth({ user: updatedUser, token }))
+                    dispatch(setAuth({ user: updatedUser, token: null }))
 
                     setProfileData(prev => ({
                         firstName: u.firstName || prev.firstName || '',
@@ -430,20 +405,13 @@ export default function ProfilePage() {
                 avatar: optimizedDataUrl
             }))
 
-            // 3. Immediately persist locally (localStorage & Redux)
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            const currentCached = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
+            // 3. Immediately update Redux memory
             const updatedUserObj = {
-                ...currentCached,
                 ...reduxUser,
                 avatar: optimizedDataUrl,
                 avatarUrl: optimizedDataUrl
             }
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('user', JSON.stringify(updatedUserObj))
-                localStorage.setItem(`user_avatar_${targetUserId}`, optimizedDataUrl)
-            }
-            dispatch(setAuth({ user: updatedUserObj, token }))
+            dispatch(setAuth({ user: updatedUserObj, token: null }))
 
             // 4. Persist to backend via UPDATE_USER_MUTATION (send File via Upload scalar first, fallback to optimizedDataUrl)
             const baseInput = {
@@ -477,11 +445,7 @@ export default function ProfilePage() {
                         avatar: serverAvatar,
                         avatarUrl: serverAvatar
                     }
-                    if (typeof window !== 'undefined') {
-                        localStorage.setItem('user', JSON.stringify(finalUser))
-                        localStorage.setItem(`user_avatar_${targetUserId}`, serverAvatar)
-                    }
-                    dispatch(setAuth({ user: finalUser, token }))
+                    dispatch(setAuth({ user: finalUser, token: null }))
                 }
 
             toast.success('Profile picture updated successfully!', { id: toastId })
@@ -510,21 +474,12 @@ export default function ProfilePage() {
         try {
             setProfileData(prev => ({ ...prev, avatar: null }))
 
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            const currentCached = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user') || '{}') : {}
             const updatedUserObj = {
-                ...currentCached,
                 ...reduxUser,
                 avatar: null,
                 avatarUrl: null
             }
-            if (typeof window !== 'undefined') {
-                localStorage.setItem('user', JSON.stringify(updatedUserObj))
-                if (targetUserId) {
-                    localStorage.removeItem(`user_avatar_${targetUserId}`)
-                }
-            }
-            dispatch(setAuth({ user: updatedUserObj, token }))
+            dispatch(setAuth({ user: updatedUserObj, token: null }))
 
             if (targetUserId) {
                 await graphqlRequest(UPDATE_USER_MUTATION, {
@@ -566,8 +521,7 @@ export default function ProfilePage() {
         }
 
         setSavingProfile(true)
-        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-        const currentAvatar = profileData.avatar || (targetUserId && typeof window !== 'undefined' ? localStorage.getItem(`user_avatar_${targetUserId}`) : null) || null
+        const currentAvatar = profileData.avatar || reduxUser?.avatarUrl || reduxUser?.avatar || null
 
         try {
             const input = {
@@ -609,13 +563,7 @@ export default function ProfilePage() {
                     avatarUrl: finalAvatar,
                     name: fullName
                 }
-                dispatch(setAuth({ user: updatedUserObj, token }))
-                if (typeof window !== 'undefined') {
-                    localStorage.setItem('user', JSON.stringify(updatedUserObj))
-                    if (finalAvatar) {
-                        localStorage.setItem(`user_avatar_${targetUserId}`, finalAvatar)
-                    }
-                }
+                dispatch(setAuth({ user: updatedUserObj, token: null }))
 
                 toast.success('Profile updated successfully!')
             } else {

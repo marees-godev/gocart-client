@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { useSelector } from "react-redux"
 import { toast } from "react-hot-toast"
 import {
     Package,
@@ -54,6 +55,7 @@ const PRODUCT_STATUSES = [
 export default function StoreAddProduct() {
     const router = useRouter()
     const { symbol } = useCurrency()
+    const authUser = useSelector((state) => state.auth.user)
 
     const [loading, setLoading] = useState(false)
     const [fetchingInitial, setFetchingInitial] = useState(true)
@@ -118,19 +120,8 @@ export default function StoreAddProduct() {
                     setFormData(prev => ({ ...prev, categoryId: catRes.categories.categories[0].id }))
                 }
 
-                // 2. Extract merchantId from JWT token
-                const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-                let merchantId = null
-                if (token) {
-                    try {
-                        const base64Url = token.split('.')[1]
-                        if (base64Url) {
-                            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-                            const payload = JSON.parse(atob(base64))
-                            merchantId = payload.merchant_id || payload.user_id || payload.sub
-                        }
-                    } catch {}
-                }
+                // 2. Extract merchantId from Redux user state
+                let merchantId = authUser?.merchant_id || authUser?.merchantId || authUser?.id || null
 
                 // 3. Fetch stores for the merchant
                 const storesMap = new Map()

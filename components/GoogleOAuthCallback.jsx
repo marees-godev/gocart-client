@@ -135,50 +135,35 @@ export default function GoogleOAuthCallback() {
                     }
                 }
 
-                if (!authPayload?.token) {
+                if (!authPayload?.authenticated && !authPayload?.token) {
                     throw new Error('Authentication did not return a valid session.')
                 }
 
                 setStep(2)
 
-                const token = authPayload.token
-                const refreshToken = authPayload.refreshToken
-
-                let user = null
-                try {
-                    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-                    user = {
-                        id: payload.userId || payload.id || payload.sub || '',
-                        name: payload.name || payload.email?.split('@')[0] || 'User',
-                        email: payload.email || '',
-                        role: authPayload.role || payload.role || targetRole,
-                    }
-                } catch {
-                    user = { id: '', name: 'User', email: '', role: authPayload.role || targetRole }
+                const user = authPayload.sessionUser || {
+                    id: '',
+                    name: 'User',
+                    email: '',
+                    role: authPayload.role || targetRole,
                 }
 
-                localStorage.setItem('token', token)
-                if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
-                if (user) localStorage.setItem('user', JSON.stringify(user))
-
-                setAuthCookie(token, authPayload.expiresIn)
-
-                dispatch(setAuth({ user, token }))
+                dispatch(setAuth({ user, token: null }))
 
                 // Hydrate full user details before greeting
                 const resolvedUser = await resolveHydratedUser(
                     user,
-                    token,
+                    null,
                     dispatch,
                     setAuth,
                     () => graphqlRequest(GET_ME_QUERY)
                 )
 
                 // Restore pending cart item
-                const pending = localStorage.getItem('pendingCartItem')
+                const pending = sessionStorage.getItem('pendingCartItem')
                 if (pending) {
                     dispatch(addToCart({ productId: pending }))
-                    localStorage.removeItem('pendingCartItem')
+                    sessionStorage.removeItem('pendingCartItem')
                     toast.success('Product added to your cart!')
                 }
 

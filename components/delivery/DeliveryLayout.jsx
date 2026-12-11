@@ -92,8 +92,7 @@ export default function DeliveryLayout({ children }) {
         if (!authLoading && !hasInitializedRef.current) {
             hasInitializedRef.current = true
 
-            const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
-            if (!token || !isAuthenticated) {
+            if (!isAuthenticated) {
                 router.push(`/delivery/login?redirect=${encodeURIComponent(pathname || '/delivery')}`)
                 return
             }
