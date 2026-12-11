@@ -21,7 +21,7 @@ import { useResizableSidebar } from "@/lib/hooks/useResizableSidebar"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_USER_STORE_QUERY, SUBMIT_STORE_MUTATION } from "@/lib/graphql/store"
 import toast from "react-hot-toast"
-import { useDispatch } from "react-redux"
+import { useDispatch, useSelector } from "react-redux"
 import { logout } from "@/lib/features/auth/authSlice"
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
 
@@ -39,6 +39,7 @@ const StoreLayout = ({ children }) => {
     const router = useRouter()
     const pathname = usePathname()
     const dispatch = useDispatch()
+    const authLoading = useSelector((state) => state.auth.loading)
 
     const [isSeller, setIsSeller] = useState(false)
     const [loading, setLoading] = useState(true)
@@ -181,8 +182,10 @@ const StoreLayout = ({ children }) => {
     }
 
     useEffect(() => {
-        fetchStore()
-    }, [])
+        if (!authLoading) {
+            fetchStore()
+        }
+    }, [authLoading])
 
     if (loading) return <Loading variant="merchant" title="Connecting to Merchant Portal" subtitle="Verifying store credentials and permissions..." />
 

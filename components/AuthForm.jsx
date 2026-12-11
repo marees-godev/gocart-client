@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDispatch } from 'react-redux'
-import { graphqlRequest } from '@/lib/apiClient'
+import { graphqlRequest, setAuthCookie } from '@/lib/apiClient'
 import { setAuth } from '@/lib/features/auth/authSlice'
 import { addToCart } from '@/lib/features/cart/cartSlice'
 import toast from 'react-hot-toast'
@@ -236,8 +236,7 @@ function AuthFormInner({
         if (user) {
             localStorage.setItem('user', JSON.stringify(user))
         }
-        const maxAge = authData.expiresIn || 604800
-        document.cookie = `token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`
+        setAuthCookie(token, authData.expiresIn)
 
         dispatch(setAuth({
             user: user,

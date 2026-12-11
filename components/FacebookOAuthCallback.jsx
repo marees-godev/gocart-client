@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDispatch } from 'react-redux'
 import toast from 'react-hot-toast'
-import { graphqlRequest } from '@/lib/apiClient'
+import { graphqlRequest, setAuthCookie } from '@/lib/apiClient'
 import { setAuth } from '@/lib/features/auth/authSlice'
 import { addToCart } from '@/lib/features/cart/cartSlice'
 import {
@@ -166,8 +166,7 @@ export default function FacebookOAuthCallback() {
                 if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
                 if (user) localStorage.setItem('user', JSON.stringify(user))
 
-                const maxAge = authPayload.expiresIn || 604800
-                document.cookie = `token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`
+                setAuthCookie(token, authPayload.expiresIn)
 
                 dispatch(setAuth({ user, token }))
 
