@@ -3,9 +3,9 @@
 import { useEffect, useRef } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { makeStore } from '../lib/store'
-import { setAuth, setLoading } from '@/lib/features/auth/authSlice'
+import { setAuth, logout, setLoading } from '@/lib/features/auth/authSlice'
 import { setCart, loadGuestCart, addToCart } from '@/lib/features/cart/cartSlice'
-import { refreshAuthToken, isTokenExpired, graphqlRequest } from '@/lib/apiClient'
+import { refreshAuthToken, isTokenExpired, decodeJwtPayload, setAuthCookie, clearAuthStorage, graphqlRequest } from '@/lib/apiClient'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
 import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
 import { GET_ALL_STORES_QUERY } from '@/lib/graphql/store'
@@ -17,8 +17,80 @@ import { DialogProvider } from '@/components/DialogProvider'
 
 function AuthInitializer() {
   const dispatch = useDispatch()
+  const refreshTimerRef = useRef(null)
 
   useEffect(() => {
+    let isMounted = true
+
+    const scheduleProactiveRefresh = (activeToken) => {
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current)
+        refreshTimerRef.current = null
+      }
+      if (!activeToken || typeof window === 'undefined') return
+      if (!localStorage.getItem('refreshToken')) return
+
+      const payload = decodeJwtPayload(activeToken)
+      if (!payload?.exp) return
+
+      // Refresh 60s before expiry (minimum 5s delay to avoid tight loops)
+      const refreshAtMs = (payload.exp - 60) * 1000
+      const delayMs = Math.max(5000, refreshAtMs - Date.now())
+      // Cap at ~24 days to avoid 32-bit signed int overflow in setTimeout
+      const safeDelayMs = Math.min(delayMs, 2147483647)
+
+      refreshTimerRef.current = setTimeout(async () => {
+        if (!isMounted) return
+        const currentRefresh = localStorage.getItem('refreshToken')
+        if (!currentRefresh) return
+        const nextToken = await refreshAuthToken()
+        if (nextToken && isMounted) {
+          scheduleProactiveRefresh(nextToken)
+        }
+      }, safeDelayMs)
+    }
+
+    const resolveCachedUser = (storedUser, activeToken) => {
+      let user = null
+      if (storedUser) {
+        try {
+          user = JSON.parse(storedUser)
+        } catch {
+          user = null
+        }
+      }
+
+      if (!user && activeToken) {
+        const decoded = decodeJwtPayload(activeToken)
+        if (decoded) {
+          user = {
+            id: decoded.userId || decoded.id || decoded.sub || '',
+            name: decoded.name || decoded.email?.split('@')[0] || 'User',
+            email: decoded.email || '',
+            role: decoded.role || 'CUSTOMER',
+          }
+        }
+      }
+
+      if (user) {
+        const computedFullName = `${user.firstName || ''} ${user.lastName || ''}`.trim()
+        if (computedFullName && (!user.name || user.name === user.email?.split('@')[0])) {
+          user.name = computedFullName
+        }
+
+        const resolvedId = user?.id || user?.userId
+        if (resolvedId && (!user.avatar && !user.avatarUrl)) {
+          const dedicatedAvatar = localStorage.getItem(`user_avatar_${resolvedId}`)
+          if (dedicatedAvatar) {
+            user.avatar = dedicatedAvatar
+            user.avatarUrl = dedicatedAvatar
+          }
+        }
+      }
+
+      return user
+    }
+
     const initializeAuth = async () => {
       if (typeof window === 'undefined') return
 
@@ -53,7 +125,7 @@ function AuthInitializer() {
           localStorage.setItem('token', token)
         }
 
-        document.cookie = `token=${token}; path=/; max-age=2592000; SameSite=Lax`
+        setAuthCookie(token, 2592000)
         dispatch(setAuth({ user: adminUser, token }))
         return
       }
@@ -63,80 +135,46 @@ function AuthInitializer() {
         return
       }
 
-      // Check if token expired and refresh using refresh token
-      if (token && isTokenExpired(token) && refreshToken) {
+      // Check if token expired or missing and refresh using refresh token
+      if ((!token || isTokenExpired(token)) && refreshToken) {
         const refreshedToken = await refreshAuthToken()
         if (refreshedToken) {
           token = refreshedToken
-        } else {
+        } else if (!localStorage.getItem('refreshToken')) {
+          // Server explicitly rejected refreshToken
           token = null
-        }
-      } else if (!token && refreshToken) {
-        const refreshedToken = await refreshAuthToken()
-        if (refreshedToken) {
-          token = refreshedToken
+        } else {
+          // Transient error (e.g. PC just booted, network/backend temporarily unreachable):
+          // keep cached user session alive and retry when online/visible
+          const fallbackUser = resolveCachedUser(storedUser, token)
+          if (fallbackUser) {
+            if (token) setAuthCookie(token)
+            dispatch(setAuth({ user: fallbackUser, token: token || null }))
+          } else {
+            dispatch(setLoading(false))
+          }
+          return
         }
       } else if (token && isTokenExpired(token) && !refreshToken) {
         // Token is expired and cannot be refreshed - clean up upfront
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
-          document.cookie = 'token=; Max-Age=0; path=/;'
-        }
+        clearAuthStorage()
         token = null
       }
 
       if (token) {
-        let user = null
-        if (storedUser) {
-          try {
-            user = JSON.parse(storedUser)
-          } catch {
-            user = null
-          }
-        }
-
-        if (!user) {
-          try {
-            const base64Url = token.split('.')[1]
-            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-            const decoded = JSON.parse(atob(base64))
-            user = {
-              id: decoded.userId || decoded.id || decoded.sub || '',
-              name: decoded.name || decoded.email?.split('@')[0] || 'User',
-              email: decoded.email || '',
-              role: decoded.role || 'CUSTOMER',
-            }
-          } catch {
-            user = null
-          }
-        }
-
-        if (user) {
-          const computedFullName = `${user.firstName || ''} ${user.lastName || ''}`.trim()
-          if (computedFullName && (!user.name || user.name === user.email?.split('@')[0])) {
-            user.name = computedFullName
-          }
-        }
-
-        // Restore saved avatar if missing from cached user object
+        const user = resolveCachedUser(storedUser, token)
         const resolvedId = user?.id || user?.userId
-        if (resolvedId && (!user.avatar && !user.avatarUrl)) {
-          const dedicatedAvatar = localStorage.getItem(`user_avatar_${resolvedId}`)
-          if (dedicatedAvatar) {
-            user.avatar = dedicatedAvatar
-            user.avatarUrl = dedicatedAvatar
-          }
-        }
 
         // Keep cookie in sync so middleware doesn't reject routes on refresh
-        document.cookie = `token=${token}; path=/; max-age=604800; SameSite=Lax`
+        setAuthCookie(token)
 
         dispatch(setAuth({ user, token }))
+        scheduleProactiveRefresh(token)
 
         // Fetch fresh user profile from backend in background to populate real name & avatar
         graphqlRequest(GET_ME_QUERY)
           .then((res) => {
+            if (!isMounted) return
             const me = res?.me
             if (me) {
               const fullName = `${me.firstName || ''} ${me.lastName || ''}`.trim()
@@ -156,23 +194,17 @@ function AuthInitializer() {
                 avatarUrl: resolvedAvatar,
               }
 
-              if (typeof window !== 'undefined') {
-                localStorage.setItem('user', JSON.stringify(freshUser))
-              }
-              dispatch(setAuth({ user: freshUser, token }))
+              const latestToken = localStorage.getItem('token') || token
+              localStorage.setItem('user', JSON.stringify(freshUser))
+              dispatch(setAuth({ user: freshUser, token: latestToken }))
             }
           })
           .catch((err) => {
             console.warn('AuthInitializer profile fetch notice:', err)
-            const isAuthErr = /expired|unauthorized|invalid token|unauthenticated|authentication required|not authenticated/i.test(err?.message || '')
-            if (isAuthErr) {
-              if (typeof window !== 'undefined') {
-                localStorage.removeItem('token')
-                localStorage.removeItem('refreshToken')
-                localStorage.removeItem('user')
-                document.cookie = 'token=; Max-Age=0; path=/;'
-              }
-              dispatch(setAuth({ user: null, token: null }))
+            // Only log out if refreshToken was explicitly cleared (session rejected)
+            if (typeof window !== 'undefined' && !localStorage.getItem('refreshToken')) {
+              clearAuthStorage()
+              dispatch(logout())
             }
           })
       } else {
@@ -180,7 +212,55 @@ function AuthInitializer() {
       }
     }
 
+    const handleTokenRefreshed = (event) => {
+      if (!isMounted) return
+      const newToken = event?.detail?.token || localStorage.getItem('token')
+      if (!newToken) return
+      const user = resolveCachedUser(localStorage.getItem('user'), newToken)
+      dispatch(setAuth({ user, token: newToken }))
+      scheduleProactiveRefresh(newToken)
+    }
+
+    const handleSessionExpired = () => {
+      if (!isMounted) return
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current)
+        refreshTimerRef.current = null
+      }
+      dispatch(logout())
+    }
+
+    const handleVisibilityOrOnline = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const currentRefresh = localStorage.getItem('refreshToken')
+      if (!currentRefresh) return
+      const currentToken = localStorage.getItem('token')
+      if (!currentToken || isTokenExpired(currentToken)) {
+        const refreshed = await refreshAuthToken()
+        if (refreshed && isMounted) {
+          scheduleProactiveRefresh(refreshed)
+        }
+      }
+    }
+
+    window.addEventListener('auth:token-refreshed', handleTokenRefreshed)
+    window.addEventListener('auth:session-expired', handleSessionExpired)
+    document.addEventListener('visibilitychange', handleVisibilityOrOnline)
+    window.addEventListener('online', handleVisibilityOrOnline)
+
     initializeAuth()
+
+    return () => {
+      isMounted = false
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current)
+        refreshTimerRef.current = null
+      }
+      window.removeEventListener('auth:token-refreshed', handleTokenRefreshed)
+      window.removeEventListener('auth:session-expired', handleSessionExpired)
+      document.removeEventListener('visibilitychange', handleVisibilityOrOnline)
+      window.removeEventListener('online', handleVisibilityOrOnline)
+    }
   }, [dispatch])
 
   return null

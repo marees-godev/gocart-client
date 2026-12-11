@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { setAuth } from '@/lib/features/auth/authSlice';
-import { graphqlRequest } from '@/lib/apiClient';
+import { graphqlRequest, setAuthCookie } from '@/lib/apiClient';
 import { 
     LOGIN_MUTATION, 
     REGISTER_MUTATION, 
@@ -212,7 +212,7 @@ export default function LoginModal({
                 localStorage.setItem('refreshToken', refreshToken);
             }
             localStorage.setItem('user', JSON.stringify(user));
-            document.cookie = `token=${token}; path=/; max-age=${expiresIn}; SameSite=Lax`;
+            setAuthCookie(token, expiresIn);
         }
 
         dispatch(setAuth({ user, token }));
