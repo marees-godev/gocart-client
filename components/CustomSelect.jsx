@@ -69,7 +69,7 @@ export default function CustomSelect({
             </button>
 
             {open && (
-                <div className="absolute right-0 left-0 min-w-[180px] mt-1.5 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 z-50 max-h-64 overflow-y-auto animate-in fade-in">
+                <div className="absolute right-0 left-0 min-w-full w-max max-w-xs mt-1.5 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 z-50 max-h-64 overflow-y-auto animate-in fade-in">
                     {options.length === 0 ? (
                         <div className="px-3.5 py-2 text-xs text-slate-400">No options</div>
                     ) : (
@@ -91,7 +91,7 @@ export default function CustomSelect({
                                             : 'text-slate-700 hover:bg-slate-50 font-medium'
                                     }`}
                                 >
-                                    <span className="truncate">{opt.label}</span>
+                                    <span className="leading-snug">{opt.label}</span>
                                     {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
                                 </button>
                             )

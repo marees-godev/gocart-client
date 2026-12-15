@@ -334,7 +334,7 @@ export default function DeliveryDashboardPage() {
                             <Activity size={20} />
                         </div>
                     </div>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
                         {profile?.isActive ? 'Active Dispatch' : 'Paused (Offline)'}
                     </p>
                     <p className="text-xs text-slate-500 font-medium">Network receiving status</p>
@@ -351,7 +351,7 @@ export default function DeliveryDashboardPage() {
                             <ShieldCheck size={20} />
                         </div>
                     </div>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">
+                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
                         {profile?.isGstinVerified ? 'Tax Verified' : 'Pending Verification'}
                     </p>
                     <div className="flex items-center justify-between text-xs">
@@ -613,7 +613,7 @@ export default function DeliveryDashboardPage() {
                                         ].map((col, idx, arr) => (
                                             <th
                                                 key={col.key}
-                                                className={`relative px-4 py-3 truncate ${col.alignRight ? 'text-right' : ''}`}
+                                                className={`relative px-4 py-3 whitespace-nowrap ${col.alignRight ? 'text-right' : ''}`}
                                             >
                                                 <span>{col.label}</span>
                                                 {idx < arr.length - 1 && (
@@ -662,12 +662,12 @@ export default function DeliveryDashboardPage() {
                                                 <td className="px-4 py-3 font-mono text-slate-600 truncate" title={del.trackingNumber || 'Pending'}>
                                                     {del.trackingNumber || 'Pending'}
                                                 </td>
-                                                <td className="px-4 py-3 font-semibold text-slate-700 truncate" title={del.deliveryPartner}>
+                                                <td className="px-4 py-3 font-semibold text-slate-700" title={del.deliveryPartner}>
                                                     {del.deliveryPartner}
                                                 </td>
                                                 <td className="px-4 py-3 text-slate-500 truncate">{del.contactNumber || '-'}</td>
                                                 <td className="px-4 py-3">
-                                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 truncate max-w-full">
+                                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap">
                                                         {del.status}
                                                     </span>
                                                 </td>

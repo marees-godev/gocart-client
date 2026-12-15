@@ -125,6 +125,10 @@ export async function POST(request) {
 
         // Intercept any auth mutation payload (login, register, googleAuth, facebookAuth, etc.)
         if (result.data) {
+            if (Object.prototype.hasOwnProperty.call(result.data, 'logout')) {
+                shouldClearCookies = true
+                pendingCookieUpdate = null
+            }
             const { sanitizedData, extractedAuth } = sanitizeAuthPayloads(result.data)
             result = { ...result, data: sanitizedData }
             if (extractedAuth?.token) {

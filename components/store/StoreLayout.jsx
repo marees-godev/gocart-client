@@ -164,9 +164,12 @@ const StoreLayout = ({ children }) => {
 
     const handleLogout = async () => {
         try {
-            await Promise.race([
-                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
-                new Promise((resolve) => setTimeout(resolve, 400)),
+            await Promise.allSettled([
+                Promise.race([
+                    graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                    new Promise((resolve) => setTimeout(resolve, 400)),
+                ]),
+                fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
             dispatch(logout())

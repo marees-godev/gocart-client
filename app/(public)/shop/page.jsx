@@ -13,6 +13,7 @@ import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { categories as defaultCategories } from "@/assets/assets"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
+import { normalizeSearchQuery, recordRecentSearch } from "@/lib/recentSearches"
 
 // Keyword matching helper for related products (e.g. Headphones matches Earbuds & Headsets)
 function isProductRelatedToCategory(product, categoryName) {
@@ -64,6 +65,7 @@ function ShopContent() {
 
     const reduxProducts = useSelector(state => state.product.list)
     const reduxLoading = useSelector(state => state.product.loading)
+    const isAuthenticated = useSelector(state => state.auth.isAuthenticated)
 
     const [categoryProducts, setCategoryProducts] = useState(null)
     const [searchResults, setSearchResults] = useState(null)
@@ -109,7 +111,11 @@ function ShopContent() {
 
     const handleShopSearch = (e) => {
         e.preventDefault()
-        updateFilters({ search: searchInput })
+        const normalized = normalizeSearchQuery(searchInput)
+        if (normalized) {
+            recordRecentSearch({ query: normalized, isAuthenticated }).catch(() => {})
+        }
+        updateFilters({ search: normalized })
     }
 
     // Load available categories & stores from backend
@@ -403,7 +409,7 @@ function ShopContent() {
                                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                                 }`}
                             >
-                                <span className="truncate">{pill.name}</span>
+                                <span className="leading-snug">{pill.name}</span>
                                 {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
                             </button>
                         )
@@ -578,7 +584,7 @@ function ShopContent() {
                                         active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
                                     }`}
                                 >
-                                    <span className="truncate">{b.brand}</span>
+                                    <span className="leading-snug">{b.brand}</span>
                                     <span className="text-[10px] text-slate-400">({b.count})</span>
                                 </button>
                             )
@@ -611,7 +617,7 @@ function ShopContent() {
                                     onChange={() => updateFilters({ storeId: s.id })}
                                     className="accent-emerald-600"
                                 />
-                                <span className="truncate">{s.name}</span>
+                                <span className="leading-snug">{s.name}</span>
                             </label>
                         ))}
                     </div>

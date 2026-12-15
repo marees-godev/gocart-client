@@ -53,9 +53,12 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
 
     const handleLogout = async () => {
         try {
-            await Promise.race([
-                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
-                new Promise((resolve) => setTimeout(resolve, 400)),
+            await Promise.allSettled([
+                Promise.race([
+                    graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                    new Promise((resolve) => setTimeout(resolve, 400)),
+                ]),
+                fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
             dispatch(logout())
@@ -173,7 +176,7 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                                     <User size={14} />
                                 )}
                             </div>
-                            <span className="font-semibold text-xs max-w-[140px] truncate text-slate-800">
+                            <span className="font-semibold text-xs max-w-[200px] truncate text-slate-800">
                                 {partnerName}
                             </span>
                             <ChevronDown

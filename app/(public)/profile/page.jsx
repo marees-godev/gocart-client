@@ -913,7 +913,7 @@ export default function ProfilePage() {
                                 return (
                                     <div className="hidden lg:block bg-gradient-to-br from-emerald-200 to-green-200 border border-emerald-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base truncate text-slate-900">
+                                            <h3 className="font-semibold text-base leading-snug text-slate-900">
                                                 {isApproved ? 'Your Store is Live' : isPending ? 'Store Under Review' : 'Complete Your Store'}
                                             </h3>
                                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-600 text-white shrink-0">
@@ -962,7 +962,7 @@ export default function ProfilePage() {
                                 return (
                                     <div className="hidden lg:block bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base truncate text-slate-900">
+                                            <h3 className="font-semibold text-base leading-snug text-slate-900">
                                                 {isApproved ? 'Delivery Partner Hub' : isPending ? 'Carrier Under Review' : 'Delivery Portal'}
                                             </h3>
                                             {delApproval && (
