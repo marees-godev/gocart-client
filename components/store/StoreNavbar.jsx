@@ -16,7 +16,7 @@ import {
     Package
 } from "lucide-react"
 import { logout } from "@/lib/features/auth/authSlice"
-import { graphqlRequest } from "@/lib/apiClient"
+import { graphqlRequest, invalidateGraphqlCache } from "@/lib/apiClient"
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
 import NotificationBell from "@/components/NotificationBell"
 import toast from "react-hot-toast"
@@ -54,7 +54,7 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                 fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
-            dispatch(logout())
+            invalidateGraphqlCache()
             toast.success("Signed out of merchant portal")
             window.location.replace("/merchant/login")
         }

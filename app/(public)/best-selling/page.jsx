@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useSelector } from 'react-redux'
 import { Flame, Sparkles, TrendingUp, ArrowLeft, SlidersHorizontal } from 'lucide-react'
 import ProductCard from '@/components/ProductCard'
-import ProductCardSkeleton from '@/components/ProductCardSkeleton'
+import DynamicLoader from '@/components/DynamicLoader'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
 import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
@@ -13,6 +13,8 @@ import { normalizeProduct } from '@/lib/features/product/productSlice'
 
 export default function BestSellingPage() {
     const reduxProducts = useSelector((state) => state.product.list)
+    const reduxCategories = useSelector((state) => state.product.categories || [])
+    const categoriesLoaded = useSelector((state) => state.product.categoriesLoaded)
     const reduxLoading = useSelector((state) => state.product.loading)
 
     const [popularEntries, setPopularEntries] = useState([])
@@ -26,29 +28,48 @@ export default function BestSellingPage() {
         let cancelled = false
 
         const loadBestSelling = async () => {
-            setLoading(true)
+            // Only show blocking loader if we don't already have Redux products
+            if (!reduxProducts || reduxProducts.length === 0) {
+                setLoading(true)
+            }
             try {
-                const [prodRes, catRes, popRes] = await Promise.allSettled([
-                    graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100, offset: 0 } }),
-                    graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
+                const tasks = [
                     graphqlRequest(GET_POPULAR_PRODUCTS_QUERY, { limit: 50, offset: 0 }),
-                ])
+                ]
+                const needProducts = !reduxProducts || reduxProducts.length === 0
+                const needCategories = !categoriesLoaded || reduxCategories.length === 0
 
+                if (needProducts) {
+                    tasks.push(graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100, offset: 0 } }))
+                }
+                if (needCategories) {
+                    tasks.push(graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }))
+                }
+
+                const results = await Promise.allSettled(tasks)
                 if (cancelled) return
 
-                if (prodRes.status === 'fulfilled') {
-                    const prods = prodRes.value?.products?.products || []
-                    setCatalogProducts(prods.filter((p) => !p.deletedAt).map(normalizeProduct))
-                }
-
-                if (catRes.status === 'fulfilled') {
-                    const cats = catRes.value?.categories?.categories || []
-                    setCategories(cats.filter((c) => c.isActive !== false))
-                }
-
-                if (popRes.status === 'fulfilled') {
+                let idx = 0
+                const popRes = results[idx++]
+                if (popRes?.status === 'fulfilled') {
                     const pops = popRes.value?.popularProducts?.products || []
                     setPopularEntries(pops)
+                }
+
+                if (needProducts) {
+                    const prodRes = results[idx++]
+                    if (prodRes?.status === 'fulfilled') {
+                        const prods = prodRes.value?.products?.products || []
+                        setCatalogProducts(prods.filter((p) => !p.deletedAt).map(normalizeProduct))
+                    }
+                }
+
+                if (needCategories) {
+                    const catRes = results[idx++]
+                    if (catRes?.status === 'fulfilled') {
+                        const cats = catRes.value?.categories?.categories || []
+                        setCategories(cats.filter((c) => c.isActive !== false))
+                    }
                 }
             } finally {
                 if (!cancelled) setLoading(false)
@@ -59,15 +80,17 @@ export default function BestSellingPage() {
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [categoriesLoaded, reduxCategories.length, reduxProducts.length])
+
+    const effectiveCategories = categories.length > 0 ? categories : reduxCategories
 
     const categoryMap = useMemo(() => {
         const map = new Map()
-        categories.forEach((c) => map.set(String(c.id), c.name))
+        effectiveCategories.forEach((c) => map.set(String(c.id), c.name))
         return map
-    }, [categories])
+    }, [effectiveCategories])
 
-    const sourceProducts = catalogProducts.length > 0 ? catalogProducts : reduxProducts
+    const sourceProducts = reduxProducts.length > 0 ? reduxProducts : catalogProducts
 
     const rankedProducts = useMemo(() => {
         if (!sourceProducts || sourceProducts.length === 0) return []
@@ -186,8 +209,8 @@ export default function BestSellingPage() {
             </div>
 
             {/* Filter & Sort Controls */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="sticky top-[68px] z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3 shadow-xs">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
                     {availableCategories.map((cat) => (
                         <button
                             key={cat}
@@ -195,7 +218,7 @@ export default function BestSellingPage() {
                             onClick={() => setSelectedCategory(cat)}
                             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                                 selectedCategory === cat
-                                    ? 'bg-slate-900 text-white shadow-sm'
+                                    ? 'bg-emerald-600 text-white shadow-sm'
                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                             }`}
                         >
@@ -221,11 +244,7 @@ export default function BestSellingPage() {
 
             {/* Product Grid */}
             {isLoading ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-                    {Array(10).fill(0).map((_, idx) => (
-                        <ProductCardSkeleton key={idx} />
-                    ))}
-                </div>
+                <DynamicLoader preset="best-selling" variant="grid" count={10} />
             ) : rankedProducts.length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-3">
                     <p className="text-base font-bold text-slate-800">No best-selling products found</p>

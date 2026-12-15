@@ -1,6 +1,6 @@
 'use client'
 import React, { useEffect, useState } from "react"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import {
     CircleDollarSignIcon,
     ShoppingBasketIcon,
@@ -80,7 +80,7 @@ export default function Dashboard() {
     const { formatPrice } = useCurrency()
     const authUser = useSelector((state) => state.auth.user)
     const router = useRouter()
-    const { storeInfo, setStoreInfo, submittingStatus, submitDraftStore } = useStore()
+    const { storeInfo, setStoreInfo, submittingStatus, submitDraftStore, ensureStoreProducts, ensureStoreOrders } = useStore()
 
     const [loading, setLoading] = useState(true)
     const [products, setProducts] = useState([])
@@ -104,25 +104,15 @@ export default function Dashboard() {
         }
 
         try {
-            // 1. Fetch real products, store orders, and store analytics in parallel
-            const [prodRes, ordersRes, analyticsRes] = await Promise.all([
-                graphqlRequest(GET_PRODUCTS_QUERY, {
-                    filter: {
-                        storeId: storeInfo.id,
-                        limit: 100,
-                    },
-                }).catch(() => null),
-                graphqlRequest(GET_STORE_ORDERS_QUERY, {
-                    storeId: storeInfo.id,
-                    limit: 100,
-                    offset: 0,
-                }).catch(() => null),
+            // 1. Fetch real products, store orders (reusing StoreContext cache), and store analytics in parallel
+            const [storeProducts, storeOrders, analyticsRes] = await Promise.all([
+                ensureStoreProducts({ limit: 100 }),
+                ensureStoreOrders({ limit: 100 }),
                 graphqlRequest(GET_STORE_ANALYTICS_QUERY, {
                     storeId: storeInfo.id,
-                }).catch(() => null),
+                }, { cacheTtlMs: 60 * 1000 }).catch(() => null),
             ])
 
-            const storeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
             setProducts(storeProducts)
 
             const analytics = analyticsRes?.storeAnalytics || null
@@ -144,11 +134,11 @@ export default function Dashboard() {
                 .slice(0, 5)
             setBestSellingProducts(rankedStoreProducts)
 
-            const storeOrders = ordersRes?.storeOrders?.orders || []
-            setRecentOrders(storeOrders.slice(0, 5))
+            const safeOrders = Array.isArray(storeOrders) ? storeOrders : []
+            setRecentOrders(safeOrders.slice(0, 5))
 
             let totalEarnings = 0
-            storeOrders.forEach(o => {
+            safeOrders.forEach(o => {
                 const amt = typeof o.totalAmount === 'number' ? o.totalAmount : (parseFloat(o.totalAmount) || 0)
                 totalEarnings += amt
             })
@@ -309,7 +299,7 @@ export default function Dashboard() {
         fetchRealDashboardData()
     }, [storeInfo?.id])
 
-    if (loading) return <Loading variant="merchant" title="Loading Merchant Dashboard" subtitle="Syncing real-time store inventory, revenue analytics & recent orders..." />
+    if (loading) return <DynamicLoader preset="merchant" variant="dashboard" />
 
     const approvalStatus = storeInfo?.approvalStatus || 'DRAFT'
     const isApproved = approvalStatus === 'APPROVED' || approvalStatus === 'approved'

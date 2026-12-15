@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import Title from './Title'
 import ProductCard from './ProductCard'
+import { SectionLoader } from './DynamicLoader'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_RECENTLY_VIEWED_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 
@@ -12,21 +13,34 @@ export default function RecentlyViewed() {
     const { isAuthenticated } = useSelector((state) => state.auth)
     const [recentProducts, setRecentProducts] = useState([])
     const [purchasedProducts] = useState([])
+    const [loadingRecent, setLoadingRecent] = useState(false)
+
+    const hasProducts = products.length > 0
 
     useEffect(() => {
-        if (!products || products.length === 0) return
+        if (!hasProducts) return
 
-        const sessionId =
+        const existingSessionId =
             typeof window !== 'undefined'
-                ? sessionStorage.getItem('gocart_session_id') || 'guest-session'
-                : undefined
+                ? sessionStorage.getItem('gocart_session_id')
+                : null
 
+        // Skip backend query for unauthenticated guests with no viewing session yet
+        if (!isAuthenticated && !existingSessionId) {
+            setRecentProducts([])
+            setLoadingRecent(false)
+            return
+        }
+
+        let cancelled = false
+        setLoadingRecent(true)
         graphqlRequest(GET_RECENTLY_VIEWED_PRODUCTS_QUERY, {
-            sessionId: isAuthenticated ? undefined : sessionId,
+            sessionId: isAuthenticated ? undefined : existingSessionId,
             limit: 8,
             offset: 0,
         })
             .then((recentRes) => {
+                if (cancelled) return
                 const list = recentRes?.recentlyViewedProducts?.products || []
                 if (list.length > 0) {
                     setRecentProducts(
@@ -35,7 +49,19 @@ export default function RecentlyViewed() {
                 }
             })
             .catch(() => {})
-    }, [products, isAuthenticated])
+            .finally(() => {
+                if (!cancelled) setLoadingRecent(false)
+            })
+        return () => { cancelled = true }
+    }, [hasProducts, isAuthenticated])
+
+    if (loadingRecent && recentProducts.length === 0) {
+        return (
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <SectionLoader label="Loading your recently viewed items..." variant="cards" rows={5} />
+            </div>
+        )
+    }
 
     if (recentProducts.length === 0 && purchasedProducts.length === 0) return null
 

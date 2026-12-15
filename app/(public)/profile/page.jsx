@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import DynamicLoader from '@/components/DynamicLoader'
 
 import {
     User,
@@ -705,23 +706,7 @@ export default function ProfilePage() {
                 
                 {/* 1. Profile Hero Header Banner */}
                 {loadingProfile && !profileData.firstName && !profileData.email ? (
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-8 animate-pulse">
-                        <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
-                            <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-                                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-slate-200" />
-                                <div className="space-y-3">
-                                    <div className="h-7 w-48 bg-slate-200 rounded-lg" />
-                                    <div className="h-4 w-40 bg-slate-100 rounded-md" />
-                                    <div className="h-3 w-32 bg-slate-100 rounded-md" />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
-                                <div className="h-20 w-24 bg-slate-100 rounded-2xl" />
-                                <div className="h-20 w-24 bg-slate-100 rounded-2xl" />
-                                <div className="h-20 w-24 bg-slate-100 rounded-2xl" />
-                            </div>
-                        </div>
-                    </div>
+                    <DynamicLoader preset="profile" variant="profile" />
                 ) : (
                     <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-8">
                         {/* Background Decorative Accent */}

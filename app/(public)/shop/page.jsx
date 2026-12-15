@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useMemo } from "react"
 import ProductCard from "@/components/ProductCard"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import CustomSelect from "@/components/CustomSelect"
 import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -64,6 +64,10 @@ function ShopContent() {
     const statusParam = searchParams.get('status') || ''
 
     const reduxProducts = useSelector(state => state.product.list)
+    const reduxCategories = useSelector(state => state.product.categories || [])
+    const reduxStores = useSelector(state => state.product.stores || [])
+    const categoriesLoaded = useSelector(state => state.product.categoriesLoaded)
+    const storesLoaded = useSelector(state => state.product.storesLoaded)
     const reduxLoading = useSelector(state => state.product.loading)
     const isAuthenticated = useSelector(state => state.auth.isAuthenticated)
 
@@ -71,8 +75,10 @@ function ShopContent() {
     const [searchResults, setSearchResults] = useState(null)
     const [searchInput, setSearchInput] = useState(search)
     const [fetchingFromBE, setFetchingFromBE] = useState(false)
-    const [backendCategories, setBackendCategories] = useState([])
-    const [stores, setStores] = useState([])
+    const [fetchedCategories, setFetchedCategories] = useState([])
+    const [fetchedStores, setFetchedStores] = useState([])
+    const backendCategories = reduxCategories.length > 0 ? reduxCategories : fetchedCategories
+    const stores = reduxStores.length > 0 ? reduxStores : fetchedStores
 
     // Amazon/Flipkart-style client-side facet & sort states (for attributes not yet supported in backend)
     const [sortBy, setSortBy] = useState('featured') // 'featured' | 'price_asc' | 'price_desc' | 'rating_desc' | 'newest' | 'discount_desc'
@@ -118,29 +124,33 @@ function ShopContent() {
         updateFilters({ search: normalized })
     }
 
-    // Load available categories & stores from backend
+    // Load available categories & stores only if not already in Redux
     useEffect(() => {
+        const needCats = !categoriesLoaded && fetchedCategories.length === 0
+        const needStores = !storesLoaded && fetchedStores.length === 0
+        if (!needCats && !needStores) return
+
         let isMounted = true
         Promise.allSettled([
-            graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }),
-            graphqlRequest(GET_ALL_STORES_QUERY, { limit: 50, offset: 0 }),
+            needCats ? graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }) : Promise.resolve(null),
+            needStores ? graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100, offset: 0 }) : Promise.resolve(null),
         ]).then(([catRes, storeRes]) => {
             if (!isMounted) return
-            if (catRes.status === 'fulfilled') {
+            if (needCats && catRes.status === 'fulfilled') {
                 const cats = catRes.value?.categories?.categories
                 if (Array.isArray(cats) && cats.length > 0) {
-                    setBackendCategories(cats.filter(c => c.isActive !== false))
+                    setFetchedCategories(cats.filter(c => c.isActive !== false))
                 }
             }
-            if (storeRes.status === 'fulfilled') {
+            if (needStores && storeRes.status === 'fulfilled') {
                 const st = storeRes.value?.stores?.stores
                 if (Array.isArray(st)) {
-                    setStores(st)
+                    setFetchedStores(st)
                 }
             }
         })
         return () => { isMounted = false }
-    }, [])
+    }, [categoriesLoaded, storesLoaded, fetchedCategories.length, fetchedStores.length])
 
     // Resolve categoryId from categoryParam if needed
     const resolvedCategoryId = useMemo(() => {
@@ -630,7 +640,7 @@ function ShopContent() {
         <div className="min-h-[70vh]">
             <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
                 {/* Top Search & Sort Bar */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                <div className="sticky top-[68px] z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3.5 shadow-xs mb-6">
                     <div>
                         <h1
                             onClick={clearFilters}
@@ -781,9 +791,9 @@ function ShopContent() {
                             {displayedProducts.length > 0 ? (
                                 displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)
                             ) : isLoading ? (
-                                Array(8).fill(0).map((_, i) => (
-                                    <div key={i} className="bg-slate-100 rounded-2xl h-72 animate-pulse" />
-                                ))
+                                <div className="col-span-full">
+                                    <DynamicLoader preset="shop" variant="grid" count={8} />
+                                </div>
                             ) : (
                                 <div className="col-span-full py-16 text-center space-y-3 w-full bg-white rounded-2xl border border-slate-200">
                                     <p className="text-slate-600 font-semibold">
@@ -828,7 +838,7 @@ function ShopContent() {
 
 export default function Shop() {
     return (
-        <Suspense fallback={<Loading variant="catalog" title="Loading Product Catalog" subtitle="Curating verified marketplace listings & top deals..." />}>
+        <Suspense fallback={<div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8"><DynamicLoader preset="shop" variant="grid" count={8} /></div>}>
             <ShopContent />
         </Suspense>
     )

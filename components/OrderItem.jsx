@@ -16,6 +16,7 @@ import { CANCEL_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY } from '@/lib/graphql/delivery'
 import { RETURN_ORDERS_BY_ORDER_QUERY, REQUEST_RETURN_MUTATION, REQUEST_REPLACEMENT_MUTATION } from '@/lib/graphql/return'
 import { useDialog } from './DialogProvider'
+import { SectionLoader } from './DynamicLoader'
 import toast from 'react-hot-toast'
 import {
     Package,
@@ -907,7 +908,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
             {showTracking && (
                 <div className="px-5 py-3.5 bg-emerald-50/40 border-t border-emerald-100 space-y-2.5 text-xs">
                     {loadingTracking ? (
-                        <p className="text-slate-500">Loading delivery details...</p>
+                        <SectionLoader label="Syncing live delivery tracking..." variant="inline" />
                     ) : deliveryInfo ? (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-xl border border-emerald-200/70">
                             <div>

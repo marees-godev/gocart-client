@@ -18,6 +18,7 @@ import {
     DELETE_COUPON_MUTATION,
 } from '@/lib/graphql/store'
 import { useStore } from '@/components/store/StoreLayout'
+import DynamicLoader from '@/components/DynamicLoader'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useDialog } from '@/components/DialogProvider'
 import toast from 'react-hot-toast'
@@ -199,9 +200,7 @@ export default function MerchantCoupons() {
 
             {/* Coupons Grid */}
             {loading ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-400">
-                    Loading store coupons...
-                </div>
+                <DynamicLoader preset="merchant" variant="list" count={3} />
             ) : coupons.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
                     <TicketPercent className="mx-auto size-10 text-slate-300" />

@@ -63,6 +63,14 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
     const [formData, setFormData] = useState(() => buildInitialAddressForm(editAddress))
 
     useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setShowAddressModal?.(false)
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [setShowAddressModal])
+
+    useEffect(() => {
         setFormData(buildInitialAddressForm(editAddress))
         setPincodeDetails(null)
     }, [editAddress])
@@ -232,7 +240,7 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
 
     return (
         <div 
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
             onClick={() => setShowAddressModal(false)}
         >
             <div

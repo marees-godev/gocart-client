@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { SectionLoader } from '@/components/DynamicLoader'
 import {
     RotateCcw,
     RefreshCw,
@@ -480,7 +481,9 @@ export default function StoreReturnsPage() {
                         <tbody className="divide-y divide-slate-100">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={6} className="py-12 text-center text-slate-400">Loading return &amp; refund requests...</td>
+                                    <td colSpan={6} className="p-5">
+                                        <SectionLoader label="Loading return & refund requests..." rows={4} />
+                                    </td>
                                 </tr>
                             ) : filteredReturns.length === 0 ? (
                                 <tr>

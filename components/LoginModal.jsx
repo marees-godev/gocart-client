@@ -22,6 +22,7 @@ import {
 import { useDispatch } from 'react-redux';
 import { setAuth } from '@/lib/features/auth/authSlice';
 import { graphqlRequest, setAuthCookie } from '@/lib/apiClient';
+import { AuthButtonLabel } from '@/components/DynamicLoader';
 import { 
     LOGIN_MUTATION, 
     REGISTER_MUTATION, 
@@ -711,17 +712,17 @@ export default function LoginModal({
                             disabled={loading}
                             className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-semibold text-xs shadow-md shadow-green-600/20 active:scale-98 transition disabled:opacity-70 cursor-pointer"
                         >
-                            {loading ? (
-                                <>
-                                    <Loader2 size={14} className="animate-spin" /> Processing...
-                                </>
-                            ) : mode === 'verify' ? (
-                                'Verify Code'
-                            ) : mode === 'register' ? (
-                                `Create ${activeRoleConfig.label} Account`
-                            ) : (
-                                `Sign In as ${activeRoleConfig.label}`
-                            )}
+                            <AuthButtonLabel
+                                active={loading}
+                                mode={mode === 'verify' ? 'verify' : mode}
+                                idleLabel={
+                                    mode === 'verify'
+                                        ? 'Verify Code'
+                                        : mode === 'register'
+                                            ? `Create ${activeRoleConfig.label} Account`
+                                            : `Sign In as ${activeRoleConfig.label}`
+                                }
+                            />
                         </button>
 
                         {/* Social OAuth (only in login/register) */}

@@ -12,7 +12,7 @@ import {
     ChevronLeft,
     ChevronRight
 } from 'lucide-react'
-import Loading from '@/components/Loading'
+import DynamicLoader from '@/components/DynamicLoader'
 import DeliveryNavbar from './DeliveryNavbar'
 import DeliverySidebar from './DeliverySidebar'
 import { useResizableSidebar } from '@/lib/hooks/useResizableSidebar'
@@ -156,11 +156,11 @@ export default function DeliveryLayout({ children }) {
     // Full-page loader only on initial load (matches StoreLayout behavior)
     if (loading || authLoading) {
         return (
-            <Loading
-                variant="delivery"
-                title="Connecting to Logistics Hub"
-                subtitle="Verifying carrier credentials and active dispatch routes..."
-            />
+            <div className="min-h-screen bg-slate-50 p-6 lg:p-10">
+                <div className="max-w-6xl mx-auto">
+                    <DynamicLoader preset="delivery" variant="dashboard" />
+                </div>
+            </div>
         )
     }
 

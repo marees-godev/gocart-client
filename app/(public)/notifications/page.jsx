@@ -12,6 +12,7 @@ import {
     DEACTIVATE_PUSH_SUBSCRIPTION_MUTATION
 } from '@/lib/graphql/notification'
 import NotificationPreferencesCard from '@/components/NotificationPreferencesCard'
+import { SectionLoader } from '@/components/DynamicLoader'
 import { promptLoginModal } from '@/components/AuthModalContext'
 import { enableBrowserPush, isPushSupported } from '@/lib/pushNotifications'
 import toast from 'react-hot-toast'
@@ -195,8 +196,8 @@ export default function NotificationsPage() {
 
                     <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-2xs">
                         {loading ? (
-                            <div className="py-16 flex justify-center">
-                                <Loader2 size={24} className="animate-spin text-emerald-600" />
+                            <div className="p-5">
+                                <SectionLoader label="Loading your notifications..." rows={4} />
                             </div>
                         ) : notifications.length === 0 ? (
                             <div className="py-16 text-center text-xs text-slate-400">

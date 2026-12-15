@@ -24,6 +24,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useDispatch } from 'react-redux'
 import { graphqlRequest, setAuthCookie } from '@/lib/apiClient'
+import { AuthButtonLabel } from '@/components/DynamicLoader'
 import { setAuth } from '@/lib/features/auth/authSlice'
 import { addToCart } from '@/lib/features/cart/cartSlice'
 import toast from 'react-hot-toast'
@@ -641,7 +642,7 @@ function AuthFormInner({
                                     disabled={loading || !otp.trim()}
                                     className="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm shadow-md hover:shadow-lg active:scale-98 transition-all disabled:opacity-50"
                                 >
-                                    <span>{loading ? 'Verifying Code...' : 'Verify & Sign In'}</span>
+                                    <AuthButtonLabel active={loading} mode="verify" idleLabel="Verify & Sign In" />
                                     <ArrowRight size={16} />
                                 </button>
                             </form>
@@ -765,7 +766,7 @@ function AuthFormInner({
                                     disabled={loading || !resetOtp.trim() || !resetPassword}
                                     className="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm shadow-md hover:shadow-lg active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
                                 >
-                                    <span>{loading ? 'Resetting Password...' : 'Reset Password & Sign In'}</span>
+                                    <AuthButtonLabel active={loading} mode="reset" idleLabel="Reset Password & Sign In" />
                                     <ArrowRight size={16} />
                                 </button>
                             </form>
@@ -1100,15 +1101,17 @@ function AuthFormInner({
                                     className="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm shadow-md hover:shadow-lg active:scale-98 transition-all mt-2"
                                     disabled={loading || (authMode === 'register' && !formData.agreeTerms)}
                                 >
-                                    <span>
-                                        {loading ? 'Please wait...' : (
+                                    <AuthButtonLabel
+                                        active={loading}
+                                        mode={authMode === 'forgot' ? 'forgot' : authMode}
+                                        idleLabel={
                                             authMode === 'login'
                                                 ? `Sign In as ${activeConfig.label}`
                                                 : authMode === 'register'
                                                     ? `Create ${activeConfig.label} Account`
                                                     : 'Send Reset Instructions'
-                                        )}
-                                    </span>
+                                        }
+                                    />
                                     <ArrowRight size={16} />
                                 </button>
                             </form>

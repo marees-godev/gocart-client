@@ -1,7 +1,7 @@
 'use client'
-import React, { createContext, useContext, useEffect, useState } from "react"
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { useRouter, usePathname } from "next/navigation"
-import Loading from "../Loading"
+import DynamicLoader from "../DynamicLoader"
 import Link from "next/link"
 import {
     ArrowRightIcon,
@@ -18,8 +18,10 @@ import {
 import SellerNavbar from "./StoreNavbar"
 import SellerSidebar from "./StoreSidebar"
 import { useResizableSidebar } from "@/lib/hooks/useResizableSidebar"
-import { graphqlRequest } from "@/lib/apiClient"
+import { graphqlRequest, invalidateGraphqlCache } from "@/lib/apiClient"
 import { GET_USER_STORE_QUERY, SUBMIT_STORE_MUTATION } from "@/lib/graphql/store"
+import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
+import { GET_STORE_ORDERS_QUERY } from "@/lib/graphql/order"
 import toast from "react-hot-toast"
 import { useDispatch, useSelector } from "react-redux"
 import { logout } from "@/lib/features/auth/authSlice"
@@ -30,7 +32,13 @@ export const StoreContext = createContext({
     setStoreInfo: () => { },
     refetchStore: async () => { },
     submittingStatus: false,
-    submitDraftStore: async () => { }
+    submitDraftStore: async () => { },
+    storeProducts: null,
+    setStoreProducts: () => { },
+    storeOrders: null,
+    setStoreOrders: () => { },
+    ensureStoreProducts: async () => [],
+    ensureStoreOrders: async () => [],
 })
 
 export const useStore = () => useContext(StoreContext)
@@ -47,6 +55,10 @@ const StoreLayout = ({ children }) => {
     const [loading, setLoading] = useState(true)
     const [storeInfo, setStoreInfo] = useState(null)
     const [submittingStatus, setSubmittingStatus] = useState(false)
+    const [storeProducts, setStoreProducts] = useState(null)
+    const [storeOrders, setStoreOrders] = useState(null)
+    const productsFetchedAtRef = useRef(0)
+    const ordersFetchedAtRef = useRef(0)
 
     const sidebar = useResizableSidebar({
         storageKey: 'gocart_store_sidebar_width',
@@ -77,15 +89,11 @@ const StoreLayout = ({ children }) => {
 
             let store = res?.myStore
 
-            // Fallback: If myStore did not return a store, try querying stores by merchantId from decoded token
+            // Fallback: If myStore did not return a store, try querying stores by merchantId from authUser
             if (!store || !store.id) {
                 try {
-                    const base64Url = token.split('.')[1]
-                    if (base64Url) {
-                        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-                        const payload = JSON.parse(atob(base64))
-                        const merchantId = payload.merchant_id || payload.user_id || payload.sub
-                        if (merchantId) {
+                    const merchantId = authUser?.merchantId || authUser?.id
+                    if (merchantId) {
                             const fallbackRes = await graphqlRequest(
                                 `query GetStoresByMerchant($merchantId: ID) {
                                     stores(merchantId: $merchantId, limit: 1) {
@@ -122,9 +130,8 @@ const StoreLayout = ({ children }) => {
                                 store = fallbackStore
                             }
                         }
-                    }
                 } catch (fallbackErr) {
-                    console.warn("Error decoding token for store fallback:", fallbackErr)
+                    console.warn("Error querying fallback store:", fallbackErr)
                 }
             }
 
@@ -172,11 +179,43 @@ const StoreLayout = ({ children }) => {
                 fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
-            dispatch(logout())
+            invalidateGraphqlCache()
             toast.success("Logged out")
             window.location.replace("/merchant/login")
         }
     }
+
+    const ensureStoreProducts = useCallback(async ({ force = false, limit = 100 } = {}) => {
+        if (!storeInfo?.id) return []
+        const isFresh = storeProducts !== null && (Date.now() - productsFetchedAtRef.current < 60 * 1000)
+        if (!force && isFresh) return storeProducts
+
+        const res = await graphqlRequest(
+            GET_PRODUCTS_QUERY,
+            { filter: { storeId: storeInfo.id, limit } },
+            { fresh: force, cacheTtlMs: 60 * 1000 }
+        ).catch(() => null)
+        const list = (res?.products?.products || []).filter((p) => !p.deletedAt)
+        setStoreProducts(list)
+        productsFetchedAtRef.current = Date.now()
+        return list
+    }, [storeInfo?.id, storeProducts])
+
+    const ensureStoreOrders = useCallback(async ({ force = false, limit = 100 } = {}) => {
+        if (!storeInfo?.id) return []
+        const isFresh = storeOrders !== null && (Date.now() - ordersFetchedAtRef.current < 60 * 1000)
+        if (!force && isFresh && storeOrders.length > 0) return storeOrders
+
+        const res = await graphqlRequest(
+            GET_STORE_ORDERS_QUERY,
+            { storeId: storeInfo.id, limit, offset: 0 },
+            { fresh: force, cacheTtlMs: 60 * 1000 }
+        ).catch(() => null)
+        const list = res?.storeOrders?.orders || []
+        setStoreOrders(list)
+        ordersFetchedAtRef.current = Date.now()
+        return list
+    }, [storeInfo?.id, storeOrders])
 
     useEffect(() => {
         if (!authLoading) {
@@ -184,7 +223,15 @@ const StoreLayout = ({ children }) => {
         }
     }, [authLoading])
 
-    if (loading) return <Loading variant="merchant" title="Connecting to Merchant Portal" subtitle="Verifying store credentials and permissions..." />
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-slate-50 p-6 lg:p-10">
+                <div className="max-w-6xl mx-auto">
+                    <DynamicLoader preset="merchant" variant="dashboard" />
+                </div>
+            </div>
+        )
+    }
 
     // Scenario A: Merchant does not have a store yet
     if (!storeInfo) {
@@ -222,7 +269,20 @@ const StoreLayout = ({ children }) => {
     const currentApproval = storeInfo.approvalStatus || 'DRAFT'
 
     return (
-        <StoreContext.Provider value={{ storeInfo, setStoreInfo, refetchStore: fetchStore, submittingStatus, submitDraftStore, sidebar }}>
+        <StoreContext.Provider value={{
+            storeInfo,
+            setStoreInfo,
+            refetchStore: fetchStore,
+            submittingStatus,
+            submitDraftStore,
+            sidebar,
+            storeProducts,
+            setStoreProducts,
+            storeOrders,
+            setStoreOrders,
+            ensureStoreProducts,
+            ensureStoreOrders,
+        }}>
             <div className="flex flex-col h-screen bg-slate-50">
                 <SellerNavbar storeInfo={storeInfo} sidebar={sidebar} />
                 <div className="flex flex-1 items-start h-full overflow-hidden">

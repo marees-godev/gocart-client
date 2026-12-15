@@ -21,7 +21,7 @@ import {
     Search,
     ImagePlus
 } from "lucide-react"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import { graphqlRequest } from "@/lib/apiClient"
 import { tryPresignedStoreUpload, isPersistentImageUrl } from "@/lib/imageUpload"
 import {
@@ -46,12 +46,12 @@ const PRODUCT_STATUSES = [
 
 export default function StoreManageProducts() {
     const { formatPrice, symbol } = useCurrency()
-    const { storeInfo } = useStore()
+    const { storeInfo, storeProducts, ensureStoreProducts } = useStore()
     const { confirm: confirmDialog } = useDialog()
 
-    const [loading, setLoading] = useState(true)
+    const [loading, setLoading] = useState(() => !storeProducts)
     const [refreshing, setRefreshing] = useState(false)
-    const [products, setProducts] = useState([])
+    const [products, setProducts] = useState(() => storeProducts || [])
     const [categories, setCategories] = useState([])
     const [deletingId, setDeletingId] = useState(null)
     const [searchFilter, setSearchFilter] = useState('')
@@ -100,7 +100,7 @@ export default function StoreManageProducts() {
         }
     }
 
-    const fetchProducts = async (searchOverride = searchFilter, statusOverride = statusFilter) => {
+    const fetchProducts = async (force = false) => {
         if (!storeInfo?.id) {
             setLoading(false)
             setRefreshing(false)
@@ -108,20 +108,8 @@ export default function StoreManageProducts() {
         }
 
         try {
-            const data = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                filter: {
-                    storeId: storeInfo.id,
-                    status: statusOverride || undefined,
-                    limit: 100,
-                },
-            })
-            if (data?.products?.products) {
-                // Filter out soft-deleted products
-                const activeProducts = data.products.products.filter(p => !p.deletedAt)
-                setProducts(activeProducts)
-            } else {
-                setProducts([])
-            }
+            const activeProducts = await ensureStoreProducts({ force, limit: 100 })
+            setProducts(Array.isArray(activeProducts) ? activeProducts : [])
         } catch (err) {
             console.error("Failed to load products from API:", err)
             setProducts([])
@@ -135,19 +123,13 @@ export default function StoreManageProducts() {
         fetchCategories()
         if (storeInfo?.id) {
             fetchReports()
+            fetchProducts(false)
         }
     }, [storeInfo?.id])
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            fetchProducts(searchFilter, statusFilter)
-        }, searchFilter ? 250 : 0)
-        return () => clearTimeout(timer)
-    }, [storeInfo?.id, searchFilter, statusFilter])
-
     const handleRefresh = () => {
         setRefreshing(true)
-        fetchProducts()
+        fetchProducts(true)
     }
 
     const openEditModal = (product) => {
@@ -308,7 +290,7 @@ export default function StoreManageProducts() {
         }
     }
 
-    if (loading) return <Loading variant="merchant" title="Loading Product Catalog" subtitle="Retrieving store inventory, variant matrix & stock status..." />
+    if (loading) return <DynamicLoader preset="merchant" variant="list" count={5} />
 
     return (
         <div className="w-full text-slate-700 pb-20 space-y-6">

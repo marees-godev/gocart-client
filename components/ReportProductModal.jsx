@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Flag, X, Loader2, ShieldAlert } from 'lucide-react'
 import { graphqlRequest } from '@/lib/apiClient'
 import { REPORT_PRODUCT_MUTATION } from '@/lib/graphql/product'
@@ -44,6 +44,14 @@ export default function ReportProductModal({ productId, productName, onClose }) 
     const [description, setDescription] = useState('')
     const [submitting, setSubmitting] = useState(false)
 
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') onClose?.()
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [onClose])
+
     const handleSubmit = async (e) => {
         e.preventDefault()
         if (!description.trim()) {
@@ -75,7 +83,7 @@ export default function ReportProductModal({ productId, productName, onClose }) 
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
             onClick={onClose}
         >
             <div

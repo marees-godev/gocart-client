@@ -21,6 +21,7 @@ import {
     DELETE_WAREHOUSE_MUTATION
 } from '@/lib/graphql/inventory'
 import { useStore } from '@/components/store/StoreLayout'
+import DynamicLoader from '@/components/DynamicLoader'
 import { useDialog } from '@/components/DialogProvider'
 import toast from 'react-hot-toast'
 
@@ -217,7 +218,7 @@ export default function StoreWarehousesPage() {
             )}
 
             {loading ? (
-                <div className="py-12 text-center text-xs text-slate-400">Loading warehouses...</div>
+                <DynamicLoader preset="merchant" variant="list" count={3} />
             ) : warehouses.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-12 text-center text-slate-400 space-y-2">
                     <Warehouse size={36} className="mx-auto text-slate-300" />

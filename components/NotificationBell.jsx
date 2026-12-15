@@ -61,8 +61,15 @@ export default function NotificationBell() {
                 setOpen(false)
             }
         }
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setOpen(false)
+        }
         document.addEventListener('mousedown', handleClickOutside)
-        return () => document.removeEventListener('mousedown', handleClickOutside)
+        window.addEventListener('keydown', handleKeyDown)
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside)
+            window.removeEventListener('keydown', handleKeyDown)
+        }
     }, [])
 
     if (!isAuthenticated) return null
@@ -135,8 +142,14 @@ export default function NotificationBell() {
 
                     <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                         {loading ? (
-                            <div className="py-8 flex justify-center text-slate-400">
-                                <Loader2 size={20} className="animate-spin text-green-600" />
+                            <div className="p-4 space-y-3">
+                                <p className="text-[11px] font-medium text-emerald-700">Checking latest alerts...</p>
+                                {[0, 1, 2].map((i) => (
+                                    <div key={i} className="space-y-1.5 animate-pulse">
+                                        <div className="h-3.5 w-3/4 rounded bg-slate-100" />
+                                        <div className="h-3 w-full rounded bg-slate-50" />
+                                    </div>
+                                ))}
                             </div>
                         ) : notifications.length === 0 ? (
                             <div className="py-8 text-center text-xs text-slate-400">

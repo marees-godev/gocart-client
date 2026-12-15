@@ -52,7 +52,7 @@ const BestSelling = () => {
             />
             <div className='mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5'>
                 {products.length === 0 && loading ? (
-                    Array(4).fill(0).map((_, i) => (
+                    Array(5).fill(0).map((_, i) => (
                         <ProductCardSkeleton key={i} />
                     ))
                 ) : (

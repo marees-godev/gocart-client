@@ -45,12 +45,10 @@ import {
     Legend,
     ReferenceLine
 } from 'recharts'
-import Loading from '@/components/Loading'
+import DynamicLoader, { SectionLoader } from '@/components/DynamicLoader'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useStore } from '@/components/store/StoreLayout'
-import { graphqlRequest } from '@/lib/apiClient'
-import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
-import { GET_STORE_ORDERS_QUERY } from '@/lib/graphql/order'
+import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { GET_STORE_ANALYTICS_QUERY } from '@/lib/graphql/store'
 import toast from 'react-hot-toast'
 
@@ -219,7 +217,7 @@ function renderActiveBar(props) {
 
 export default function MerchantAnalytics() {
     const { formatPrice, symbol } = useCurrency()
-    const { storeInfo } = useStore()
+    const { storeInfo, storeProducts, storeOrders, ensureStoreProducts, ensureStoreOrders } = useStore()
 
     const [timeframe, setTimeframe] = useState('month')
     const [customStart, setCustomStart] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10))
@@ -231,11 +229,11 @@ export default function MerchantAnalytics() {
     const [productSearch, setProductSearch] = useState('')
     const [productSort, setProductSort] = useState('revenue')
 
-    const [orders, setOrders] = useState([])
-    const [products, setProducts] = useState([])
+    const [orders, setOrders] = useState(() => storeOrders || [])
+    const [products, setProducts] = useState(() => storeProducts || [])
     const [analyticsData, setAnalyticsData] = useState(null)
-    const [prevAnalyticsData, setPrevAnalyticsData] = useState(null)
-    const [loading, setLoading] = useState(true)
+    const [analyticsLoading, setAnalyticsLoading] = useState(true)
+    const [loading, setLoading] = useState(() => !(storeProducts && storeOrders))
     const [refreshing, setRefreshing] = useState(false)
 
     useEffect(() => {
@@ -281,42 +279,46 @@ export default function MerchantAnalytics() {
             return { startMs: Math.min(s, e), endMs: Math.max(s, e) }
         }
         const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : timeframe === 'quarter' ? 90 : 365
-        const now = Date.now()
+        // Round to 5-minute buckets so startDate/endDate remain stable for request caching
+        const bucketMs = 5 * 60 * 1000
+        const now = Math.floor(Date.now() / bucketMs) * bucketMs
         return { startMs: now - days * 86400000, endMs: now }
     }, [timeframe, customStart, customEnd])
 
     const fetchAnalyticsData = useCallback(async (silent = false) => {
         if (!storeInfo?.id) return
-        if (!silent) setLoading(true)
-        else setRefreshing(true)
+        if (!silent && !(storeProducts && storeOrders)) setLoading(true)
+        else if (silent) {
+            setRefreshing(true)
+            invalidateGraphqlCache('storeAnalytics')
+        }
+        setAnalyticsLoading(true)
 
         try {
-            const durationMs = Math.max(86400000, endMs - startMs)
             const startDate = new Date(startMs).toISOString()
             const endDate = new Date(endMs).toISOString()
-            const prevStartDate = new Date(startMs - durationMs).toISOString()
-            const prevEndDate = startDate
 
-            const [prodRes, ordRes, analyticsRes, prevAnalyticsRes] = await Promise.allSettled([
-                graphqlRequest(GET_PRODUCTS_QUERY, { filter: { storeId: storeInfo.id, limit: 100 } }),
-                graphqlRequest(GET_STORE_ORDERS_QUERY, { storeId: storeInfo.id, limit: 200, offset: 0 }),
-                graphqlRequest(GET_STORE_ANALYTICS_QUERY, { storeId: storeInfo.id, startDate, endDate }),
-                graphqlRequest(GET_STORE_ANALYTICS_QUERY, { storeId: storeInfo.id, startDate: prevStartDate, endDate: prevEndDate }),
+            const [loadedProducts, loadedOrders, analyticsRes] = await Promise.all([
+                ensureStoreProducts({ force: silent, limit: 100 }),
+                ensureStoreOrders({ force: silent, limit: 200 }),
+                graphqlRequest(
+                    GET_STORE_ANALYTICS_QUERY,
+                    { storeId: storeInfo.id, startDate, endDate },
+                    { fresh: silent, cacheTtlMs: 60 * 1000 }
+                ).catch(() => null),
             ])
 
-            const storeProducts = prodRes.status === 'fulfilled' ? (prodRes.value?.products?.products || []) : []
-            const storeOrders = ordRes.status === 'fulfilled' ? (ordRes.value?.storeOrders?.orders || []) : []
-            setAnalyticsData(analyticsRes.status === 'fulfilled' ? (analyticsRes.value?.storeAnalytics || null) : null)
-            setPrevAnalyticsData(prevAnalyticsRes.status === 'fulfilled' ? (prevAnalyticsRes.value?.storeAnalytics || null) : null)
-            setProducts(storeProducts)
-            setOrders(storeOrders)
+            setProducts(Array.isArray(loadedProducts) ? loadedProducts : [])
+            setOrders(Array.isArray(loadedOrders) ? loadedOrders : [])
+            setAnalyticsData(analyticsRes?.storeAnalytics || null)
         } catch (err) {
             console.warn('Analytics fetch error:', err)
         } finally {
             setLoading(false)
+            setAnalyticsLoading(false)
             setRefreshing(false)
         }
-    }, [storeInfo?.id, startMs, endMs])
+    }, [storeInfo?.id, startMs, endMs, ensureStoreProducts, ensureStoreOrders, storeProducts, storeOrders])
 
     useEffect(() => {
         fetchAnalyticsData()
@@ -445,10 +447,21 @@ export default function MerchantAnalytics() {
             }).length
         const fulfillmentRate = validOrdersCount > 0 ? Number(((completedCount / validOrdersCount) * 100).toFixed(1)) : 0
 
-        const prevRev = prevAnalyticsData ? Number(prevAnalyticsData.totalRevenue || 0) : null
-        const prevOrders = prevAnalyticsData ? Number(prevAnalyticsData.totalOrders || 0) : null
-        const revDelta = prevRev !== null && prevRev > 0 ? Number((((totalRev - prevRev) / prevRev) * 100).toFixed(1)) : null
-        const ordDelta = prevOrders !== null && prevOrders > 0 ? Number((((validOrdersCount - prevOrders) / prevOrders) * 100).toFixed(1)) : null
+        const durationMs = Math.max(86400000, endMs - startMs)
+        const prevStartMs = startMs - durationMs
+        let prevRev = 0
+        let prevOrders = 0
+        orders.forEach((o) => {
+            if (!o.createdAt) return
+            const ts = new Date(o.createdAt).getTime()
+            if (isNaN(ts) || ts < prevStartMs || ts >= startMs) return
+            const st = String(o.orderStatus || o.status || '').toUpperCase()
+            if (st === 'CANCELLED' || st === 'PAYMENT_FAILED') return
+            prevOrders += 1
+            prevRev += Number(o.totalAmount ?? o.total ?? 0)
+        })
+        const revDelta = prevRev > 0 ? Number((((totalRev - prevRev) / prevRev) * 100).toFixed(1)) : null
+        const ordDelta = prevOrders > 0 ? Number((((validOrdersCount - prevOrders) / prevOrders) * 100).toFixed(1)) : null
 
         const totalUnits = unitsSold || (analyticsData?.topProducts || []).reduce((s, p) => s + (p.totalQuantity || 0), 0)
 
@@ -636,7 +649,7 @@ export default function MerchantAnalytics() {
             revDeltaPct: revDelta,
             ordDeltaPct: ordDelta,
         }
-    }, [filteredOrders, products, analyticsData, prevAnalyticsData, storeInfo?.avgStoreRating, formatPrice, prefs.trendCumulative])
+    }, [filteredOrders, orders, products, analyticsData, storeInfo?.avgStoreRating, formatPrice, prefs.trendCumulative, startMs, endMs])
 
     const visibleProducts = useMemo(() => {
         const q = productSearch.trim().toLowerCase()
@@ -688,7 +701,7 @@ export default function MerchantAnalytics() {
     }
 
     if (loading) {
-        return <Loading variant="merchant" title="Loading Analytics Studio" subtitle="Compiling live store metrics, sales trends, category splits & inventory signals..." />
+        return <DynamicLoader preset="analytics" variant="analytics" />
     }
 
     const totalSplitOrders = Math.max(1, paymentComparison.onlineCount + paymentComparison.codCount)
@@ -804,6 +817,9 @@ export default function MerchantAnalytics() {
                             >
                                 <SlidersHorizontal size={13} /> Customize
                             </button>
+                            {analyticsLoading && !refreshing && (
+                                <SectionLoader label="Syncing live analytics..." variant="inline" className="!bg-white/10 !border-white/20 !text-white [&_span]:!text-white" />
+                            )}
                             <button
                                 type="button"
                                 onClick={() => fetchAnalyticsData(true)}
