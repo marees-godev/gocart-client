@@ -108,15 +108,12 @@ const ProductDetails = ({ product }) => {
     ))
     const [stockLoading, setStockLoading] = useState(false)
 
+    // Fetch product ratings once per productId (matches ProductDescription query so apiClient deduplicates)
     useEffect(() => {
         if (!productId) return
         let cancelled = false
 
-        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
-        const cachedStock = getCachedStock(productId, variantId || null)
-        setLiveStock(cachedStock || null)
-
-        graphqlRequest(GET_PRODUCT_RATINGS_QUERY, { productId: String(productId), limit: 1, offset: 0 })
+        graphqlRequest(GET_PRODUCT_RATINGS_QUERY, { productId: String(productId), limit: 50, offset: 0 })
             .then(data => {
                 if (!cancelled && data?.productRatings) {
                     setRealRatings({
@@ -126,6 +123,17 @@ const ProductDetails = ({ product }) => {
                 }
             })
             .catch(() => {})
+
+        return () => { cancelled = true }
+    }, [productId])
+
+    useEffect(() => {
+        if (!productId) return
+        let cancelled = false
+
+        const variantId = selectedVariant?.id ? String(selectedVariant.id) : undefined
+        const cachedStock = getCachedStock(productId, variantId || null)
+        setLiveStock(cachedStock || null)
 
         // Query authoritative real-time stock (variant-aware public stock query for guests & customers)
         if (!cachedStock) setStockLoading(true)

@@ -30,6 +30,14 @@ export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
     const [lockedQuote, setLockedQuote] = useState(null)
 
     useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') onClose?.()
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [onClose])
+
+    useEffect(() => {
         if (!product?.id) return
         setLoading(true)
         graphqlRequest(GET_EXCHANGE_QUESTIONS_QUERY, { productId: String(product.id) })
@@ -125,7 +133,7 @@ export default function ExchangeModal({ product, onClose, onQuoteLocked }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
             onClick={onClose}
         >
             <div

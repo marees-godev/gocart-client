@@ -5,8 +5,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useSelector } from 'react-redux'
-import Loading from '@/components/Loading'
-import { graphqlRequest } from '@/lib/apiClient'
+import DynamicLoader from '@/components/DynamicLoader'
+import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { GET_STORE_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
@@ -67,12 +67,12 @@ function StoreOrdersContent() {
     const searchParams = useSearchParams()
     const targetOrderId = searchParams.get('orderId')
     const { formatPrice } = useCurrency()
-    const { storeInfo } = useStore()
+    const { storeInfo, storeOrders, ensureStoreOrders } = useStore()
     const { prompt: promptDialog } = useDialog()
     const products = useSelector(state => state.product?.list || [])
 
-    const [orders, setOrders] = useState([])
-    const [loading, setLoading] = useState(true)
+    const [orders, setOrders] = useState(() => storeOrders || [])
+    const [loading, setLoading] = useState(() => !storeOrders)
     const [refreshing, setRefreshing] = useState(false)
     const [updatingId, setUpdatingId] = useState(null)
     const [selectedOrder, setSelectedOrder] = useState(null)
@@ -91,24 +91,18 @@ function StoreOrdersContent() {
 
     const fetchOrders = async (silent = false) => {
         try {
-            if (!silent) setLoading(true)
-            else setRefreshing(true)
+            if (!silent && !storeOrders) setLoading(true)
+            else if (silent) {
+                setRefreshing(true)
+                invalidateGraphqlCache('storeOrders')
+            }
 
             if (!storeInfo?.id) {
                 setOrders([])
                 return
             }
-            const data = await graphqlRequest(GET_STORE_ORDERS_QUERY, {
-                storeId: storeInfo.id,
-                limit: 100,
-                offset: 0,
-            }).catch(() => null)
-            const list = data?.storeOrders?.orders
-            if (Array.isArray(list)) {
-                setOrders(list)
-            } else {
-                setOrders([])
-            }
+            const list = await ensureStoreOrders({ force: silent, limit: 100 })
+            setOrders(Array.isArray(list) ? list : [])
         } catch (err) {
             console.error('Failed to fetch store orders:', err)
             setOrders([])
@@ -379,13 +373,7 @@ function StoreOrdersContent() {
     }, [orders, activeTab, orderTypeFilter, searchQuery])
 
     if (loading) {
-        return (
-            <Loading 
-                variant="merchant" 
-                title="Loading Store Orders" 
-                subtitle="Fetching pending customer orders, fulfillment manifests & shipping addresses..." 
-            />
-        )
+        return <DynamicLoader preset="orders" variant="list" count={5} />
     }
 
     return (
@@ -1208,7 +1196,7 @@ function StoreOrdersContent() {
 
 export default function StoreOrders() {
     return (
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<DynamicLoader preset="orders" variant="list" count={5} />}>
             <StoreOrdersContent />
         </Suspense>
     )

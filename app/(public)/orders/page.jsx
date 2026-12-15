@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { useSelector } from 'react-redux'
 import PageTitle from '@/components/PageTitle'
 import OrderItem from '@/components/OrderItem'
-import Loading from '@/components/Loading'
-import { graphqlRequest } from '@/lib/apiClient'
+import DynamicLoader from '@/components/DynamicLoader'
+import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { LIST_MY_ORDERS_QUERY } from '@/lib/graphql/order'
 import { RETURN_ORDERS_BY_ORDER_QUERY } from '@/lib/graphql/return'
 import { promptLoginModal } from '@/components/AuthModalContext'
@@ -45,9 +45,13 @@ export default function Orders() {
 
         try {
             if (!silent) setLoading(true)
-            else setIsRefreshing(true)
+            else {
+                setIsRefreshing(true)
+                invalidateGraphqlCache('listMyOrders')
+                invalidateGraphqlCache('returnOrdersByOrder')
+            }
 
-            const res = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 50, offset: 0 })
+            const res = await graphqlRequest(LIST_MY_ORDERS_QUERY, { limit: 50, offset: 0 }, { fresh: silent })
             const fetchedOrders = res?.listMyOrders?.orders
             if (Array.isArray(fetchedOrders)) {
                 setOrders(fetchedOrders)
@@ -206,11 +210,9 @@ export default function Orders() {
     return (
         <div className="min-h-[70vh] px-4 sm:px-6 py-8">
             {loading ? (
-                <Loading 
-                    variant="orders" 
-                    title="Fetching Your Orders" 
-                    subtitle="Retrieving your live order history, invoice details and delivery timelines..." 
-                />
+                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
+                    <DynamicLoader preset="orders" variant="list" count={4} />
+                </div>
             ) : orders.length > 0 ? (
                 <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     {/* Header Bar */}

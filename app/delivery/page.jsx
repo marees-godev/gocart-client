@@ -27,6 +27,7 @@ import {
     X
 } from 'lucide-react'
 import { useDelivery } from '@/components/delivery/DeliveryLayout'
+import DynamicLoader from '@/components/DynamicLoader'
 import { graphqlRequest } from '@/lib/apiClient'
 import {
     GET_DELIVERY_BY_ORDER_QUERY,
@@ -577,7 +578,7 @@ export default function DeliveryDashboardPage() {
                 </div>
 
                 {loadingDeliveries ? (
-                    <p className="text-xs text-slate-400 py-8 text-center">Loading assigned deliveries...</p>
+                    <DynamicLoader preset="delivery" variant="list" count={3} />
                 ) : deliveriesList.length === 0 ? (
                     <p className="text-xs text-slate-400 py-8 text-center">No deliveries found for this filter.</p>
                 ) : (

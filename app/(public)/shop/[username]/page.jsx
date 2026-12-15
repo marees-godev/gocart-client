@@ -28,7 +28,7 @@ import {
 } from "lucide-react"
 import toast from "react-hot-toast"
 import ProductCard from "@/components/ProductCard"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import CustomSelect from "@/components/CustomSelect"
 import { assets } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -39,6 +39,8 @@ import { normalizeProduct } from "@/lib/features/product/productSlice"
 export default function StoreShop() {
     const { username } = useParams()
     const reduxProducts = useSelector((state) => state.product.list)
+    const reduxStores = useSelector((state) => state.product.stores || [])
+    const storesLoaded = useSelector((state) => state.product.storesLoaded)
 
     const [products, setProducts] = useState([])
     const [storeInfo, setStoreInfo] = useState(null)
@@ -78,10 +80,13 @@ export default function StoreShop() {
             let resolvedStore = null
             let resolvedProducts = []
 
-            // 1. Try to fetch matching store record from backend
+            // 1. Try Redux stores first, then fall back to backend if needed
             try {
-                const storesData = await graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }).catch(() => null)
-                const allStores = storesData?.stores?.stores || []
+                let allStores = reduxStores
+                if (!storesLoaded || allStores.length === 0) {
+                    const storesData = await graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }).catch(() => null)
+                    allStores = storesData?.stores?.stores || []
+                }
 
                 // Match by slug, ID, or case-insensitive slugified name
                 resolvedStore = allStores.find(

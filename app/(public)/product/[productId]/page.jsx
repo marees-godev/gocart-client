@@ -5,7 +5,7 @@ import { useParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import Link from "next/link"
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import ProductDescription from "@/components/ProductDescription"
 import ProductDetails from "@/components/ProductDetails"
 import ProductCard from "@/components/ProductCard"
@@ -21,6 +21,7 @@ export default function Product() {
     const [error, setError] = useState(null)
 
     const reduxProducts = useSelector((state) => state.product?.list || [])
+    const reduxStores = useSelector((state) => state.product?.stores || [])
 
     const fetchProductFromBackend = useCallback(async () => {
         if (!productId) return
@@ -42,8 +43,11 @@ export default function Product() {
             if (data?.product) {
                 let rawProduct = data.product
                 if (!rawProduct.store && rawProduct.storeId) {
+                    const storeFromRedux = reduxStores.find(s => String(s.id) === String(rawProduct.storeId))
                     if (cached?.store?.name) {
                         rawProduct = { ...rawProduct, store: cached.store }
+                    } else if (storeFromRedux) {
+                        rawProduct = { ...rawProduct, store: storeFromRedux }
                     } else {
                         const storesRes = await graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }).catch(() => null)
                         const matchedStore = storesRes?.stores?.stores?.find(s => String(s.id) === String(rawProduct.storeId))
@@ -92,11 +96,9 @@ export default function Product() {
 
     if (loading && !product) {
         return (
-            <Loading 
-                variant="product" 
-                title="Loading Product Details" 
-                subtitle="Retrieving specifications, merchant info and verified buyer reviews..." 
-            />
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                <DynamicLoader preset="product" variant="product" />
+            </div>
         )
     }
 

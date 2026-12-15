@@ -1,7 +1,7 @@
 'use client'
 
 import { Star, XIcon, Loader2, CheckCircle2, ImagePlus, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useDispatch } from 'react-redux';
 import { graphqlRequest } from '@/lib/apiClient';
@@ -17,6 +17,14 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const dispatch = useDispatch();
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') setRatingModal?.(null);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [setRatingModal]);
 
     const handlePhotoSelect = (e) => {
         const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'));
@@ -105,7 +113,7 @@ const RatingModal = ({ ratingModal, setRatingModal, onRatingSuccess }) => {
 
     return (
         <div
-            className='fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150'
+            className='fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150'
             onClick={() => setRatingModal(null)}
         >
             <div

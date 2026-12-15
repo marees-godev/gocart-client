@@ -22,9 +22,8 @@ import {
     Layers,
     Download
 } from "lucide-react"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import { graphqlRequest } from "@/lib/apiClient"
-import { GET_PRODUCTS_QUERY } from "@/lib/graphql/product"
 import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 import {
     GET_INVENTORY_QUERY,
@@ -36,12 +35,12 @@ import { useStore } from "@/components/store/StoreLayout"
 import { assets } from "@/assets/assets"
 
 export default function StoreInventoryPage() {
-    const { storeInfo } = useStore()
+    const { storeInfo, storeProducts, ensureStoreProducts } = useStore()
 
-    const [loading, setLoading] = useState(true)
+    const [loading, setLoading] = useState(() => !storeProducts)
     const [invLoading, setInvLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
-    const [products, setProducts] = useState([])
+    const [products, setProducts] = useState(() => storeProducts || [])
     const [inventoryMap, setInventoryMap] = useState({}) // key: productId or `${productId}_${variantId}`
     const [searchQuery, setSearchQuery] = useState("")
     const [statusFilter, setStatusFilter] = useState("ALL") // "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK" | "UNINITIALIZED"
@@ -69,16 +68,9 @@ export default function StoreInventoryPage() {
         setInvLoading(true)
 
         try {
-            // 1. Fetch store products
-            const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                filter: {
-                    storeId: storeInfo.id,
-                    limit: 100,
-                },
-            })
-
-            const activeProducts = (prodRes?.products?.products || []).filter(p => !p.deletedAt)
-            setProducts(activeProducts)
+            // 1. Fetch store products (reusing StoreContext cache)
+            const activeProducts = await ensureStoreProducts({ limit: 100 })
+            setProducts(Array.isArray(activeProducts) ? activeProducts : [])
 
             // Seed immediately from shared stock cache and unblock UI without waiting for per-SKU inventory calls
             const cachedInvMap = {}
@@ -383,13 +375,7 @@ export default function StoreInventoryPage() {
     }, [allInventoryRows, searchQuery, statusFilter])
 
     if (loading) {
-        return (
-            <Loading
-                variant="merchant"
-                title="Loading Inventory Service"
-                subtitle="Retrieving real-time SKU inventory, warehouse stocks & reservations..."
-            />
-        )
+        return <DynamicLoader preset="merchant" variant="list" count={5} />
     }
 
     return (

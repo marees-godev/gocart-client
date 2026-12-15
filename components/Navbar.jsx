@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { logout } from "@/lib/features/auth/authSlice";
-import { graphqlRequest } from "@/lib/apiClient";
+import { graphqlRequest, invalidateGraphqlCache } from "@/lib/apiClient";
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth";
 import {
     SEARCH_PRODUCTS_QUERY,
@@ -103,6 +103,13 @@ const Navbar = () => {
                         wasAuthenticatedRef.current = false
                         setRecentSearches([])
                     }
+                    // Only query guest recent searches if this browser already has a search session
+                    const existingGuestSid = localStorage.getItem('gocart_search_session_id')
+                    if (!existingGuestSid) {
+                        guestSearchesRef.current = []
+                        if (!cancelled) setRecentSearches([])
+                        return
+                    }
                     const list = await fetchRecentSearches({ isAuthenticated: false, limit: DEFAULT_RECENT_SEARCH_LIMIT })
                     if (!cancelled) {
                         guestSearchesRef.current = list
@@ -116,7 +123,7 @@ const Navbar = () => {
 
         loadHistory()
         return () => { cancelled = true }
-    }, [isAuthenticated, user?.id, pathname])
+    }, [isAuthenticated, user?.id])
 
     // Live backend search autofill (debounced + cached)
     useEffect(() => {
@@ -257,7 +264,7 @@ const Navbar = () => {
                 fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
-            dispatch(logout())
+            invalidateGraphqlCache()
             window.location.replace('/')
         }
     }

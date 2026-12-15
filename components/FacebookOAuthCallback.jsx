@@ -101,9 +101,6 @@ export default function FacebookOAuthCallback() {
         const run = async () => {
             try {
                 setStep(0)
-                await new Promise((r) => setTimeout(r, 300))
-
-                setStep(1)
                 let authPayload = null
 
                 if (mode === 'register') {
@@ -144,8 +141,7 @@ export default function FacebookOAuthCallback() {
                     throw new Error('Facebook authentication did not return a valid session.')
                 }
 
-                setStep(2)
-
+                setStep(1)
                 const user = authPayload.sessionUser || {
                     id: '',
                     name: 'User',
@@ -172,8 +168,9 @@ export default function FacebookOAuthCallback() {
                     toast.success('Product added to your cart!')
                 }
 
+                setStep(2)
                 setDone(true)
-                await new Promise((r) => setTimeout(r, 600))
+                await new Promise((r) => setTimeout(r, 200))
 
                 toast.success(`Welcome, ${getWelcomeDisplayName(resolvedUser, 'Shopper')}!`)
 

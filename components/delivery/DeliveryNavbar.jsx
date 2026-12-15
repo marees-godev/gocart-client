@@ -20,7 +20,7 @@ import {
     Activity
 } from 'lucide-react'
 import { logout } from '@/lib/features/auth/authSlice'
-import { graphqlRequest } from '@/lib/apiClient'
+import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { LOGOUT_MUTATION } from '@/lib/graphql/auth'
 import GstinModal from './GstinModal'
 import toast from 'react-hot-toast'
@@ -61,7 +61,7 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                 fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
-            dispatch(logout())
+            invalidateGraphqlCache()
             toast.success('Signed out of delivery portal')
             window.location.replace('/delivery/login')
         }

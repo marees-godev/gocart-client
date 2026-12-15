@@ -9,9 +9,8 @@ import {
     CornerDownRight
 } from 'lucide-react'
 import { useStore } from '@/components/store/StoreLayout'
-import Loading from '@/components/Loading'
+import DynamicLoader from '@/components/DynamicLoader'
 import { graphqlRequest } from '@/lib/apiClient'
-import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
 import { GET_PRODUCT_RATINGS_QUERY } from '@/lib/graphql/rating'
 import { GET_USER_QUERY } from '@/lib/graphql/user'
 
@@ -57,7 +56,7 @@ function getReviewerMeta(userId, currentUser, resolvedUser) {
 }
 
 export default function MerchantReviews() {
-    const { storeInfo } = useStore()
+    const { storeInfo, ensureStoreProducts } = useStore()
     const currentUser = useSelector((state) => state.auth?.user)
     const [reviews, setReviews] = useState([])
     const [loading, setLoading] = useState(true)
@@ -73,14 +72,7 @@ export default function MerchantReviews() {
             }
             setLoading(true)
             try {
-                const prodRes = await graphqlRequest(GET_PRODUCTS_QUERY, {
-                    filter: {
-                        storeId: storeInfo.id,
-                        limit: 100,
-                    },
-                }).catch(() => null)
-
-                const storeProducts = prodRes?.products?.products || []
+                const storeProducts = await ensureStoreProducts({ limit: 100 })
                 const collectedRatings = []
                 if (storeProducts.length > 0) {
                     const ratingResults = await Promise.allSettled(
@@ -152,7 +144,7 @@ export default function MerchantReviews() {
     }
 
     if (loading) {
-        return <Loading variant="merchant" title="Loading Customer Reviews" subtitle="Fetching verified buyer ratings & product feedback..." />
+        return <DynamicLoader preset="merchant" variant="list" count={4} />
     }
 
     return (

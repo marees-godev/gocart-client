@@ -11,6 +11,7 @@ import { GET_PRODUCT_RATINGS_QUERY, FLAG_RATING_MUTATION, UPDATE_RATING_MUTATION
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { getCachedStock } from "@/lib/stockCache"
 import { useDialog } from "./DialogProvider"
+import { SectionLoader } from "./DynamicLoader"
 import toast from "react-hot-toast"
 
 const AVATAR_GRADIENTS = [
@@ -48,6 +49,7 @@ function getReviewerMeta(userId, currentUser) {
 const ProductDescription = ({ product }) => {
     const { prompt: promptDialog, confirm: confirmDialog } = useDialog()
     const currentUser = useSelector((state) => state.auth?.user)
+    const reduxStores = useSelector((state) => state.product?.stores || [])
     const [selectedTab, setSelectedTab] = useState('Description')
     const [starFilter, setStarFilter] = useState(0) // 0 = all, 1..5
     const [withPhotosOnly, setWithPhotosOnly] = useState(false)
@@ -65,6 +67,11 @@ const ProductDescription = ({ product }) => {
             setResolvedStore(null)
             return
         }
+        const fromRedux = reduxStores.find(s => String(s.id) === String(product.storeId))
+        if (fromRedux) {
+            setResolvedStore(fromRedux)
+            return
+        }
         let cancelled = false
         graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 })
             .then((res) => {
@@ -74,7 +81,7 @@ const ProductDescription = ({ product }) => {
             })
             .catch(() => {})
         return () => { cancelled = true }
-    }, [product?.store, product?.storeId])
+    }, [product?.store, product?.storeId, reduxStores])
 
     const store = resolvedStore || product?.store || {}
     const storeLogo = store.logoUrl || store.logo || null
@@ -174,9 +181,8 @@ const ProductDescription = ({ product }) => {
                 {selectedTab === "Reviews" && (
                     <div className="flex flex-col gap-6 mt-2">
                     {isLoadingRatings ? (
-                        <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-400">
-                            <Loader2 size={24} className="animate-spin text-green-600" />
-                            <p className="text-xs">Loading customer reviews...</p>
+                        <div className="py-6">
+                            <SectionLoader label="Loading verified buyer reviews..." rows={3} />
                         </div>
                     ) : totalReviews > 0 ? (
                         <>

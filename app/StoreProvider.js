@@ -7,10 +7,10 @@ import { setAuth, logout, setLoading } from '@/lib/features/auth/authSlice'
 import { setCart, loadGuestCart, loadGuestCartItems, addToCart } from '@/lib/features/cart/cartSlice'
 import { refreshAuthToken, clearAuthStorage, graphqlRequest } from '@/lib/apiClient'
 import { GET_ME_QUERY } from '@/lib/graphql/user'
-import { GET_PRODUCTS_QUERY } from '@/lib/graphql/product'
+import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
 import { GET_ALL_STORES_QUERY } from '@/lib/graphql/store'
 import { GET_CART_QUERY, ADD_TO_CART_MUTATION } from '@/lib/graphql/cart'
-import { setProduct, setLoading as setProductLoading } from '@/lib/features/product/productSlice'
+import { setProduct, setStores, setCategories, setLoading as setProductLoading } from '@/lib/features/product/productSlice'
 import { detectCurrencyCodeFromEnv, setCurrency, CURRENCIES, COUNTRY_TO_CURRENCY } from '@/lib/features/currency/currencySlice'
 import { prefetchBatchStock } from '@/lib/stockCache'
 import { DialogProvider } from '@/components/DialogProvider'
@@ -194,31 +194,81 @@ function ProductInitializer() {
   const hasFetchedRef = useRef(false)
 
   useEffect(() => {
-    // 1. Try restoring previously cached backend products for instant display
+    // 1. Try restoring previously cached backend products/stores/categories for instant display
+    let hydratedAllFresh = false
     if (typeof window !== 'undefined') {
+      const cachedAt = Number(localStorage.getItem('gocart_catalog_cached_at') || 0)
+      const isFresh = cachedAt > 0 && Date.now() - cachedAt < 60 * 1000
+      let hasProds = false
+      let hasStores = false
+      let hasCats = false
+
       const cached = localStorage.getItem('gocart_cached_products')
       if (cached) {
         try {
           const parsed = JSON.parse(cached)
           if (Array.isArray(parsed) && parsed.length > 0) {
             dispatch(setProduct(parsed))
-            prefetchBatchStock(parsed.map(p => p.id))
+            hasProds = true
+            if (!isFresh) prefetchBatchStock(parsed.map(p => p.id))
           }
         } catch {}
       }
+      const cachedStores = localStorage.getItem('gocart_cached_stores')
+      if (cachedStores) {
+        try {
+          const parsed = JSON.parse(cachedStores)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            dispatch(setStores(parsed))
+            hasStores = true
+          }
+        } catch {}
+      }
+      const cachedCats = localStorage.getItem('gocart_cached_categories')
+      if (cachedCats) {
+        try {
+          const parsed = JSON.parse(cachedCats)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            dispatch(setCategories(parsed))
+            hasCats = true
+          }
+        } catch {}
+      }
+      hydratedAllFresh = isFresh && hasProds && hasStores && hasCats
     }
 
-    if (hasFetchedRef.current) return
+    if (hasFetchedRef.current || hydratedAllFresh) return
     hasFetchedRef.current = true
 
     const loadProducts = async () => {
       try {
-        const [prodRes, storesRes] = await Promise.allSettled([
-          graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100 } }),
-          graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }),
+        const [prodRes, storesRes, catsRes] = await Promise.allSettled([
+          graphqlRequest(GET_PRODUCTS_QUERY, { filter: { limit: 100 } }, { cacheTtlMs: 60 * 1000 }),
+          graphqlRequest(GET_ALL_STORES_QUERY, { limit: 100 }, { cacheTtlMs: 60 * 1000 }),
+          graphqlRequest(GET_CATEGORIES_QUERY, { limit: 50 }, { cacheTtlMs: 60 * 1000 }),
         ])
         const fetchedList = prodRes.status === 'fulfilled' ? prodRes.value?.products?.products : null
         const fetchedStores = storesRes.status === 'fulfilled' ? storesRes.value?.stores?.stores : []
+        const fetchedCats = catsRes.status === 'fulfilled' ? catsRes.value?.categories?.categories : []
+
+        if (Array.isArray(fetchedStores)) {
+          dispatch(setStores(fetchedStores))
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('gocart_cached_stores', JSON.stringify(fetchedStores))
+            } catch {}
+          }
+        }
+
+        if (Array.isArray(fetchedCats)) {
+          dispatch(setCategories(fetchedCats))
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('gocart_cached_categories', JSON.stringify(fetchedCats))
+            } catch {}
+          }
+        }
+
         const storeMap = new Map((Array.isArray(fetchedStores) ? fetchedStores : []).map(s => [String(s.id), s]))
 
         if (Array.isArray(fetchedList) && fetchedList.length > 0) {
@@ -227,7 +277,10 @@ function ProductInitializer() {
             return matchedStore ? { ...p, store: matchedStore } : p
           })
           if (typeof window !== 'undefined') {
-            localStorage.setItem('gocart_cached_products', JSON.stringify(enriched))
+            try {
+              localStorage.setItem('gocart_cached_products', JSON.stringify(enriched))
+              localStorage.setItem('gocart_catalog_cached_at', String(Date.now()))
+            } catch {}
           }
           dispatch(setProduct(enriched))
           prefetchBatchStock(enriched.map(p => p.id))

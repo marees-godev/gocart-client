@@ -7,7 +7,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useSelector } from "react-redux"
 import toast from "react-hot-toast"
-import Loading from "@/components/Loading"
+import DynamicLoader from "@/components/DynamicLoader"
 import {
     CREATE_STORE_MUTATION,
     GET_USER_STORE_QUERY,
@@ -617,5 +617,9 @@ export default function CreateStore() {
                 />
             )}
         </>
-    ) : (<Loading />)
+    ) : (
+        <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <DynamicLoader preset="merchant" variant="profile" />
+        </div>
+    )
 }
