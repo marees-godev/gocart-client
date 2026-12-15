@@ -59,7 +59,7 @@ export default function DeliverySidebar({ profile, sidebar: externalSidebar }) {
                 </div>
 
                 <div className="w-full">
-                    <p className="text-slate-800 font-semibold text-sm truncate max-w-[180px] mx-auto" title={partnerName}>
+                    <p className="text-slate-800 font-semibold text-sm break-words leading-snug" title={partnerName}>
                         {partnerName}
                     </p>
                     <div className="mt-1 flex items-center justify-center gap-1.5">
@@ -100,7 +100,7 @@ export default function DeliverySidebar({ profile, sidebar: externalSidebar }) {
                             }`}
                         >
                             <link.icon size={18} className="shrink-0" />
-                            <p className="max-sm:hidden truncate">{link.name}</p>
+                            <p className="max-sm:hidden leading-snug">{link.name}</p>
                         </Link>
                     )
                 })}

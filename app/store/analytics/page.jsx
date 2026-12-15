@@ -1096,7 +1096,7 @@ export default function MerchantAnalytics() {
                                             </div>
                                             <div className="rounded-2xl bg-slate-50/90 border border-slate-200/70 px-3.5 py-2.5">
                                                 <p className="text-[11px] font-semibold text-slate-500">Peak Day</p>
-                                                <p className="text-sm font-extrabold text-slate-900 truncate mt-0.5">
+                                                <p className="text-sm font-extrabold text-slate-900 mt-0.5">
                                                     {peakDay?.rawRevenue > 0 ? `${peakDay.label} • ${formatPrice(peakDay.rawRevenue)}` : `${totalTrendOrders} orders`}
                                                 </p>
                                             </div>
@@ -1291,12 +1291,12 @@ export default function MerchantAnalytics() {
                                     <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                                         {statusPieData.map((entry, idx) => (
                                             <div key={entry.rawStatus} className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100">
-                                                <span className="flex items-center gap-1.5 truncate font-semibold text-slate-700">
+                                                <span className="flex items-center gap-1.5 min-w-0 font-semibold text-slate-700">
                                                     <span
                                                         className="size-2.5 rounded-full shrink-0"
                                                         style={{ backgroundColor: STATUS_COLORS[entry.rawStatus] || PALETTE[idx % PALETTE.length] }}
                                                     />
-                                                    <span className="truncate">{entry.name}</span>
+                                                    <span className="leading-snug">{entry.name}</span>
                                                 </span>
                                                 <span className="font-extrabold text-slate-900 ml-1">{entry.value}</span>
                                             </div>

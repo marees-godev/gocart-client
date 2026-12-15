@@ -10,10 +10,16 @@ import { graphqlRequest } from "@/lib/apiClient";
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth";
 import {
     SEARCH_PRODUCTS_QUERY,
-    RECORD_RECENT_SEARCH_MUTATION,
-    DELETE_RECENT_SEARCH_MUTATION,
-    CLEAR_MY_RECENT_SEARCHES_MUTATION,
 } from "@/lib/graphql/product";
+import {
+    DEFAULT_RECENT_SEARCH_LIMIT,
+    normalizeSearchQuery,
+    clearSearchSessionId,
+    fetchRecentSearches,
+    recordRecentSearch,
+    deleteRecentSearch,
+    clearMyRecentSearches,
+} from "@/lib/recentSearches";
 import { useCurrency } from "@/lib/features/currency/useCurrency";
 import CurrencySelector from "./CurrencySelector";
 import NotificationBell from "./NotificationBell";
@@ -69,27 +75,48 @@ const Navbar = () => {
             .slice(0, 6)
     }, [searchTerm, catalogProducts])
 
-    const getSearchSessionId = () => {
-        if (typeof window === 'undefined') return undefined
-        let sid = sessionStorage.getItem('gocart_session_id')
-        if (!sid) {
-            sid = `sess_${Math.random().toString(36).slice(2)}_${Date.now()}`
-            sessionStorage.setItem('gocart_session_id', sid)
-        }
-        return sid
-    }
+    const wasAuthenticatedRef = useRef(false)
+    const guestSearchesRef = useRef([])
 
-    // Load recent search history from sessionStorage (persisted alongside backend recordRecentSearch)
+    // Load recent search history directly from backend (user-scoped or anonymous session-scoped)
     useEffect(() => {
-        if (isShopPage || typeof window === 'undefined') return
-        try {
-            const raw = sessionStorage.getItem('gocart_recent_searches')
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed)) setRecentSearches(parsed.slice(0, 6))
+        if (typeof window === 'undefined') return
+        let cancelled = false
+
+        const loadHistory = async () => {
+            try {
+                if (isAuthenticated) {
+                    const justLoggedIn = !wasAuthenticatedRef.current
+                    wasAuthenticatedRef.current = true
+                    if (justLoggedIn && guestSearchesRef.current.length > 0) {
+                        const toMigrate = [...guestSearchesRef.current].reverse()
+                        guestSearchesRef.current = []
+                        for (const item of toMigrate) {
+                            await recordRecentSearch({ query: item.searchQuery, isAuthenticated: true }).catch(() => null)
+                        }
+                        clearSearchSessionId()
+                    }
+                    const list = await fetchRecentSearches({ isAuthenticated: true, limit: DEFAULT_RECENT_SEARCH_LIMIT })
+                    if (!cancelled) setRecentSearches(list)
+                } else {
+                    if (wasAuthenticatedRef.current) {
+                        wasAuthenticatedRef.current = false
+                        setRecentSearches([])
+                    }
+                    const list = await fetchRecentSearches({ isAuthenticated: false, limit: DEFAULT_RECENT_SEARCH_LIMIT })
+                    if (!cancelled) {
+                        guestSearchesRef.current = list
+                        setRecentSearches(list)
+                    }
+                }
+            } catch {
+                if (!cancelled) setRecentSearches([])
             }
-        } catch {}
-    }, [isAuthenticated, isShopPage])
+        }
+
+        loadHistory()
+        return () => { cancelled = true }
+    }, [isAuthenticated, user?.id, pathname])
 
     // Live backend search autofill (debounced + cached)
     useEffect(() => {
@@ -153,6 +180,26 @@ const Navbar = () => {
         return () => document.removeEventListener("mousedown", handleClickOutside)
     }, [])
 
+    const persistAndRecordSearch = (rawQuery) => {
+        const q = normalizeSearchQuery(rawQuery)
+        if (!q) return ''
+        recordRecentSearch({ query: q, isAuthenticated })
+            .then((saved) => {
+                if (saved) {
+                    setRecentSearches((prev) => {
+                        const next = [
+                            saved,
+                            ...prev.filter((r) => r.id !== saved.id && (r.searchQuery || '').toLowerCase() !== (saved.searchQuery || '').toLowerCase()),
+                        ].slice(0, DEFAULT_RECENT_SEARCH_LIMIT)
+                        if (!isAuthenticated) guestSearchesRef.current = next
+                        return next
+                    })
+                }
+            })
+            .catch(() => {})
+        return q
+    }
+
     const handleSearch = (e) => {
         e.preventDefault()
         if (activeIndex >= 0 && suggestions[activeIndex]) {
@@ -162,61 +209,21 @@ const Navbar = () => {
             router.push(`/product/${picked.id}`)
             return
         }
-        const q = searchTerm.trim()
+        const q = persistAndRecordSearch(searchTerm)
         setShowSuggestions(false)
-        if (q) {
-            const sessionId = isAuthenticated ? undefined : getSearchSessionId()
-            const fallbackEntry = { id: `local_${Date.now()}`, searchQuery: q, searchedAt: new Date().toISOString() }
-            setRecentSearches((prev) => {
-                const next = [fallbackEntry, ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase())].slice(0, 6)
-                if (typeof window !== 'undefined') {
-                    try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
-                }
-                return next
-            })
-            graphqlRequest(RECORD_RECENT_SEARCH_MUTATION, { searchQuery: q, sessionId })
-                .then((res) => {
-                    if (res?.recordRecentSearch) {
-                        setRecentSearches((prev) => {
-                            const next = [
-                                res.recordRecentSearch,
-                                ...prev.filter((r) => r.searchQuery.toLowerCase() !== q.toLowerCase()),
-                            ].slice(0, 6)
-                            if (typeof window !== 'undefined') {
-                                try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
-                            }
-                            return next
-                        })
-                    }
-                })
-                .catch(() => {})
-        }
         router.push(q ? `/shop?search=${encodeURIComponent(q)}` : '/shop')
     }
 
     const handleDeleteRecentSearch = async (id, e) => {
         e.stopPropagation()
         e.preventDefault()
-        setRecentSearches((prev) => {
-            const next = prev.filter((r) => r.id !== id)
-            if (typeof window !== 'undefined') {
-                try { sessionStorage.setItem('gocart_recent_searches', JSON.stringify(next)) } catch {}
-            }
-            return next
-        })
-        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
-        if (!String(id).startsWith('local_')) {
-            graphqlRequest(DELETE_RECENT_SEARCH_MUTATION, { id, sessionId }).catch(() => {})
-        }
+        setRecentSearches((prev) => prev.filter((r) => r.id !== id))
+        deleteRecentSearch({ id, isAuthenticated }).catch(() => {})
     }
 
     const handleClearRecentSearches = async () => {
         setRecentSearches([])
-        if (typeof window !== 'undefined') {
-            try { sessionStorage.removeItem('gocart_recent_searches') } catch {}
-        }
-        const sessionId = isAuthenticated ? undefined : getSearchSessionId()
-        graphqlRequest(CLEAR_MY_RECENT_SEARCHES_MUTATION, { sessionId }).catch(() => {})
+        clearMyRecentSearches({ isAuthenticated }).catch(() => {})
     }
 
     const handleSearchKeyDown = (e) => {
@@ -242,9 +249,12 @@ const Navbar = () => {
 
     const handleLogout = async () => {
         try {
-            await Promise.race([
-                graphqlRequest(LOGOUT_MUTATION).catch(() => null),
-                new Promise((resolve) => setTimeout(resolve, 400)),
+            await Promise.allSettled([
+                Promise.race([
+                    graphqlRequest(LOGOUT_MUTATION).catch(() => null),
+                    new Promise((resolve) => setTimeout(resolve, 400)),
+                ]),
+                fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => null),
             ])
         } finally {
             dispatch(logout())
@@ -274,7 +284,7 @@ const Navbar = () => {
                                 role="combobox"
                                 aria-label="Search products"
                                 aria-autocomplete="list"
-                                aria-expanded={Boolean(showSuggestions && searchTerm.trim())}
+                                aria-expanded={Boolean(showSuggestions && (searchTerm.trim() || recentSearches.length > 0))}
                                 aria-controls={SEARCH_LISTBOX_ID}
                                 aria-activedescendant={
                                     showSuggestions && activeIndex >= 0 && suggestions[activeIndex]
@@ -283,12 +293,26 @@ const Navbar = () => {
                                 }
                                 value={searchTerm}
                                 onFocus={() => {
-                                    if (searchTerm.trim()) setShowSuggestions(true)
+                                    if (!searchTerm.trim() && recentSearches.length === 0) {
+                                        fetchRecentSearches({
+                                            isAuthenticated,
+                                            limit: DEFAULT_RECENT_SEARCH_LIMIT,
+                                        }).then((list) => {
+                                            if (list.length > 0) {
+                                                if (!isAuthenticated) guestSearchesRef.current = list
+                                                setRecentSearches(list)
+                                                setShowSuggestions(true)
+                                            }
+                                        }).catch(() => {})
+                                    }
+                                    if (searchTerm.trim() || recentSearches.length > 0) {
+                                        setShowSuggestions(true)
+                                    }
                                 }}
                                 onChange={(e) => {
                                     const val = e.target.value
                                     setSearchTerm(val)
-                                    setShowSuggestions(Boolean(val.trim()))
+                                    setShowSuggestions(Boolean(val.trim()) || recentSearches.length > 0)
                                     setActiveIndex(-1)
                                 }}
                                 onKeyDown={handleSearchKeyDown}
@@ -349,6 +373,7 @@ const Navbar = () => {
                                                 onClick={() => {
                                                     setSearchTerm(item.searchQuery)
                                                     setShowSuggestions(false)
+                                                    persistAndRecordSearch(item.searchQuery)
                                                     router.push(`/shop?search=${encodeURIComponent(item.searchQuery)}`)
                                                 }}
                                                 className="flex items-center gap-2.5 flex-1 text-left text-slate-700 font-medium cursor-pointer truncate"
