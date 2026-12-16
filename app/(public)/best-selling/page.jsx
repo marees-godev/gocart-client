@@ -6,6 +6,8 @@ import { useSelector } from 'react-redux'
 import { Flame, Sparkles, TrendingUp, ArrowLeft, SlidersHorizontal } from 'lucide-react'
 import ProductCard from '@/components/ProductCard'
 import DynamicLoader from '@/components/DynamicLoader'
+import PromoCarouselBanner from '@/components/PromoCarouselBanner'
+import { assets } from '@/assets/assets'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
 import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
@@ -161,52 +163,49 @@ export default function BestSellingPage() {
     const isLoading = loading && sourceProducts.length === 0 && reduxLoading
 
     return (
-        <div className="min-h-[75vh] max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-            {/* Hero Banner */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-black via-green-950 to-emerald-900 text-white p-5 sm:p-7 mb-6 border border-green-700/40 shadow-lg">
-                <div
-                    className="absolute inset-0 opacity-30 pointer-events-none"
-                    style={{
-                        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(34,197,94,0.22) 1px, transparent 0)',
-                        backgroundSize: '24px 24px',
-                    }}
-                />
-                <div className="absolute -top-12 -right-12 w-64 h-64 bg-green-600/20 rounded-full blur-3xl pointer-events-none" />
-                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="space-y-2.5 max-w-2xl">
-                        <Link
-                            href="/shop"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-400 hover:text-green-300 transition"
-                        >
-                            <ArrowLeft size={14} /> Back to Shop
-                        </Link>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-600 text-white text-xs font-bold uppercase tracking-wider">
-                                <Flame size={13} className="text-amber-300" /> Trending &amp; Best Sellers
-                            </span>
-                            {popularEntries.length > 0 && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-green-300 text-[11px] font-semibold">
-                                    <TrendingUp size={12} className="text-green-400" /> Live Popularity Ranking
-                                </span>
-                            )}
-                        </div>
-                        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-                            Most Popular &amp; Best Selling Products
-                        </h1>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            Ranked by real-time shopper demand, completed purchases, and customer ratings across GoCart.
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-3 bg-white/85 backdrop-blur-md border border-emerald-200/90 rounded-2xl px-5 py-4 shrink-0 shadow-xs">
-                        <Sparkles size={20} className="text-emerald-600 shrink-0" />
-                        <div>
-                            <p className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Ranked Items</p>
-                            <p className="text-xl font-extrabold text-slate-900">{rankedProducts.length}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div className="min-h-[75vh] max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+            {/* Auto-Sliding Best Sellers Editorial Carousel */}
+            <PromoCarouselBanner
+                rightStat={{ label: 'Ranked Items', value: rankedProducts.length }}
+                slides={[
+                    {
+                        id: 'bs-audio',
+                        badge: 'Most Popular • Audio',
+                        title: 'Top-Rated Studio & Wireless Audio',
+                        subtitle: 'Customer-favorite headphones and earbuds ranked by verified orders and ratings.',
+                        image: assets.hero_slide_women_audio,
+                        alt: 'Woman wearing top-rated studio headphones',
+                        ctaHref: '/shop?category=Headphones',
+                        ctaLabel: 'Browse Audio Picks',
+                        isLight: true,
+                        containerClass: 'bg-[#e7dfd3] border-stone-300/60',
+                    },
+                    {
+                        id: 'bs-watch',
+                        badge: 'Trending • Wearables',
+                        title: 'Smartwatches Everyone Loves',
+                        subtitle: 'Sleek everyday timepieces with live stock and fast dispatch from verified sellers.',
+                        image: assets.hero_slide_women_watch,
+                        alt: 'Woman showcasing trending smartwatch',
+                        ctaHref: '/shop?category=Watch',
+                        ctaLabel: 'Explore Watches',
+                        isLight: false,
+                        containerClass: 'bg-[#26211c] border-stone-700/60',
+                    },
+                    {
+                        id: 'bs-tech',
+                        badge: 'Best Sellers • Tech',
+                        title: 'Daily Essentials & Tech Drops',
+                        subtitle: 'High-demand gadgets and accessories chosen by thousands of GoCart shoppers.',
+                        image: assets.hero_slide_men_tech,
+                        alt: 'Duo wearing wireless earbuds and smartwatches',
+                        ctaHref: '/shop',
+                        ctaLabel: 'View Full Catalog',
+                        isLight: false,
+                        containerClass: 'bg-[#1c2522] border-emerald-800/50',
+                    },
+                ]}
+            />
 
             {/* Filter & Sort Controls */}
             <div className="sticky top-[68px] z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3 shadow-xs">

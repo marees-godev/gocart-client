@@ -1,6 +1,7 @@
 'use client'
 import React, { useEffect, useState } from "react"
 import DynamicLoader from "@/components/DynamicLoader"
+import PromoCarouselBanner from "@/components/PromoCarouselBanner"
 import {
     CircleDollarSignIcon,
     ShoppingBasketIcon,
@@ -392,6 +393,158 @@ export default function Dashboard() {
                     </Link>
                 </div>
             </div>
+
+            {/* Informative Merchant Operations Briefing Carousel */}
+            <PromoCarouselBanner
+                variant="briefing"
+                intervalMs={5500}
+                slides={(() => {
+                    const totalOrd = Math.max(1, dashboardData.totalOrders || recentOrders.length || 1)
+                    const deliveredCount = recentOrders.filter((o) => ['DELIVERED', 'COMPLETED', 'PAID'].includes(String(o.status || '').toUpperCase())).length
+                    const shippedCount = recentOrders.filter((o) => ['SHIPPED', 'OUT_FOR_DELIVERY', 'IN_TRANSIT', 'CONFIRMED', 'PROCESSING', 'PACKED'].includes(String(o.status || '').toUpperCase())).length
+                    const cancelledCount = recentOrders.filter((o) => ['CANCELLED', 'REFUNDED', 'RETURNED'].includes(String(o.status || '').toUpperCase())).length
+                    const pipeMax = Math.max(1, pendingOrdersCount, shippedCount, deliveredCount, cancelledCount)
+
+                    const stockPreviewItems = (lowStockProducts.length > 0 ? lowStockProducts : products)
+                        .slice(0, 3)
+                        .map((p) => {
+                            const qty = Number(p.stockQty ?? p.stock ?? 0)
+                            const isLow = qty <= 10
+                            return {
+                                label: p.name || 'SKU',
+                                displayValue: `${qty} left`,
+                                percent: Math.min(100, Math.round((qty / 50) * 100)),
+                                colorClass: qty === 0 ? 'bg-rose-500' : isLow ? 'bg-amber-500' : 'bg-emerald-500',
+                                textClass: qty === 0 ? 'text-rose-600' : isLow ? 'text-amber-600' : 'text-emerald-700',
+                            }
+                        })
+
+                    const sb = dashboardData.starBreakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
+                    const totalReviews = (sb[5] || 0) + (sb[4] || 0) + (sb[3] || 0) + (sb[2] || 0) + (sb[1] || 0)
+                    const starMax = Math.max(1, sb[5] || 0, sb[4] || 0, sb[3] || 0, sb[2] || 0, sb[1] || 0)
+
+                    return [
+                        {
+                            id: 'merchant-fulfillment',
+                            isLight: true,
+                            badge: pendingOrdersCount > 0 ? 'Fulfillment Queue' : 'Orders Up to Date',
+                            dotClass: pendingOrdersCount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                            badgeClass: pendingOrdersCount > 0
+                                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                            title: pendingOrdersCount > 0
+                                ? `${pendingOrdersCount} Order${pendingOrdersCount === 1 ? '' : 's'} Awaiting Dispatch`
+                                : 'All Store Orders Fulfilled',
+                            subtitle: `Store revenue stands at ${formatPrice(dashboardData.totalEarnings)} across ${dashboardData.totalOrders} total orders.`,
+                            ctaHref: '/store/orders',
+                            ctaLabel: 'Review Orders',
+                            containerClass: pendingOrdersCount > 0
+                                ? 'bg-gradient-to-r from-amber-50/55 via-white to-white border-slate-200/90 text-slate-900'
+                                : 'bg-gradient-to-r from-emerald-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: {
+                                type: 'bars',
+                                title: 'Order Pipeline',
+                                caption: `${totalOrd} tracked`,
+                                items: [
+                                    { label: 'Pending', value: pendingOrdersCount, percent: Math.round((pendingOrdersCount / pipeMax) * 100), colorClass: 'bg-amber-500' },
+                                    { label: 'In Transit', value: shippedCount, percent: Math.round((shippedCount / pipeMax) * 100), colorClass: 'bg-sky-500' },
+                                    { label: 'Delivered', value: deliveredCount, percent: Math.round((deliveredCount / pipeMax) * 100), colorClass: 'bg-emerald-500' },
+                                    { label: 'Closed', value: cancelledCount, percent: Math.round((cancelledCount / pipeMax) * 100), colorClass: 'bg-slate-400' },
+                                ],
+                            },
+                            metrics: [
+                                {
+                                    label: 'Pending',
+                                    value: pendingOrdersCount,
+                                    valueClass: pendingOrdersCount > 0 ? 'text-amber-600' : 'text-emerald-600',
+                                },
+                                { label: 'Orders', value: dashboardData.totalOrders, valueClass: 'text-slate-900' },
+                                { label: 'Revenue', value: formatPrice(dashboardData.totalEarnings), valueClass: 'text-emerald-700' },
+                            ],
+                        },
+                        {
+                            id: 'merchant-stock',
+                            isLight: true,
+                            badge: lowStockProducts.length > 0 ? 'Stock Alert' : 'Inventory Healthy',
+                            dotClass: lowStockProducts.length > 0 ? 'bg-rose-500' : 'bg-emerald-500',
+                            badgeClass: lowStockProducts.length > 0
+                                ? 'bg-rose-50 border-rose-200 text-rose-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                            title: lowStockProducts.length > 0
+                                ? `${lowStockProducts.length} SKU${lowStockProducts.length === 1 ? '' : 's'} Running Low on Stock`
+                                : 'Inventory Stock Levels Healthy',
+                            subtitle: lowStockProducts.length > 0
+                                ? `Lowest stock: ${lowStockProducts[0]?.name || 'Item'} — restock early to prevent out-of-stock listings.`
+                                : `All ${dashboardData.totalProducts} products in your catalog are stocked and active.`,
+                            ctaHref: '/store/inventory',
+                            ctaLabel: 'Check Inventory',
+                            containerClass: lowStockProducts.length > 0
+                                ? 'bg-gradient-to-r from-rose-50/45 via-white to-white border-slate-200/90 text-slate-900'
+                                : 'bg-gradient-to-r from-teal-50/45 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: stockPreviewItems.length > 0 ? {
+                                type: 'progress',
+                                title: lowStockProducts.length > 0 ? 'Lowest Stock SKUs' : 'Catalog Stock Levels',
+                                caption: `${dashboardData.totalProducts} SKUs`,
+                                items: stockPreviewItems,
+                            } : null,
+                            metrics: [
+                                {
+                                    label: 'Low Stock',
+                                    value: lowStockProducts.length,
+                                    valueClass: lowStockProducts.length > 0 ? 'text-rose-600' : 'text-emerald-600',
+                                },
+                                { label: 'Listed SKUs', value: dashboardData.totalProducts, valueClass: 'text-slate-900' },
+                                {
+                                    label: 'Status',
+                                    value: lowStockProducts.length > 0 ? 'Restock' : 'Optimal',
+                                    valueClass: lowStockProducts.length > 0 ? 'text-amber-600' : 'text-emerald-700',
+                                },
+                            ],
+                        },
+                        {
+                            id: 'merchant-demand',
+                            isLight: true,
+                            badge: 'Ratings & Demand',
+                            dotClass: 'bg-sky-500',
+                            badgeClass: 'bg-sky-50 border-sky-200 text-sky-800',
+                            title: bestSellingProducts[0]
+                                ? `Top Seller: ${bestSellingProducts[0].name}`
+                                : 'Store Performance Summary',
+                            subtitle: bestSellingProducts[0]
+                                ? `Leading store demand at ${bestSellingProducts[0]._demandPercent || 100}% popularity across ${totalReviews} verified reviews.`
+                                : 'Monitor product demand, customer ratings, and order trends in Analytics.',
+                            ctaHref: '/store/analytics',
+                            ctaLabel: 'View Analytics',
+                            containerClass: 'bg-gradient-to-r from-sky-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: {
+                                type: 'bars',
+                                title: 'Customer Rating Spread',
+                                caption: `${totalReviews} reviews`,
+                                items: [
+                                    { label: '5★', value: sb[5] || 0, percent: Math.round(((sb[5] || 0) / starMax) * 100), colorClass: 'bg-emerald-500' },
+                                    { label: '4★', value: sb[4] || 0, percent: Math.round(((sb[4] || 0) / starMax) * 100), colorClass: 'bg-teal-500' },
+                                    { label: '3★', value: sb[3] || 0, percent: Math.round(((sb[3] || 0) / starMax) * 100), colorClass: 'bg-amber-400' },
+                                    { label: '2★', value: sb[2] || 0, percent: Math.round(((sb[2] || 0) / starMax) * 100), colorClass: 'bg-orange-400' },
+                                    { label: '1★', value: sb[1] || 0, percent: Math.round(((sb[1] || 0) / starMax) * 100), colorClass: 'bg-rose-500' },
+                                ],
+                            },
+                            metrics: [
+                                {
+                                    label: 'Avg Rating',
+                                    value: dashboardData.liveAvgRating > 0 ? `${Number(dashboardData.liveAvgRating).toFixed(1)}★` : '—',
+                                    valueClass: 'text-amber-600',
+                                },
+                                {
+                                    label: 'Top Demand',
+                                    value: bestSellingProducts[0] ? `${bestSellingProducts[0]._demandPercent || 100}%` : '—',
+                                    valueClass: 'text-sky-700',
+                                },
+                                { label: 'Reviews', value: totalReviews, valueClass: 'text-slate-900' },
+                            ],
+                        },
+                    ]
+                })()}
+            />
 
             {/* If in DRAFT: comprehensive review card before submitting to admin */}
             {isDraft && (

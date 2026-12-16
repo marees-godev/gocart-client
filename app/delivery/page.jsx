@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useDelivery } from '@/components/delivery/DeliveryLayout'
 import DynamicLoader from '@/components/DynamicLoader'
+import PromoCarouselBanner from '@/components/PromoCarouselBanner'
 import { graphqlRequest } from '@/lib/apiClient'
 import {
     GET_DELIVERY_BY_ORDER_QUERY,
@@ -277,6 +278,136 @@ export default function DeliveryDashboardPage() {
                     </Link>
                 </div>
             </div>
+
+            {/* Informative Carrier Operations Briefing Carousel */}
+            <PromoCarouselBanner
+                variant="briefing"
+                intervalMs={5500}
+                slides={(() => {
+                    const statusUpper = (d) => String(d?.status || '').toUpperCase()
+                    const assignedCount = deliveriesList.filter((d) => ['CREATED', 'ASSIGNED', 'PENDING', 'CONFIRMED'].includes(statusUpper(d))).length
+                    const transitCount = deliveriesList.filter((d) => ['PICKED_UP', 'IN_TRANSIT', 'SHIPPED'].includes(statusUpper(d))).length
+                    const outCount = deliveriesList.filter((d) => statusUpper(d) === 'OUT_FOR_DELIVERY').length
+                    const deliveredCount = deliveriesList.filter((d) => ['DELIVERED', 'COMPLETED'].includes(statusUpper(d))).length
+                    const pipeMax = Math.max(1, assignedCount, transitCount, outCount, deliveredCount)
+
+                    const totalWorkload = Math.max(1, deliveriesList.length + returnsCount)
+                    const hubItems = (warehouses || []).slice(0, 3).map((wh) => ({
+                        label: wh.name || wh.city || wh.pincode || 'Fulfillment Hub',
+                        displayValue: wh.isActive !== false ? 'Active' : 'Paused',
+                        percent: wh.isActive !== false ? 100 : 35,
+                        colorClass: wh.isActive !== false ? 'bg-emerald-500' : 'bg-slate-400',
+                        textClass: wh.isActive !== false ? 'text-emerald-700' : 'text-slate-500',
+                    }))
+
+                    return [
+                        {
+                            id: 'del-dispatch',
+                            isLight: true,
+                            badge: profile?.isActive ? 'Carrier Online • Dispatching' : 'Carrier Offline',
+                            dotClass: profile?.isActive ? 'bg-emerald-500' : 'bg-slate-400',
+                            badgeClass: profile?.isActive
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-slate-100 border-slate-200 text-slate-700',
+                            title: `${deliveriesList.length} Active Shipment${deliveriesList.length === 1 ? '' : 's'} in Queue`,
+                            subtitle: 'Track pickup checkpoints, out-for-delivery milestones, and proof of delivery in real time.',
+                            ctaHref: '/delivery/dispatch',
+                            ctaLabel: 'Open Dispatch Console',
+                            containerClass: 'bg-gradient-to-r from-emerald-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: {
+                                type: 'bars',
+                                title: 'Dispatch Pipeline',
+                                caption: `${deliveriesList.length} jobs`,
+                                items: [
+                                    { label: 'Assigned', value: assignedCount, percent: Math.round((assignedCount / pipeMax) * 100), colorClass: 'bg-amber-500' },
+                                    { label: 'In Transit', value: transitCount, percent: Math.round((transitCount / pipeMax) * 100), colorClass: 'bg-sky-500' },
+                                    { label: 'Out Now', value: outCount, percent: Math.round((outCount / pipeMax) * 100), colorClass: 'bg-indigo-500' },
+                                    { label: 'Delivered', value: deliveredCount, percent: Math.round((deliveredCount / pipeMax) * 100), colorClass: 'bg-emerald-500' },
+                                ],
+                            },
+                            metrics: [
+                                { label: 'Assigned', value: deliveriesList.length, valueClass: 'text-slate-900' },
+                                { label: 'In Transit', value: transitCount + outCount, valueClass: 'text-sky-700' },
+                                { label: 'Delivered', value: deliveredCount, valueClass: 'text-emerald-700' },
+                            ],
+                        },
+                        {
+                            id: 'del-returns',
+                            isLight: true,
+                            badge: 'Reverse Logistics',
+                            dotClass: returnsCount > 0 ? 'bg-amber-500' : 'bg-emerald-500',
+                            badgeClass: returnsCount > 0
+                                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                            title: returnsCount > 0
+                                ? `${returnsCount} Return Pickup${returnsCount === 1 ? '' : 's'} Pending`
+                                : 'All Return Pickups Cleared',
+                            subtitle: 'Coordinate doorstep return inspections and warehouse drop-offs across your assigned routes.',
+                            ctaHref: '/delivery/returns',
+                            ctaLabel: 'View Return Pickups',
+                            containerClass: returnsCount > 0
+                                ? 'bg-gradient-to-r from-amber-50/55 via-white to-white border-slate-200/90 text-slate-900'
+                                : 'bg-gradient-to-r from-teal-50/50 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: {
+                                type: 'progress',
+                                title: 'Workload Breakdown',
+                                caption: `${totalWorkload} total`,
+                                items: [
+                                    {
+                                        label: 'Forward Deliveries',
+                                        displayValue: `${deliveriesList.length}`,
+                                        percent: Math.round((deliveriesList.length / totalWorkload) * 100),
+                                        colorClass: 'bg-emerald-500',
+                                        textClass: 'text-emerald-700',
+                                    },
+                                    {
+                                        label: 'Return Pickups',
+                                        displayValue: `${returnsCount}`,
+                                        percent: Math.round((returnsCount / totalWorkload) * 100),
+                                        colorClass: returnsCount > 0 ? 'bg-amber-500' : 'bg-slate-400',
+                                        textClass: returnsCount > 0 ? 'text-amber-600' : 'text-slate-600',
+                                    },
+                                    {
+                                        label: 'Connected Hubs',
+                                        displayValue: `${warehouses?.length || 0}`,
+                                        percent: Math.min(100, (warehouses?.length || 0) * 25),
+                                        colorClass: 'bg-sky-500',
+                                        textClass: 'text-sky-700',
+                                    },
+                                ],
+                            },
+                            metrics: [
+                                { label: 'Returns', value: returnsCount, valueClass: returnsCount > 0 ? 'text-amber-600' : 'text-emerald-600' },
+                                { label: 'Hubs', value: warehouses?.length || 0, valueClass: 'text-slate-900' },
+                                { label: 'Status', value: profile?.isActive ? 'Online' : 'Offline', valueClass: profile?.isActive ? 'text-emerald-700' : 'text-slate-500' },
+                            ],
+                        },
+                        {
+                            id: 'del-hubs',
+                            isLight: true,
+                            badge: 'Network & Rates',
+                            dotClass: 'bg-sky-500',
+                            badgeClass: 'bg-sky-50 border-sky-200 text-sky-800',
+                            title: `${warehouses?.length || 0} Connected Hub${(warehouses?.length || 0) === 1 ? '' : 's'} Active`,
+                            subtitle: 'Estimate zone-based shipping fees and inspect active fulfillment hub coverage.',
+                            ctaHref: '/delivery/calculator',
+                            ctaLabel: 'Open Rate Calculator',
+                            containerClass: 'bg-gradient-to-r from-sky-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            chart: hubItems.length > 0 ? {
+                                type: 'progress',
+                                title: 'Fulfillment Hubs',
+                                caption: `${warehouses?.length || 0} linked`,
+                                items: hubItems,
+                            } : null,
+                            metrics: [
+                                { label: 'Hubs', value: warehouses?.length || 0, valueClass: 'text-sky-700' },
+                                { label: 'GSTIN', value: profile?.gstin ? 'Verified' : 'Pending', valueClass: profile?.gstin ? 'text-emerald-700' : 'text-amber-600' },
+                                { label: 'Rates', value: 'Live', valueClass: 'text-slate-900' },
+                            ],
+                        },
+                    ]
+                })()}
+            />
 
             {/* GSTIN Registration Banner (if not yet registered) */}
             {!profile?.gstin && (

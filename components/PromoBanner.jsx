@@ -7,6 +7,7 @@ import { useSelector } from 'react-redux'
 import { ArrowRight, Flame, Clock, Zap, Truck, Star, ChevronLeft, ChevronRight } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { getCachedStock, requestBatchStock } from '@/lib/stockCache'
 
 function getTimeUntilMidnight() {
     const now = new Date()
@@ -26,6 +27,7 @@ export default function PromoBanner() {
     const [timeLeft, setTimeLeft] = useState({ hours: 8, minutes: 42, seconds: 15 })
     const [pageIndex, setPageIndex] = useState(0)
     const [isPaused, setIsPaused] = useState(false)
+    const [liveStockMap, setLiveStockMap] = useState({})
 
     // Build dynamic list of top discounted & trending products from catalog
     const { maxDiscount, flashDeals, topCategories } = useMemo(() => {
@@ -34,7 +36,11 @@ export default function PromoBanner() {
         }
 
         const enriched = products
-            .filter((p) => p && (p.inStock !== false))
+            .filter((p) => {
+                if (!p) return false
+                const st = String(p.status || '').toUpperCase()
+                return st !== 'DRAFT' && st !== 'SUSPENDED' && st !== 'DISCONTINUED'
+            })
             .map((p) => {
                 const pPrice = typeof p.price === 'number' ? p.price : parseFloat(p.price) || 0
                 const pMrp = typeof p.mrp === 'number' ? p.mrp : parseFloat(p.mrp) || 0
@@ -44,19 +50,36 @@ export default function PromoBanner() {
                     : (Array.isArray(p.rating) && p.rating.length > 0
                         ? p.rating.reduce((acc, r) => acc + (Number(r.rating) || 0), 0) / p.rating.length
                         : 0)
+                const cached = liveStockMap[String(p.id)] || getCachedStock(p.id, null)
+                const activeVars = Array.isArray(p.variants)
+                    ? p.variants.filter((v) => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
+                    : []
+                const availQty = cached && typeof cached.availableQuantity === 'number'
+                    ? cached.availableQuantity
+                    : activeVars.length > 0
+                        ? activeVars.reduce((s, v) => s + (Number(v.stock) || 0), 0)
+                        : (typeof p.stock === 'number' ? p.stock : null)
+                const statusUpper = String(p.status || '').toUpperCase()
+                const isOutOfStock =
+                    p.inStock === false ||
+                    statusUpper === 'OUT_OF_STOCK' ||
+                    (typeof availQty === 'number' && availQty <= 0)
                 return {
                     ...p,
                     pPrice,
                     pMrp,
                     discount,
+                    availQty,
+                    isOutOfStock,
                     ratingVal: ratingVal ? Number(ratingVal.toFixed(1)) : null,
                     thumb: p.images?.[0] || p.imageUrl || assets.hero_product_img1,
                 }
             })
             .filter((p) => p.pPrice > 0)
 
-        // Sort highest discount first, then highest rating
+        // Sort in-stock first, then highest discount, then highest rating
         const sorted = [...enriched].sort((a, b) => {
+            if (a.isOutOfStock !== b.isOutOfStock) return a.isOutOfStock ? 1 : -1
             if (b.discount !== a.discount) return b.discount - a.discount
             return (b.ratingVal || 0) - (a.ratingVal || 0)
         })
@@ -75,7 +98,29 @@ export default function PromoBanner() {
             flashDeals: deals,
             topCategories: cats.slice(0, 3),
         }
-    }, [products])
+    }, [products, liveStockMap])
+
+    // Fetch authoritative live stock for top flash deal candidates so out-of-stock alerts stay accurate
+    useEffect(() => {
+        if (!Array.isArray(flashDeals) || flashDeals.length === 0) return
+        let cancelled = false
+        Promise.all(
+            flashDeals.map(async (item) => {
+                const st = await requestBatchStock(item.id).catch(() => null)
+                return st ? [String(item.id), st] : null
+            })
+        ).then((entries) => {
+            if (cancelled) return
+            const next = {}
+            entries.forEach((e) => {
+                if (e) next[e[0]] = e[1]
+            })
+            if (Object.keys(next).length > 0) {
+                setLiveStockMap((prev) => ({ ...prev, ...next }))
+            }
+        })
+        return () => { cancelled = true }
+    }, [products.length])
 
     const pageSize = 3
     const totalPages = Math.max(1, Math.ceil(flashDeals.length / pageSize))
@@ -117,61 +162,49 @@ export default function PromoBanner() {
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
         >
-            <div className="relative bg-gradient-to-r from-green-900 via-green-950 to-black text-white rounded-3xl p-5 sm:p-7 overflow-hidden shadow-lg border border-green-700/40">
-                {/* Subtle Dot Grid & Ambient Glow */}
-                <div
-                    className="absolute inset-0 opacity-30 pointer-events-none"
-                    style={{
-                        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(34,197,94,0.22) 1px, transparent 0)',
-                        backgroundSize: '24px 24px',
-                    }}
-                />
-                <div className="absolute top-0 right-1/4 w-96 h-96 bg-green-600/15 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute bottom-0 left-10 w-80 h-80 bg-green-500/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative bg-gradient-to-r from-[#0f2924] via-[#134e4a] to-[#0f172a] text-white rounded-3xl p-6 sm:p-8 overflow-hidden shadow-xl border border-teal-500/30">
+                {/* Warm Sunset & Emerald Ambient Glows */}
+                <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-300/25 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-28 right-1/4 w-[460px] h-[460px] bg-amber-300/20 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="relative z-10 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-6">
-                    {/* Left: Dynamic Deal Copy */}
-                    <div className="xl:max-w-md min-w-0 space-y-3">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-600 text-white text-xs font-bold tracking-wider uppercase shadow-2xs">
-                                <Flame size={13} className="text-white fill-white" />
-                                Limited-Time Drop
-                            </span>
-                            {flashDeals.length > 0 && (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-green-300 text-[11px] font-semibold">
-                                    <span className="size-1.5 rounded-full bg-green-400 animate-pulse" />
-                                    {flashDeals.length} Live Deals
-                                </span>
-                            )}
+                <div className="relative z-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6 lg:gap-8">
+                    {/* Left: Energetic Deal Copy + Inline Countdown + CTA */}
+                    <div className="lg:w-[340px] shrink-0 space-y-4">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold tracking-widest uppercase">
+                            <Flame size={12} className="text-amber-300 fill-amber-300" />
+                            Flash Deals
                         </div>
 
-                        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-[1.15] text-white">
-                            Level Up Your Everyday Setup. <br />
-                            <span className="text-green-400">
-                                {maxDiscount ? `Up to ${maxDiscount}% OFF Trending Picks.` : 'Up to 20% OFF Trending Picks.'}
+                        <h2 className="text-3xl sm:text-4xl font-black tracking-tight leading-[1.06] text-white">
+                            Price Drops. <br />
+                            <span className="text-amber-300">
+                                {maxDiscount ? `Up to ${maxDiscount}% Off.` : 'Ending Tonight.'}
                             </span>
                         </h2>
 
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                            {topCategories.length > 0
-                                ? `Live markdowns across ${topCategories.join(', ')} and more verified catalog picks.`
-                                : 'Small-batch stock on verified audio, smartwatches, and desk gear with express delivery.'}
-                        </p>
+                        {/* Sleek Countdown Pill */}
+                        <div className="inline-flex items-center gap-2.5 bg-black/25 border border-white/20 backdrop-blur-md rounded-xl px-3.5 py-2 text-xs">
+                            <Clock size={14} className="text-amber-300 animate-pulse shrink-0" />
+                            <span className="text-emerald-100 font-medium">Ends in</span>
+                            <span className="font-mono font-bold text-white tabular-nums tracking-wider">
+                                {pad(timeLeft.hours)}h : {pad(timeLeft.minutes)}m : {pad(timeLeft.seconds)}s
+                            </span>
+                        </div>
 
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs font-medium text-slate-200">
-                            <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/10 px-3 py-1 rounded-full">
-                                <Zap size={13} className="text-green-400" /> Instant Checkout
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/10 px-3 py-1 rounded-full">
-                                <Truck size={13} className="text-green-400" /> Free Express Shipping
-                            </span>
+                        <div>
+                            <Link
+                                href="/shop"
+                                className="inline-flex items-center gap-2 px-6 py-3.5 bg-amber-400 hover:bg-amber-300 active:scale-95 transition-all text-slate-950 font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-950/30"
+                            >
+                                Shop All Deals <ArrowRight size={15} />
+                            </Link>
                         </div>
                     </div>
 
-                    {/* Center: Dynamic Multi-Product Flash Deals Deck */}
+                    {/* Right: Spacious 3-Card Flash Picks */}
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-2.5">
-                            <span className="text-[11px] uppercase tracking-wider font-bold text-green-300">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-300">
                                 Featured Flash Picks
                             </span>
                             {totalPages > 1 && (
@@ -180,7 +213,7 @@ export default function PromoBanner() {
                                         type="button"
                                         onClick={() => setPageIndex((prev) => (prev - 1 + totalPages) % totalPages)}
                                         aria-label="Previous deals"
-                                        className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
+                                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
                                     >
                                         <ChevronLeft size={14} />
                                     </button>
@@ -192,7 +225,7 @@ export default function PromoBanner() {
                                                 onClick={() => setPageIndex(idx)}
                                                 aria-label={`Deal batch ${idx + 1}`}
                                                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                                    idx === safePage ? 'w-4 bg-green-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
+                                                    idx === safePage ? 'w-5 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
                                                 }`}
                                             />
                                         ))}
@@ -201,7 +234,7 @@ export default function PromoBanner() {
                                         type="button"
                                         onClick={() => setPageIndex((prev) => (prev + 1) % totalPages)}
                                         aria-label="Next deals"
-                                        className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
+                                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
                                     >
                                         <ChevronRight size={14} />
                                     </button>
@@ -210,40 +243,44 @@ export default function PromoBanner() {
                         </div>
 
                         {visibleDeals.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                 {visibleDeals.map((item) => (
                                     <Link
                                         key={item.id}
                                         href={`/product/${item.id}`}
-                                        className="group relative flex flex-col justify-between bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 hover:border-green-400/60 rounded-2xl p-3 transition-all duration-300 hover:-translate-y-0.5 shadow-sm"
+                                        className="group relative flex flex-col justify-between bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 hover:border-emerald-400/70 rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg cursor-pointer"
                                     >
-                                        <div className="relative h-24 sm:h-28 w-full rounded-xl bg-white p-2 flex items-center justify-center overflow-hidden">
+                                        <div className="relative h-28 sm:h-32 w-full rounded-xl bg-white p-2.5 flex items-center justify-center overflow-hidden">
                                             {item.discount > 0 && (
-                                                <span className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-full bg-green-600 text-white text-[10px] font-extrabold shadow-xs z-10">
+                                                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold z-10">
                                                     -{item.discount}%
                                                 </span>
                                             )}
-                                            {item.ratingVal ? (
-                                                <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-neutral-950/90 text-white text-[10px] font-bold z-10">
-                                                    <Star size={9} className="fill-green-400 text-green-400" /> {item.ratingVal}
+                                            {item.isOutOfStock ? (
+                                                <span className="absolute inset-x-2 bottom-2 text-center px-2 py-0.5 rounded-md bg-rose-600/95 text-white text-[10px] font-extrabold uppercase tracking-wider z-10">
+                                                    Out of Stock
                                                 </span>
-                                            ) : null}
+                                            ) : typeof item.availQty === 'number' && item.availQty > 0 && item.availQty <= 5 && (
+                                                <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[9px] font-extrabold z-10">
+                                                    Only {item.availQty} left
+                                                </span>
+                                            )}
                                             <Image
                                                 src={item.thumb}
                                                 alt={item.name || 'Flash Deal Product'}
-                                                width={120}
-                                                height={120}
+                                                width={130}
+                                                height={130}
                                                 unoptimized
-                                                className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
+                                                className={`w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300 ${item.isOutOfStock ? 'opacity-45 grayscale' : ''}`}
                                             />
                                         </div>
 
-                                        <div className="mt-2.5 space-y-1">
-                                            <p className="text-xs font-bold text-white line-clamp-1 group-hover:text-green-300 transition-colors">
+                                        <div className="mt-3 space-y-1">
+                                            <p className="text-xs font-bold text-white line-clamp-1 group-hover:text-emerald-300 transition-colors">
                                                 {item.name}
                                             </p>
-                                            <div className="flex items-baseline gap-1.5 flex-wrap">
-                                                <span className="text-sm font-extrabold text-green-400">
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="text-sm font-extrabold text-emerald-400">
                                                     {formatPrice(item.pPrice)}
                                                 </span>
                                                 {item.pMrp > item.pPrice && (
@@ -270,39 +307,6 @@ export default function PromoBanner() {
                                 />
                             </Link>
                         )}
-                    </div>
-
-                    {/* Right: Live Countdown & CTA Card */}
-                    <div className="w-full xl:w-64 shrink-0 flex flex-col justify-between gap-3.5 bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-4 sm:p-5 shadow-sm">
-                        <div className="flex items-center justify-between text-xs text-slate-200 font-semibold">
-                            <span className="inline-flex items-center gap-1.5">
-                                <Clock size={14} className="text-green-400 animate-pulse" />
-                                Today&apos;s Drop Ends
-                            </span>
-                            <span className="text-[10px] uppercase tracking-wider text-green-400 font-bold">Live</span>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2 font-mono font-bold text-center">
-                            <div className="bg-neutral-950/75 px-2 py-2 rounded-xl border border-white/10">
-                                <span className="text-white text-xl block leading-none">{pad(timeLeft.hours)}</span>
-                                <span className="text-[10px] text-slate-400 uppercase font-sans mt-1 block">Hrs</span>
-                            </div>
-                            <div className="bg-neutral-950/75 px-2 py-2 rounded-xl border border-white/10">
-                                <span className="text-white text-xl block leading-none">{pad(timeLeft.minutes)}</span>
-                                <span className="text-[10px] text-slate-400 uppercase font-sans mt-1 block">Min</span>
-                            </div>
-                            <div className="bg-green-950/80 px-2 py-2 rounded-xl border border-green-500/40">
-                                <span className="text-green-400 text-xl block leading-none">{pad(timeLeft.seconds)}</span>
-                                <span className="text-[10px] text-slate-300 uppercase font-sans mt-1 block">Sec</span>
-                            </div>
-                        </div>
-
-                        <Link
-                            href="/shop"
-                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-500 active:scale-95 transition-all text-white font-bold text-sm rounded-xl shadow-sm hover:shadow-md"
-                        >
-                            Shop Flash Deals <ArrowRight size={16} />
-                        </Link>
                     </div>
                 </div>
             </div>
