@@ -3,6 +3,7 @@
 import Hero from "@/components/Hero"
 import TrustBar from "@/components/TrustBar"
 import LatestProducts from "@/components/LatestProducts"
+import SpotlightBanners from "@/components/SpotlightBanners"
 import PromoBanner from "@/components/PromoBanner"
 import BestSelling from "@/components/BestSelling"
 import RecentlyViewed from "@/components/RecentlyViewed"
@@ -15,6 +16,7 @@ export default function Home() {
             <Hero />
             <TrustBar />
             <LatestProducts />
+            <SpotlightBanners />
             <PromoBanner />
             <BestSelling />
             <RecentlyViewed />

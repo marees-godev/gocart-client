@@ -8,6 +8,17 @@ import top_rated_gear from "./top_rated_gear.jpg"
 import flash_deals_gear from "./flash_deals_gear.jpg"
 import model_top_rated from "./model_top_rated.jpg"
 import model_flash_deals from "./model_flash_deals.jpg"
+import hero_slide_women_audio from "./hero_slide_women_audio.jpg"
+import hero_slide_women_watch from "./hero_slide_women_watch.jpg"
+import hero_slide_women_lifestyle from "./hero_slide_women_lifestyle.jpg"
+import hero_slide_men_tech from "./hero_slide_men_tech.jpg"
+import hero_model_green_headphones from "./hero_model_green_headphones.png"
+import hero_slide_clothing from "./hero_slide_clothing.jpg"
+import hero_slide_workspace from "./hero_slide_workspace.jpg"
+import spotlight_flash_deals_model from "./spotlight_flash_deals_model.jpg"
+import shop_banner_tech from "./shop_banner_tech.jpg"
+import shop_banner_apparel from "./shop_banner_apparel.jpg"
+import shop_banner_workspace from "./shop_banner_workspace.jpg"
 import product_img1 from "./product_img1.png"
 import product_img2 from "./product_img2.png"
 import product_img3 from "./product_img3.png"
@@ -27,7 +38,9 @@ import profile_pic3 from "./profile_pic3.jpg"
 
 export const assets = {
     upload_area, hero_model_img,
-    hero_product_img1, hero_product_img2, top_rated_gear, flash_deals_gear, model_top_rated, model_flash_deals, gs_logo,
+    hero_product_img1, hero_product_img2, top_rated_gear, flash_deals_gear, model_top_rated, model_flash_deals,
+    hero_slide_women_audio, hero_slide_women_watch, hero_slide_women_lifestyle, hero_slide_men_tech, hero_model_green_headphones, hero_slide_clothing, hero_slide_workspace, spotlight_flash_deals_model, shop_banner_tech, shop_banner_apparel, shop_banner_workspace,
+    gs_logo,
     product_img1, product_img2, product_img3, product_img4, product_img5, product_img6,
     product_img7, product_img8, product_img9, product_img10, product_img11, product_img12,
 }

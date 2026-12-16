@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useDelivery } from '@/components/delivery/DeliveryLayout'
 import DynamicLoader from '@/components/DynamicLoader'
+import PromoCarouselBanner from '@/components/PromoCarouselBanner'
 import { graphqlRequest } from '@/lib/apiClient'
 import {
     GET_DELIVERY_BY_ORDER_QUERY,
@@ -277,6 +278,38 @@ export default function DeliveryDashboardPage() {
                     </Link>
                 </div>
             </div>
+
+            {/* Dynamic Carrier Command Carousel */}
+            <PromoCarouselBanner
+                className="min-h-[160px] sm:min-h-[175px]"
+                rightStat={{ label: 'Assigned Jobs', value: deliveriesList.length }}
+                slides={[
+                    {
+                        id: 'del-dispatch',
+                        badge: profile?.isActive ? 'Carrier Online' : 'Carrier Offline',
+                        title: `${deliveriesList.length} Active Shipment${deliveriesList.length === 1 ? '' : 's'} in Queue`,
+                        subtitle: 'Update pickup checkpoints, out-for-delivery milestones, and proof of delivery in real time.',
+                        ctaHref: '/delivery/dispatch',
+                        ctaLabel: 'Open Dispatch Console',
+                    },
+                    {
+                        id: 'del-returns',
+                        badge: 'Reverse Logistics',
+                        title: 'Streamlined Return Pickups & Handoffs',
+                        subtitle: 'Review customer return pickup assignments and coordinate warehouse drop-offs.',
+                        ctaHref: '/delivery/returns',
+                        ctaLabel: 'View Return Pickups',
+                    },
+                    {
+                        id: 'del-hubs',
+                        badge: 'Network & Rates',
+                        title: `${warehouses?.length || 0} Connected Hub${(warehouses?.length || 0) === 1 ? '' : 's'}`,
+                        subtitle: 'Estimate zone-based shipping fees and inspect active fulfillment hub coverage.',
+                        ctaHref: '/delivery/calculator',
+                        ctaLabel: 'Open Rate Calculator',
+                    },
+                ]}
+            />
 
             {/* GSTIN Registration Banner (if not yet registered) */}
             {!profile?.gstin && (

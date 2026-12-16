@@ -22,7 +22,7 @@ import {
     Layers,
     Download
 } from "lucide-react"
-import DynamicLoader from "@/components/DynamicLoader"
+import DynamicLoader, { SectionLoader } from "@/components/DynamicLoader"
 import { graphqlRequest } from "@/lib/apiClient"
 import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 import {
@@ -392,6 +392,9 @@ export default function StoreInventoryPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
+                    {invLoading && !refreshing && (
+                        <SectionLoader label="Syncing stock counts..." variant="inline" />
+                    )}
                     <button
                         type="button"
                         onClick={() => {
@@ -447,9 +450,15 @@ export default function StoreInventoryPage() {
                         </div>
                     </div>
                     <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                        {metrics.totalAvailable.toLocaleString()}
+                        {invLoading ? (
+                            <span className="inline-block h-8 w-20 rounded-xl bg-emerald-100/80 animate-pulse align-middle" />
+                        ) : (
+                            metrics.totalAvailable.toLocaleString()
+                        )}
                     </p>
-                    <p className="text-xs text-slate-500 mt-1">Across all tracked products</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                        {invLoading ? 'Syncing live stock counts...' : 'Across all tracked products'}
+                    </p>
                 </div>
 
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-amber-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -461,9 +470,15 @@ export default function StoreInventoryPage() {
                         </div>
                     </div>
                     <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                        {metrics.totalReserved.toLocaleString()}
+                        {invLoading ? (
+                            <span className="inline-block h-8 w-16 rounded-xl bg-amber-100/80 animate-pulse align-middle" />
+                        ) : (
+                            metrics.totalReserved.toLocaleString()
+                        )}
                     </p>
-                    <p className="text-xs text-amber-700 font-medium mt-1">Active checkout holds</p>
+                    <p className="text-xs text-amber-700 font-medium mt-1">
+                        {invLoading ? 'Checking active holds...' : 'Active checkout holds'}
+                    </p>
                 </div>
 
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-rose-50/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition">
@@ -475,12 +490,18 @@ export default function StoreInventoryPage() {
                         </div>
                     </div>
                     <p className="text-2xl sm:text-3xl font-extrabold text-rose-600">
-                        {metrics.lowStockCount}
+                        {invLoading ? (
+                            <span className="inline-block h-8 w-14 rounded-xl bg-rose-100/80 animate-pulse align-middle" />
+                        ) : (
+                            metrics.lowStockCount
+                        )}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
-                        {metrics.outOfStockCount > 0
-                            ? `At or below threshold (${metrics.outOfStockCount} out of stock)`
-                            : 'At or below threshold'}
+                        {invLoading
+                            ? 'Scanning stock thresholds...'
+                            : metrics.outOfStockCount > 0
+                                ? `At or below threshold (${metrics.outOfStockCount} out of stock)`
+                                : 'At or below threshold'}
                     </p>
                 </div>
 
@@ -516,9 +537,9 @@ export default function StoreInventoryPage() {
                     {[
                         { id: "ALL", label: "All Items" },
                         { id: "IN_STOCK", label: "In Stock" },
-                        { id: "LOW_STOCK", label: `Low Stock (${metrics.lowStockCount})` },
-                        { id: "OUT_OF_STOCK", label: `Out of Stock (${metrics.outOfStockCount})` },
-                        { id: "UNINITIALIZED", label: `Unlinked (${metrics.uninitializedCount})` }
+                        { id: "LOW_STOCK", label: `Low Stock (${invLoading ? '…' : metrics.lowStockCount})` },
+                        { id: "OUT_OF_STOCK", label: `Out of Stock (${invLoading ? '…' : metrics.outOfStockCount})` },
+                        { id: "UNINITIALIZED", label: `Unlinked (${invLoading ? '…' : metrics.uninitializedCount})` }
                     ].map(tab => (
                         <button
                             key={tab.id}
@@ -629,7 +650,9 @@ export default function StoreInventoryPage() {
 
                                             {/* Available Quantity */}
                                             <td className="px-4 py-3.5 text-right font-semibold text-slate-800">
-                                                {inv !== null ? (
+                                                {!inv && invLoading ? (
+                                                    <span className="inline-block h-4 w-10 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                ) : inv !== null ? (
                                                     <span className={isOut ? "text-rose-600 font-bold" : isLow ? "text-amber-600 font-bold" : "text-emerald-700"}>
                                                         {available}
                                                     </span>
@@ -640,7 +663,9 @@ export default function StoreInventoryPage() {
 
                                             {/* Reserved Quantity */}
                                             <td className="px-4 py-3.5 text-right text-slate-600">
-                                                {reserved > 0 ? (
+                                                {!inv && invLoading ? (
+                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                ) : reserved > 0 ? (
                                                     <span className="font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">
                                                         {reserved}
                                                     </span>
@@ -651,7 +676,9 @@ export default function StoreInventoryPage() {
 
                                             {/* Low Stock Threshold */}
                                             <td className="px-4 py-3.5 text-right text-slate-500 font-mono">
-                                                {inv ? threshold : "5"}
+                                                {!inv && invLoading ? (
+                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                ) : inv ? threshold : "5"}
                                             </td>
 
                                             {/* Actions */}

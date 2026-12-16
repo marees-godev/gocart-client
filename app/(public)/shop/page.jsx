@@ -3,7 +3,9 @@
 import { Suspense, useEffect, useState, useMemo } from "react"
 import ProductCard from "@/components/ProductCard"
 import DynamicLoader from "@/components/DynamicLoader"
+import PromoCarouselBanner from "@/components/PromoCarouselBanner"
 import CustomSelect from "@/components/CustomSelect"
+import { assets, categories as defaultCategories } from "@/assets/assets"
 import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
@@ -11,7 +13,6 @@ import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCTS_QUERY, SEARCH_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
-import { categories as defaultCategories } from "@/assets/assets"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { normalizeSearchQuery, recordRecentSearch } from "@/lib/recentSearches"
 
@@ -638,7 +639,57 @@ function ShopContent() {
 
     return (
         <div className="min-h-[70vh]">
-            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+                {/* Auto-Sliding Catalog Showcase (hidden during active search) */}
+                {!search && (
+                    <PromoCarouselBanner
+                        slides={[
+                            {
+                                id: 'shop-tech',
+                                badge: 'Curated Marketplace',
+                                title: 'Discover Verified Tech & Audio',
+                                subtitle: 'Headphones, smartwatches, and everyday carry backed by real-time stock checks.',
+                                image: assets.shop_banner_tech,
+                                alt: 'Curated flat-lay of wireless headphones, smartwatch, smartphone, and earbuds',
+                                ctaHref: '/best-selling',
+                                ctaLabel: 'See What’s Trending',
+                                isLight: true,
+                                naturalFit: true,
+                                containerClass: 'bg-gradient-to-b from-[#e4dcd0] to-[#ddd3c3] border-stone-300/70',
+                                fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
+                            },
+                            {
+                                id: 'shop-apparel',
+                                badge: 'Apparel & Essentials',
+                                title: 'Everyday Streetwear & Layers',
+                                subtitle: 'Breathable cotton tees, crewnecks, and tailored staples built for comfort.',
+                                image: assets.shop_banner_apparel,
+                                alt: 'Folded sage, cream, and charcoal crewneck sweatshirts with white sneakers',
+                                ctaHref: '/shop?search=shirt',
+                                ctaLabel: 'Shop Clothing',
+                                isLight: true,
+                                naturalFit: true,
+                                containerClass: 'bg-gradient-to-b from-[#d2ccc0] via-[#cfc8bb] to-[#d6cbb8] border-stone-300/80',
+                                fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
+                            },
+                            {
+                                id: 'shop-workspace',
+                                badge: 'Workspace & Home',
+                                title: '4K Displays & Modern Desk Gear',
+                                subtitle: 'Ultra-sharp monitors, minimalist lamps, and desk essentials ready for fast dispatch.',
+                                image: assets.shop_banner_workspace,
+                                alt: 'Modern oak desk with 4K monitor, matte-black lamp, and wireless keyboard',
+                                ctaHref: '/shop?search=monitor',
+                                ctaLabel: 'Explore Desk Gear',
+                                isLight: true,
+                                naturalFit: true,
+                                containerClass: 'bg-gradient-to-b from-[#e0dbd1] to-[#d8d2c7] border-stone-300/70',
+                                fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
+                            },
+                        ]}
+                    />
+                )}
+
                 {/* Top Search & Sort Bar */}
                 <div className="sticky top-[68px] z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3.5 shadow-xs mb-6">
                     <div>

@@ -1082,7 +1082,11 @@ export default function MerchantAnalytics() {
                                 </div>
                             </div>
 
-                            {salesTrendData.length === 0 ? (
+                            {analyticsLoading && salesTrendData.length === 0 ? (
+                                <div className="h-[300px] flex items-center justify-center rounded-2xl border border-slate-100 bg-slate-50/50 px-6">
+                                    <SectionLoader label="Loading sales trend..." variant="cards" count={3} className="w-full" />
+                                </div>
+                            ) : salesTrendData.length === 0 ? (
                                 <div className="h-[300px] flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                                     No sales trend data recorded in this timeframe yet.
                                 </div>
@@ -1265,7 +1269,11 @@ export default function MerchantAnalytics() {
                                 <p className="text-xs text-slate-400">Live distribution across fulfillment stages.</p>
                             </div>
 
-                            {statusPieData.length === 0 ? (
+                            {analyticsLoading && statusPieData.length === 0 ? (
+                                <div className="h-[300px] flex items-center justify-center rounded-2xl border border-slate-100 bg-slate-50/50 px-5">
+                                    <SectionLoader label="Loading order status breakdown..." variant="rows" count={4} className="w-full" />
+                                </div>
+                            ) : statusPieData.length === 0 ? (
                                 <div className="h-[300px] flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                                     No orders to visualize yet.
                                 </div>
@@ -1422,7 +1430,11 @@ export default function MerchantAnalytics() {
                                 </div>
                             </div>
 
-                            {categoryData.length === 0 ? (
+                            {analyticsLoading && categoryData.length === 0 ? (
+                                <div className="h-[260px] flex items-center justify-center rounded-2xl border border-slate-100 bg-slate-50/50 px-6">
+                                    <SectionLoader label="Loading category performance..." variant="rows" count={4} className="w-full" />
+                                </div>
+                            ) : categoryData.length === 0 ? (
                                 <div className="h-[260px] flex items-center justify-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                                     No category sales data available for this timeframe.
                                 </div>
@@ -1629,7 +1641,13 @@ export default function MerchantAnalytics() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {visibleProducts.length === 0 ? (
+                                {analyticsLoading && visibleProducts.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={5} className="py-6 px-4">
+                                            <SectionLoader label="Loading product performance..." variant="rows" count={4} />
+                                        </td>
+                                    </tr>
+                                ) : visibleProducts.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
                                             No matching product sales recorded in this timeframe.
