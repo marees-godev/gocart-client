@@ -17,11 +17,13 @@ import { normalizeProduct } from "@/lib/features/product/productSlice"
 export default function Product() {
     const { productId } = useParams()
     const [product, setProduct] = useState(null)
+    const [selectedVariant, setSelectedVariant] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
 
     const reduxProducts = useSelector((state) => state.product?.list || [])
     const reduxStores = useSelector((state) => state.product?.stores || [])
+    const reduxCategories = useSelector((state) => state.product?.categories || [])
 
     const fetchProductFromBackend = useCallback(async () => {
         if (!productId) return
@@ -130,13 +132,24 @@ export default function Product() {
                     <Link href="/" className="hover:text-slate-800 transition">Home</Link>
                     <span className="text-slate-300">/</span>
                     <Link href="/shop" className="hover:text-slate-800 transition">Products</Link>
-                    <span className="text-slate-300">/</span>
-                    <Link
-                        href={product?.category ? `/shop?category=${encodeURIComponent(product.category)}` : '/shop'}
-                        className="hover:text-slate-800 transition truncate max-w-[180px]"
-                    >
-                        {product?.category || "General"}
-                    </Link>
+                    {(() => {
+                        const matchedCat = product?.categoryId
+                            ? reduxCategories.find((c) => String(c.id) === String(product.categoryId))
+                            : null
+                        const catLabel = (product?.category && product.category !== 'General' ? product.category : null) || matchedCat?.name
+                        if (!catLabel) return null
+                        return (
+                            <>
+                                <span className="text-slate-300">/</span>
+                                <Link
+                                    href={`/shop?category=${encodeURIComponent(catLabel)}`}
+                                    className="hover:text-slate-800 transition truncate max-w-[180px]"
+                                >
+                                    {catLabel}
+                                </Link>
+                            </>
+                        )
+                    })()}
                     {product?.name && (
                         <>
                             <span className="text-slate-300">/</span>
@@ -148,10 +161,10 @@ export default function Product() {
                 </nav>
 
                 {/* Product Details Component */}
-                {product && <ProductDetails product={product} />}
+                {product && <ProductDetails product={product} onVariantChange={setSelectedVariant} />}
 
                 {/* Description, Specs, Store & Reviews Component */}
-                {product && <ProductDescription product={product} />}
+                {product && <ProductDescription product={product} selectedVariant={selectedVariant} />}
 
                 {/* Related Products */}
                 {relatedProducts.length > 0 && (

@@ -6,7 +6,7 @@ import DynamicLoader from "@/components/DynamicLoader"
 import PromoCarouselBanner from "@/components/PromoCarouselBanner"
 import CustomSelect from "@/components/CustomSelect"
 import { assets, categories as defaultCategories } from "@/assets/assets"
-import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check, ChevronDown, Sparkles } from "lucide-react"
+import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check, ChevronDown, Sparkles, LayoutGrid, Grid3x3 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -31,9 +31,9 @@ function isProductRelatedToCategory(product, categoryName) {
     // Direct substring match on product name or description
     if (nameLower.includes(catLower) || descLower.includes(catLower)) return true
 
-    // Related synonyms matching (e.g. Headphones -> Earbuds, Audio; Earbuds -> Headphones)
-    if (catLower === 'headphones' || catLower === 'headphone') {
-        return nameLower.includes('earbud') || nameLower.includes('headphone') || nameLower.includes('audio') || nameLower.includes('earphone')
+    // Related synonyms matching (e.g. Headphones -> Earbuds, Audio; Watch -> Smartwatch; Shirt -> Apparel)
+    if (catLower === 'headphones' || catLower === 'headphone' || catLower === 'audio') {
+        return nameLower.includes('earbud') || nameLower.includes('headphone') || nameLower.includes('audio') || nameLower.includes('earphone') || prodCatLower.includes('audio') || prodCatLower.includes('headphone')
     }
     if (catLower === 'earbuds' || catLower === 'earbud') {
         return nameLower.includes('earbud') || nameLower.includes('headphone') || nameLower.includes('audio')
@@ -41,14 +41,20 @@ function isProductRelatedToCategory(product, categoryName) {
     if (catLower === 'speakers' || catLower === 'speaker') {
         return nameLower.includes('speaker') || nameLower.includes('sound') || nameLower.includes('bluetooth')
     }
-    if (catLower === 'watch' || catLower === 'watches') {
-        return nameLower.includes('watch') || nameLower.includes('smartwatch')
+    if (catLower === 'watch' || catLower === 'watches' || catLower === 'smartwatches') {
+        return nameLower.includes('watch') || nameLower.includes('smartwatch') || prodCatLower.includes('watch')
     }
     if (catLower === 'mouse') {
         return nameLower.includes('mouse') || nameLower.includes('gaming')
     }
+    if (catLower === 'shirt' || catLower === 'clothing' || catLower === 'apparel') {
+        return nameLower.includes('shirt') || nameLower.includes('tee') || nameLower.includes('hoodie') || nameLower.includes('sweatshirt') || nameLower.includes('jacket') || prodCatLower.includes('cloth') || prodCatLower.includes('apparel')
+    }
+    if (catLower === 'monitor' || catLower === 'monitors' || catLower === 'display') {
+        return nameLower.includes('monitor') || nameLower.includes('display') || nameLower.includes('screen') || nameLower.includes('4k')
+    }
     if (catLower === 'electronics') {
-        return nameLower.includes('phone') || nameLower.includes('laptop') || nameLower.includes('earbud') || nameLower.includes('pixel') || nameLower.includes('galaxy')
+        return nameLower.includes('phone') || nameLower.includes('laptop') || nameLower.includes('earbud') || nameLower.includes('pixel') || nameLower.includes('galaxy') || nameLower.includes('watch') || nameLower.includes('monitor')
     }
 
     return false
@@ -64,6 +70,8 @@ function ShopContent() {
     const categoryIdParam = searchParams.get('categoryId') || ''
     const storeIdParam = searchParams.get('storeId') || ''
     const statusParam = searchParams.get('status') || ''
+    const discountParam = Number(searchParams.get('discount') || 0) || 0
+    const sortParam = searchParams.get('sort') || ''
 
     const reduxProducts = useSelector(state => state.product.list)
     const reduxCategories = useSelector(state => state.product.categories || [])
@@ -83,17 +91,18 @@ function ShopContent() {
     const stores = reduxStores.length > 0 ? reduxStores : fetchedStores
 
     // Amazon/Flipkart-style client-side facet & sort states (for attributes not yet supported in backend)
-    const [sortBy, setSortBy] = useState('featured') // 'featured' | 'price_asc' | 'price_desc' | 'rating_desc' | 'newest' | 'discount_desc'
+    const [sortBy, setSortBy] = useState(sortParam || 'featured') // 'featured' | 'price_asc' | 'price_desc' | 'rating_desc' | 'newest' | 'discount_desc'
     const [minPrice, setMinPrice] = useState('')
     const [maxPrice, setMaxPrice] = useState('')
     const [priceInputMin, setPriceInputMin] = useState('')
     const [priceInputMax, setPriceInputMax] = useState('')
     const [minRating, setMinRating] = useState(0)
-    const [minDiscount, setMinDiscount] = useState(0)
+    const [minDiscount, setMinDiscount] = useState(discountParam)
     const [exchangeOnly, setExchangeOnly] = useState(false)
     const [brandFilter, setBrandFilter] = useState('')
     const [searchFacets, setSearchFacets] = useState(null)
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+    const [gridDensity, setGridDensity] = useState('comfort') // 'comfort' | 'compact'
     const [openSections, setOpenSections] = useState({
         category: true,
         price: true,
@@ -119,6 +128,11 @@ function ShopContent() {
     useEffect(() => {
         setSearchInput(search)
     }, [search])
+
+    useEffect(() => {
+        if (discountParam > 0) setMinDiscount(discountParam)
+        if (sortParam) setSortBy(sortParam)
+    }, [discountParam, sortParam])
 
     const updateFilters = (overrides = {}) => {
         const params = new URLSearchParams()
@@ -175,12 +189,15 @@ function ShopContent() {
         return () => { isMounted = false }
     }, [categoriesLoaded, storesLoaded, fetchedCategories.length, fetchedStores.length])
 
-    // Resolve categoryId from categoryParam if needed
+    // Resolve categoryId from categoryParam if needed (exact first, then partial match)
     const resolvedCategoryId = useMemo(() => {
         if (categoryIdParam) return categoryIdParam
         if (categoryParam && backendCategories.length > 0) {
-            const matched = backendCategories.find(c => c.name.toLowerCase() === categoryParam.toLowerCase())
-            return matched?.id || ''
+            const catLower = categoryParam.toLowerCase().trim()
+            const exact = backendCategories.find(c => c.name.toLowerCase() === catLower)
+            if (exact?.id) return exact.id
+            const partial = backendCategories.find(c => c.name.toLowerCase().includes(catLower) || catLower.includes(c.name.toLowerCase()))
+            return partial?.id || ''
         }
         return ''
     }, [categoryIdParam, categoryParam, backendCategories])
@@ -244,12 +261,28 @@ function ShopContent() {
                 const fetchedList = payload?.products || []
                 const normalized = fetchedList.filter(p => !p.deletedAt).map(normalizeProduct)
 
-                // Include keyword-related items when only category name was passed without categoryId
+                // When category name was passed without a resolved backend categoryId, filter normalized results by keyword/category
                 let combined = [...normalized]
-                if (!trimmedSearch && categoryParam && !resolvedCategoryId && !storeIdParam && !statusParam) {
+                if (!trimmedSearch && categoryParam && !resolvedCategoryId) {
+                    const filteredNormalized = normalized.filter(p => isProductRelatedToCategory(p, categoryParam))
                     const keywordMatches = reduxProducts.filter(p => isProductRelatedToCategory(p, categoryParam))
-                    const seenIds = new Set(combined.map(p => p.id))
+                    const seenIds = new Set(filteredNormalized.map(p => p.id))
+                    combined = [...filteredNormalized]
                     for (const p of keywordMatches) {
+                        if (!seenIds.has(p.id)) {
+                            seenIds.add(p.id)
+                            combined.push(p)
+                        }
+                    }
+                } else if (trimmedSearch) {
+                    const q = trimmedSearch.toLowerCase()
+                    const localMatches = reduxProducts.filter(p =>
+                        (p.name || '').toLowerCase().includes(q) ||
+                        (p.description || '').toLowerCase().includes(q) ||
+                        (p.sku || '').toLowerCase().includes(q)
+                    )
+                    const seenIds = new Set(combined.map(p => p.id))
+                    for (const p of localMatches) {
                         if (!seenIds.has(p.id)) {
                             seenIds.add(p.id)
                             combined.push(p)
@@ -392,18 +425,60 @@ function ShopContent() {
         minPrice !== '' || maxPrice !== '' || minRating > 0 || minDiscount > 0 || exchangeOnly
     )
 
-    // Consolidated category pills for the shop filter bar
-    const categoryPills = useMemo(() => {
-        const beNames = new Set(backendCategories.map(c => c.name.toLowerCase()))
-        const merged = [
+    // Consolidated Parent -> Child category tree for the shop filter bar
+    const [expandedParents, setExpandedParents] = useState({})
+
+    const { categoryTree, categoryPills, activeParentNode } = useMemo(() => {
+        const beList = backendCategories.filter((c) => c && c.name)
+        const byId = new Map(beList.map((c) => [String(c.id), { ...c, children: [] }]))
+        const roots = []
+
+        beList.forEach((c) => {
+            const node = byId.get(String(c.id))
+            if (c.parentCategoryId && byId.has(String(c.parentCategoryId))) {
+                byId.get(String(c.parentCategoryId)).children.push(node)
+            } else {
+                roots.push(node)
+            }
+        })
+
+        // Include fallback default categories that aren't already in backend list
+        const beNames = new Set(beList.map((c) => c.name.toLowerCase()))
+        defaultCategories
+            .filter((name) => !beNames.has(name.toLowerCase()))
+            .forEach((name) => {
+                roots.push({ id: null, name, children: [] })
+            })
+
+        const tree = [{ id: null, name: 'All', children: [] }, ...roots]
+        const flatPills = [
             { name: 'All', id: null },
-            ...backendCategories.map(c => ({ name: c.name, id: c.id })),
+            ...beList.map((c) => ({ name: c.name, id: c.id })),
             ...defaultCategories
-                .filter(name => !beNames.has(name.toLowerCase()))
-                .map(name => ({ name, id: null }))
+                .filter((name) => !beNames.has(name.toLowerCase()))
+                .map((name) => ({ name, id: null })),
         ]
-        return merged
-    }, [backendCategories])
+
+        // Find active parent node (either directly selected or parent of selected child)
+        let parentNode = null
+        if (categoryParam || categoryIdParam) {
+            const matchById = categoryIdParam ? byId.get(String(categoryIdParam)) : null
+            const matchByName = categoryParam
+                ? roots.find((r) => r.name.toLowerCase() === categoryParam.toLowerCase()) ||
+                  Array.from(byId.values()).find((n) => n.name.toLowerCase() === categoryParam.toLowerCase())
+                : null
+            const matched = matchById || matchByName
+            if (matched) {
+                if (matched.parentCategoryId && byId.has(String(matched.parentCategoryId))) {
+                    parentNode = byId.get(String(matched.parentCategoryId))
+                } else if (matched.children && matched.children.length > 0) {
+                    parentNode = matched
+                }
+            }
+        }
+
+        return { categoryTree: tree, categoryPills: flatPills, activeParentNode: parentNode }
+    }, [backendCategories, categoryParam, categoryIdParam])
 
     const isLoading = fetchingFromBE || (reduxLoading && displayedProducts.length === 0)
 
@@ -438,27 +513,86 @@ function ShopContent() {
                     <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.category ? 'rotate-180 text-emerald-600' : ''}`} />
                 </button>
                 <ExpandableSurface open={openSections.category}>
-                    <div className="space-y-1 max-h-52 overflow-y-auto custom-scrollbar pr-1 pt-2">
-                        {categoryPills.map((pill) => {
-                            const isSelected = (!categoryParam && pill.name === 'All') ||
-                                (categoryParam && categoryParam.toLowerCase() === pill.name.toLowerCase())
+                    <div className="space-y-1 max-h-64 overflow-y-auto custom-scrollbar pr-1 pt-2">
+                        {categoryTree.map((parent) => {
+                            const hasChildren = Array.isArray(parent.children) && parent.children.length > 0
+                            const isParentSelected = (!categoryParam && !categoryIdParam && parent.name === 'All') ||
+                                (categoryIdParam && parent.id && String(categoryIdParam) === String(parent.id)) ||
+                                (categoryParam && categoryParam.toLowerCase() === parent.name.toLowerCase())
+                            const hasSelectedChild = hasChildren && parent.children.some((ch) =>
+                                (categoryIdParam && ch.id && String(categoryIdParam) === String(ch.id)) ||
+                                (categoryParam && categoryParam.toLowerCase() === ch.name.toLowerCase())
+                            )
+                            const isExpanded = expandedParents[parent.name] ?? (isParentSelected || hasSelectedChild)
+
                             return (
-                                <button
-                                    key={pill.name}
-                                    type="button"
-                                    onClick={() => handleSelectCategory(pill.name, pill.id)}
-                                    className={`w-full text-left px-3 py-2 rounded-xl transition flex items-center justify-between cursor-pointer motion-press ${
-                                        isSelected
-                                            ? 'bg-gradient-to-r from-emerald-50 to-teal-50/70 text-emerald-900 font-bold border border-emerald-200/80 shadow-2xs'
-                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                                    }`}
-                                >
-                                    <span className="leading-snug flex items-center gap-2">
-                                        <span className={`size-1.5 rounded-full ${isSelected ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                                        {pill.name}
-                                    </span>
-                                    {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
-                                </button>
+                                <div key={parent.id || parent.name} className="space-y-1">
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                handleSelectCategory(parent.name, parent.id)
+                                                if (hasChildren) {
+                                                    setExpandedParents((prev) => ({ ...prev, [parent.name]: true }))
+                                                }
+                                            }}
+                                            className={`flex-1 text-left px-3 py-2 rounded-xl transition flex items-center justify-between cursor-pointer motion-press ${
+                                                isParentSelected
+                                                    ? 'bg-gradient-to-r from-emerald-50 to-teal-50/70 text-emerald-900 font-bold border border-emerald-200/80 shadow-2xs'
+                                                    : hasSelectedChild
+                                                        ? 'bg-emerald-50/40 text-emerald-800 font-semibold border border-emerald-100'
+                                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                                            }`}
+                                        >
+                                            <span className="leading-snug flex items-center gap-2 truncate">
+                                                <span className={`size-1.5 rounded-full shrink-0 ${isParentSelected || hasSelectedChild ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                <span className="truncate">{parent.name}</span>
+                                                {hasChildren && (
+                                                    <span className="text-[10px] font-semibold text-slate-400">({parent.children.length})</span>
+                                                )}
+                                            </span>
+                                            {isParentSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
+                                        </button>
+
+                                        {hasChildren && (
+                                            <button
+                                                type="button"
+                                                aria-label={`Toggle ${parent.name} subcategories`}
+                                                onClick={() => setExpandedParents((prev) => ({ ...prev, [parent.name]: !isExpanded }))}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
+                                            >
+                                                <ChevronDown size={13} className={`transition-transform duration-200 ${isExpanded ? 'rotate-180 text-emerald-600' : ''}`} />
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {hasChildren && (
+                                        <ExpandableSurface open={isExpanded}>
+                                            <div className="ml-3 pl-2.5 border-l-2 border-slate-200/80 space-y-0.5 py-0.5">
+                                                {parent.children.map((child) => {
+                                                    const isChildSelected =
+                                                        (categoryIdParam && child.id && String(categoryIdParam) === String(child.id)) ||
+                                                        (categoryParam && categoryParam.toLowerCase() === child.name.toLowerCase())
+                                                    return (
+                                                        <button
+                                                            key={child.id || child.name}
+                                                            type="button"
+                                                            onClick={() => handleSelectCategory(child.name, child.id)}
+                                                            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition cursor-pointer ${
+                                                                isChildSelected
+                                                                    ? 'bg-emerald-600 text-white font-bold shadow-2xs'
+                                                                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                                            }`}
+                                                        >
+                                                            <span className="truncate">{child.name}</span>
+                                                            {isChildSelected && <Check size={11} className="shrink-0" />}
+                                                        </button>
+                                                    )
+                                                })}
+                                            </div>
+                                        </ExpandableSurface>
+                                    )}
+                                </div>
                             )
                         })}
                     </div>
@@ -885,7 +1019,7 @@ function ShopContent() {
                             </MagneticButton>
                         </form>
 
-                        {/* Sort Selector */}
+                        {/* Sort Selector & Grid Density */}
                         <div className="flex items-center gap-2">
                             <span className="text-xs text-slate-500 font-medium hidden sm:inline">Sort by:</span>
                             <CustomSelect
@@ -901,9 +1035,80 @@ function ShopContent() {
                                     { value: 'newest', label: 'Newest Arrivals' },
                                 ]}
                             />
+                            <div className="hidden xl:flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200/70">
+                                <button
+                                    type="button"
+                                    onClick={() => setGridDensity('comfort')}
+                                    title="Comfortable 4-column grid"
+                                    className={`p-1.5 rounded-full transition cursor-pointer ${gridDensity === 'comfort' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-400 hover:text-slate-700'}`}
+                                >
+                                    <LayoutGrid size={14} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setGridDensity('compact')}
+                                    title="Compact 5-column grid"
+                                    className={`p-1.5 rounded-full transition cursor-pointer ${gridDensity === 'compact' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-400 hover:text-slate-700'}`}
+                                >
+                                    <Grid3x3 size={14} />
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
+
+                {/* 1-Click Parent & Child Category Strip */}
+                {categoryTree.length > 1 && (
+                    <div className="space-y-2">
+                        <div className="overflow-x-auto no-scrollbar pb-0.5">
+                            <TapPillGlide
+                                activeId={activeParentNode ? activeParentNode.name : (categoryParam || 'All')}
+                                onChange={(catName) => {
+                                    const matched = categoryTree.find((p) => p.name.toLowerCase() === String(catName).toLowerCase())
+                                    handleSelectCategory(matched?.name || 'All', matched?.id || null)
+                                }}
+                                className="bg-slate-100/90 p-1 rounded-full border border-slate-200/70 gap-0.5"
+                                pillClassName="bg-slate-900 shadow-xs rounded-full"
+                                activeTextClass="text-white font-bold"
+                                inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
+                                itemClassName="px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap cursor-pointer"
+                                items={categoryTree.slice(0, 12).map((parent) => ({
+                                    id: parent.name,
+                                    label: parent.name,
+                                    badge: parent.children?.length > 0 ? parent.children.length : null,
+                                }))}
+                            />
+                        </div>
+
+                        {activeParentNode && activeParentNode.children?.length > 0 && (
+                            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pl-1">
+                                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                                    {activeParentNode.name}:
+                                </span>
+                                <TapPillGlide
+                                    activeId={categoryParam || activeParentNode.name}
+                                    onChange={(subName) => {
+                                        if (subName === activeParentNode.name) {
+                                            handleSelectCategory(activeParentNode.name, activeParentNode.id)
+                                            return
+                                        }
+                                        const matchedChild = activeParentNode.children.find((c) => c.name.toLowerCase() === String(subName).toLowerCase())
+                                        if (matchedChild) handleSelectCategory(matchedChild.name, matchedChild.id)
+                                    }}
+                                    className="bg-emerald-50/80 p-1 rounded-full border border-emerald-200/70 gap-0.5"
+                                    pillClassName="bg-emerald-600 shadow-2xs rounded-full"
+                                    activeTextClass="text-white font-bold"
+                                    inactiveTextClass="text-emerald-800 hover:text-emerald-950 font-semibold"
+                                    itemClassName="px-3 py-1 rounded-full text-[11px] whitespace-nowrap cursor-pointer"
+                                    items={[
+                                        { id: activeParentNode.name, label: `All ${activeParentNode.name}` },
+                                        ...activeParentNode.children.map((ch) => ({ id: ch.name, label: ch.name })),
+                                    ]}
+                                />
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Active Filter Chips */}
                 {hasActiveFilters && (
@@ -976,7 +1181,11 @@ function ShopContent() {
                             skeleton={<DynamicLoader preset="shop" variant="grid" count={8} />}
                         >
                             {displayedProducts.length > 0 ? (
-                                <StageFocusGroup className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                                <StageFocusGroup className={`grid gap-4 sm:gap-5 ${
+                                    gridDensity === 'compact'
+                                        ? 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                                        : 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4'
+                                }`}>
                                     {displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)}
                                 </StageFocusGroup>
                             ) : (

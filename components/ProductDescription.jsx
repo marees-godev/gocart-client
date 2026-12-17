@@ -12,7 +12,9 @@ import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { getCachedStock } from "@/lib/stockCache"
 import { useDialog } from "./DialogProvider"
 import { SectionLoader } from "./DynamicLoader"
+import { useCurrency } from "@/lib/features/currency/useCurrency"
 import toast from "react-hot-toast"
+import { TapPillGlide, RevealMask } from "./motion"
 
 const AVATAR_GRADIENTS = [
     'from-emerald-500 to-teal-600',
@@ -46,10 +48,13 @@ function getReviewerMeta(userId, currentUser) {
     }
 }
 
-const ProductDescription = ({ product }) => {
+const ProductDescription = ({ product, selectedVariant = null }) => {
     const { prompt: promptDialog, confirm: confirmDialog } = useDialog()
+    const { formatPrice } = useCurrency()
     const currentUser = useSelector((state) => state.auth?.user)
     const reduxStores = useSelector((state) => state.product?.stores || [])
+    const reduxCategories = useSelector((state) => state.product?.categories || [])
+    const reduxProducts = useSelector((state) => state.product?.list || [])
     const [selectedTab, setSelectedTab] = useState('Description')
     const [starFilter, setStarFilter] = useState(0) // 0 = all, 1..5
     const [withPhotosOnly, setWithPhotosOnly] = useState(false)
@@ -156,25 +161,118 @@ const ProductDescription = ({ product }) => {
             <div className="lg:col-span-2 min-w-0">
                 {/* Tabs */}
                 <div className="flex border-b border-slate-200 mb-6">
-                    {['Description', 'Reviews'].map((tab) => (
-                        <button
-                            key={tab}
-                            type="button"
-                            className={`${
-                                tab === selectedTab ? 'border-b-2 border-slate-900 font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'
-                            } px-5 py-2.5 font-medium transition cursor-pointer`}
-                            onClick={() => setSelectedTab(tab)}
-                        >
-                            {tab} {tab === 'Reviews' && totalReviews > 0 && `(${totalReviews})`}
-                        </button>
-                    ))}
+                    <TapPillGlide
+                        activeId={selectedTab}
+                        onChange={(tab) => setSelectedTab(tab)}
+                        className="bg-slate-100 p-1 rounded-full border border-slate-200/70 gap-1"
+                        pillClassName="bg-slate-900 shadow-xs rounded-full"
+                        activeTextClass="text-white font-bold"
+                        inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
+                        itemClassName="px-4 py-2 rounded-full text-xs cursor-pointer"
+                        items={[
+                            { id: 'Description', label: 'Description' },
+                            { id: 'Specifications', label: 'Specifications' },
+                            { id: 'Reviews', label: 'Reviews', badge: totalReviews > 0 ? totalReviews : null },
+                        ]}
+                    />
                 </div>
 
                 {/* Description Tab */}
                 {selectedTab === "Description" && (
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4 text-slate-600 leading-relaxed whitespace-pre-line">
+                    <RevealMask className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4 text-slate-600 leading-relaxed whitespace-pre-line">
                         <p>{product?.description || "No detailed description provided for this product."}</p>
-                    </div>
+                    </RevealMask>
+                )}
+
+                {/* Specifications Tab (Middle Tab — Variant-Specific Product Details) */}
+                {selectedTab === "Specifications" && (
+                    <RevealMask className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-4">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Product Specifications</h4>
+                            {selectedVariant?.name && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                                    {selectedVariant.name}
+                                </span>
+                            )}
+                        </div>
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            {(() => {
+                                const matchedCat = product?.categoryId
+                                    ? reduxCategories.find((c) => String(c.id) === String(product.categoryId))
+                                    : null
+                                const catLabel = (product?.category && product.category !== 'General' ? product.category : null) || matchedCat?.name
+                                if (!catLabel) return null
+                                return (
+                                    <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
+                                        <dt className="text-slate-500">Category</dt>
+                                        <dd className="font-semibold text-slate-800">{catLabel}</dd>
+                                    </div>
+                                )
+                            })()}
+                            {product?.brand && (
+                                <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
+                                    <dt className="text-slate-500">Brand</dt>
+                                    <dd className="font-semibold text-slate-800">{product.brand}</dd>
+                                </div>
+                            )}
+                            {selectedVariant?.name && (
+                                <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
+                                    <dt className="text-slate-500">Selected Variant</dt>
+                                    <dd className="font-semibold text-slate-800">{selectedVariant.name}</dd>
+                                </div>
+                            )}
+                            {product?.weight > 0 && (
+                                <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
+                                    <dt className="text-slate-500">Weight</dt>
+                                    <dd className="font-semibold text-slate-800">{product.weight}g</dd>
+                                </div>
+                            )}
+                            {(() => {
+                                const specsMap = new Map()
+                                const parseAttrObj = (raw) => {
+                                    if (!raw) return null
+                                    if (typeof raw === 'object' && !Array.isArray(raw)) return raw
+                                    if (typeof raw === 'string') {
+                                        try {
+                                            const parsed = JSON.parse(raw)
+                                            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
+                                        } catch {
+                                            return null
+                                        }
+                                    }
+                                    return null
+                                }
+                                const setAttrs = (obj) => {
+                                    if (!obj) return
+                                    Object.entries(obj).forEach(([k, v]) => {
+                                        if (v === null || v === undefined || v === '') return
+                                        const key = String(k).trim()
+                                        const val = String(v).trim()
+                                        if (!key || !val) return
+                                        specsMap.set(key, val)
+                                    })
+                                }
+
+                                // 1. Base product-level attributes (if any)
+                                setAttrs(parseAttrObj(product?.attributesJson || product?.attributes))
+
+                                // 2. Variant-specific attributes (override base for the active variant)
+                                const activeVariant = selectedVariant || (Array.isArray(product?.variants) ? product.variants[0] : null)
+                                if (activeVariant) {
+                                    setAttrs(parseAttrObj(activeVariant.attributesJson || activeVariant.attributes))
+                                }
+
+                                const entries = Array.from(specsMap.entries())
+                                if (entries.length === 0) return null
+                                return entries.map(([specKey, specVal]) => (
+                                    <div key={specKey} className="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
+                                        <dt className="text-slate-500 capitalize shrink-0">{specKey.replace(/_/g, ' ')}</dt>
+                                        <dd className="font-semibold text-slate-800 text-right">{specVal}</dd>
+                                    </div>
+                                ))
+                            })()}
+                        </dl>
+                    </RevealMask>
                 )}
 
                 {/* Reviews Tab */}
@@ -555,55 +653,127 @@ const ProductDescription = ({ product }) => {
                     {storeUsername && (
                         <Link
                             href={`/shop/${storeUsername}`}
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition motion-press"
                         >
                             Visit Storefront <ArrowRight size={13} />
                         </Link>
                     )}
                 </div>
 
-                {/* Product Specifications */}
-                <div className="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Product Details</h4>
-                    <dl className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                            <dt className="text-slate-500">Category</dt>
-                            <dd className="font-semibold text-slate-800">{product?.category || 'General'}</dd>
-                        </div>
-                        {product?.sku && (
-                            <div className="flex items-center justify-between gap-2">
-                                <dt className="text-slate-500">SKU</dt>
-                                <dd className="font-mono font-semibold text-slate-800">{product.sku}</dd>
+                {/* Other Sellers with Similar Items */}
+                {(() => {
+                    const currentStoreId = String(product?.storeId || store?.id || '')
+                    const currentCatId = String(product?.categoryId || '')
+                    const nameTokens = String(product?.name || '')
+                        .toLowerCase()
+                        .split(/\s+/)
+                        .filter((w) => w.length >= 4)
+
+                    const otherSellerPicks = []
+                    const seenStoreIds = new Set()
+
+                    for (const p of reduxProducts) {
+                        if (String(p.id) === String(product?.id)) continue
+                        const pStoreId = String(p.storeId || p.store?.id || '')
+                        if (!pStoreId || pStoreId === currentStoreId || seenStoreIds.has(pStoreId)) continue
+                        const sameCat = currentCatId && String(p.categoryId || '') === currentCatId
+                        const pName = String(p.name || '').toLowerCase()
+                        const nameOverlap = nameTokens.some((tok) => pName.includes(tok))
+                        if (!sameCat && !nameOverlap) continue
+
+                        const matchedStore = p.store || reduxStores.find((s) => String(s.id) === pStoreId)
+                        if (!matchedStore?.name) continue
+                        seenStoreIds.add(pStoreId)
+                        otherSellerPicks.push({ product: p, store: matchedStore })
+                        if (otherSellerPicks.length >= 3) break
+                    }
+
+                    if (otherSellerPicks.length === 0) return null
+                    return (
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                    Other Sellers • Similar Items
+                                </h4>
+                                <Link href="/shop" className="text-[11px] font-semibold text-emerald-700 hover:underline">
+                                    Compare
+                                </Link>
                             </div>
-                        )}
-                        {product?.weight > 0 && (
-                            <div className="flex items-center justify-between gap-2">
-                                <dt className="text-slate-500">Weight</dt>
-                                <dd className="font-semibold text-slate-800">{product.weight}g</dd>
+                            <div className="space-y-2.5">
+                                {otherSellerPicks.map(({ product: p, store: s }) => {
+                                    const sLogo = s.logoUrl || s.logo
+                                    return (
+                                        <Link
+                                            key={p.id}
+                                            href={`/product/${p.id}`}
+                                            className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50/80 hover:bg-emerald-50/60 border border-slate-200/70 hover:border-emerald-200 transition group"
+                                        >
+                                            <div className="size-10 rounded-lg bg-white border border-slate-200/80 overflow-hidden shrink-0 flex items-center justify-center">
+                                                {sLogo ? (
+                                                    <Image src={sLogo} alt={s.name} width={40} height={40} unoptimized className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <span className="text-xs font-bold text-emerald-700">{s.name.charAt(0).toUpperCase()}</span>
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-bold text-slate-800 truncate group-hover:text-emerald-700">{s.name}</p>
+                                                <p className="text-[11px] text-slate-500 truncate">{p.name}</p>
+                                            </div>
+                                            <span className="text-xs font-extrabold text-slate-900 shrink-0">
+                                                {formatPrice(p.price || 0)}
+                                            </span>
+                                        </Link>
+                                    )
+                                })}
                             </div>
-                        )}
-                        <div className="flex items-center justify-between gap-2">
-                            <dt className="text-slate-500">Availability</dt>
-                            {(() => {
-                                const cachedStock = getCachedStock(product?.id, product?.variants?.[0]?.id) || getCachedStock(product?.id, null)
-                                const statusUpper = String(product?.status || '').toUpperCase()
-                                const variantStock = Array.isArray(product?.variants) && product.variants.length > 0
-                                    ? product.variants.reduce((sum, v) => sum + (typeof v.stock === 'number' ? v.stock : (parseInt(v.stock, 10) || 0)), 0)
-                                    : null
-                                const effQty = cachedStock && typeof cachedStock.availableQuantity === 'number'
-                                    ? cachedStock.availableQuantity
-                                    : (typeof product?.stock === 'number' ? product.stock : variantStock)
-                                const isOos = statusUpper === 'OUT_OF_STOCK' || product?.inStock === false || (effQty !== null && effQty <= 0)
-                                const isChecking = !isOos && !cachedStock && effQty === null
-                                return (
-                                    <dd className={`font-semibold ${isChecking ? 'text-slate-400 animate-pulse' : isOos ? 'text-rose-600' : 'text-emerald-700'}`}>
-                                        {isChecking ? 'Checking...' : isOos ? 'Out of Stock' : 'In Stock'}
-                                    </dd>
-                                )
-                            })()}
                         </div>
-                    </dl>
-                </div>
+                    )
+                })()}
+
+                {/* More from this Seller */}
+                {(() => {
+                    const currentStoreId = String(product?.storeId || store?.id || '')
+                    if (!currentStoreId) return null
+                    const sameStoreItems = reduxProducts
+                        .filter((p) => String(p.id) !== String(product?.id) && String(p.storeId || p.store?.id || '') === currentStoreId)
+                        .slice(0, 3)
+                    if (sameStoreItems.length === 0) return null
+                    return (
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
+                            <div className="flex items-center justify-between">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
+                                    More from {storeName}
+                                </h4>
+                                {storeUsername && (
+                                    <Link href={`/shop/${storeUsername}`} className="text-[11px] font-semibold text-emerald-700 hover:underline shrink-0">
+                                        View all
+                                    </Link>
+                                )}
+                            </div>
+                            <div className="space-y-2.5">
+                                {sameStoreItems.map((p) => {
+                                    const thumb = (Array.isArray(p.images) && p.images[0]) || p.imageUrl || assets.product_img1
+                                    return (
+                                        <Link
+                                            key={p.id}
+                                            href={`/product/${p.id}`}
+                                            className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition group"
+                                        >
+                                            <div className="size-11 rounded-xl bg-slate-50 border border-slate-200/70 p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                                                <Image src={thumb} alt={p.name} width={44} height={44} unoptimized className="w-full h-full object-contain" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-semibold text-slate-800 truncate group-hover:text-emerald-700">{p.name}</p>
+                                                <p className="text-[11px] font-extrabold text-emerald-700 mt-0.5">{formatPrice(p.price || 0)}</p>
+                                            </div>
+                                            <ArrowRight size={13} className="text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition shrink-0" />
+                                        </Link>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )
+                })()}
             </div>
         </div>
     )

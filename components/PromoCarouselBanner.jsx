@@ -45,7 +45,6 @@ export default function PromoCarouselBanner({
     const handlePointerDown = (e) => {
         if (slides.length <= 1) return
         if (e.button !== undefined && e.button !== 0) return
-        // Don't hijack clicks on buttons or links unless user drags
         if (e.target.closest('a, button')) return
         dragRef.current = {
             active: true,
@@ -53,6 +52,7 @@ export default function PromoCarouselBanner({
             startTime: performance.now(),
             moved: false,
         }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
         setIsDragging(true)
         setDragOffset(0)
     }
@@ -60,16 +60,18 @@ export default function PromoCarouselBanner({
     const handlePointerMove = (e) => {
         if (!dragRef.current.active) return
         const dx = e.clientX - dragRef.current.startX
-        if (Math.abs(dx) > 5) dragRef.current.moved = true
-        // Subtle resistance at edges
-        setDragOffset(Math.max(-220, Math.min(220, dx)))
+        if (Math.abs(dx) > 6) dragRef.current.moved = true
+        setDragOffset(Math.max(-320, Math.min(320, dx)))
     }
 
-    const handlePointerEnd = () => {
+    const handlePointerEnd = (e) => {
         if (!dragRef.current.active) return
+        if (e?.pointerId !== undefined) {
+            try { e.currentTarget?.releasePointerCapture?.(e.pointerId) } catch {}
+        }
         const elapsed = Math.max(1, performance.now() - dragRef.current.startTime)
         const velocity = Math.abs(dragOffset) / elapsed
-        const threshold = velocity > 0.35 ? 28 : 60
+        const threshold = velocity > 0.3 ? 28 : 65
 
         if (dragOffset < -threshold) {
             handleNext()
@@ -100,13 +102,20 @@ export default function PromoCarouselBanner({
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => {
                 setIsPaused(false)
-                handlePointerEnd()
+                if (dragRef.current.active) handlePointerEnd()
             }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
             onPointerCancel={handlePointerEnd}
-            className={`relative overflow-hidden border transition-colors duration-500 select-none ${
+            onClickCapture={(e) => {
+                if (dragRef.current.moved) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    dragRef.current.moved = false
+                }
+            }}
+            className={`relative overflow-hidden border transition-colors duration-500 select-none touch-pan-y ${
                 slides.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
             } ${baseMinHeight} ${current.containerClass || defaultBg} ${className}`}
         >
