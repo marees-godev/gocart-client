@@ -12,7 +12,8 @@ import {
     Plus,
     Minus,
     Zap,
-    Tag
+    Tag,
+    Check
 } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
@@ -23,6 +24,7 @@ import { ADD_TO_CART_MUTATION, REMOVE_FROM_CART_MUTATION } from '@/lib/graphql/c
 import { triggerCartPopup } from './CartAddedPopup'
 import { getCachedStock, requestBatchStock } from '@/lib/stockCache'
 import toast from 'react-hot-toast'
+import { VelocityTiltCard, PulseConfirm, usePulseConfirm, CrossfadeIcon, MagneticButton, ButtonToProgress } from './motion'
 
 const STOCK_CACHE_TTL_MS = 60 * 1000
 const stockCache = new Map()
@@ -69,7 +71,10 @@ const ProductCard = ({ product }) => {
     const { isAuthenticated, user } = useSelector((state) => state.auth)
     const cartQty = useSelector((state) => state.cart.cartItems[product.id] || 0)
     const [loaded, setLoaded] = useState(false)
+    const [buyingNow, setBuyingNow] = useState(false)
+    const [addedBadgeKey, setAddedBadgeKey] = useState(0)
     const imgRef = useRef(null)
+    const { pulsing: cartPulsing, trigger: triggerCartPulse } = usePulseConfirm(650)
 
     // Authentic rating calculation from actual user reviews / product data
     const rating = typeof product?.avgRating === 'number' && product.avgRating > 0
@@ -286,7 +291,8 @@ const ProductCard = ({ product }) => {
     const handleBuyNow = (e) => {
         e.preventDefault()
         e.stopPropagation()
-        if (isOutOfStock) return
+        if (isOutOfStock || buyingNow) return
+        setBuyingNow(true)
 
         if (cartQty <= 0) {
             dispatch(addToCart({ productId: product.id, variantId: defaultVariantId || null, quantity: 1 }))
@@ -303,10 +309,13 @@ const ProductCard = ({ product }) => {
                 })
             }
         }
-        router.push('/cart')
+        setTimeout(() => {
+            router.push('/cart')
+        }, 180)
     }
 
     return (
+        <VelocityTiltCard maxTilt={5} disabled={isOutOfStock} className="motion-stage-item w-full flex">
         <div
             onClick={() => router.push(`/product/${product.id}`)}
             className='group relative flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:-translate-y-1 hover:border-emerald-300/80 hover:shadow-xl hover:shadow-slate-900/8 transition-all duration-300 overflow-hidden select-none w-full cursor-pointer'
@@ -424,29 +433,42 @@ const ProductCard = ({ product }) => {
                     >
                         {!isOutOfStock && (
                             cartQty > 0 ? (
-                                <div className="flex items-center gap-1 bg-slate-100 border border-slate-200/80 rounded-xl p-1 shrink-0">
-                                    <button
-                                        type="button"
-                                        onClick={handleDecrementQty}
-                                        className="size-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-200/70 text-slate-700 active:scale-90 transition shadow-2xs cursor-pointer"
-                                        title="Decrease quantity"
-                                    >
-                                        <Minus size={12} strokeWidth={2.5} />
-                                    </button>
-                                    <span className="min-w-[18px] text-center text-xs font-bold text-slate-800">
-                                        {cartQty}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={handleIncrementQty}
-                                        className="size-7 flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white active:scale-90 transition shadow-2xs cursor-pointer"
-                                        title="Increase quantity"
-                                    >
-                                        <Plus size={12} strokeWidth={2.5} />
-                                    </button>
-                                </div>
+                                <PulseConfirm active={cartPulsing}>
+                                    <div className="flex items-center gap-1 bg-slate-100 border border-slate-200/80 rounded-xl p-1 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={handleDecrementQty}
+                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-200/70 text-slate-700 motion-press shadow-2xs cursor-pointer"
+                                            title="Decrease quantity"
+                                        >
+                                            <Minus size={12} strokeWidth={2.5} />
+                                        </button>
+                                        <span className="min-w-[18px] text-center text-xs font-bold text-slate-800">
+                                            {cartQty}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                triggerCartPulse()
+                                                handleIncrementQty(e)
+                                            }}
+                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white motion-press shadow-2xs cursor-pointer"
+                                            title="Increase quantity"
+                                        >
+                                            <Plus size={12} strokeWidth={2.5} />
+                                        </button>
+                                    </div>
+                                </PulseConfirm>
                             ) : (
                                 <div className="relative group/cart shrink-0">
+                                    {addedBadgeKey > 0 && (
+                                        <span
+                                            key={addedBadgeKey}
+                                            className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-md motion-float-badge whitespace-nowrap"
+                                        >
+                                            +1 Added
+                                        </span>
+                                    )}
                                     {/* Mini Add to Cart Hover Popup */}
                                     <div className="pointer-events-none absolute bottom-full left-0 mb-2 z-30 opacity-0 translate-y-1 group-hover/cart:opacity-100 group-hover/cart:translate-y-0 transition-all duration-150 ease-out">
                                         <div className="relative whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg shadow-slate-900/20 flex items-center gap-1">
@@ -455,27 +477,37 @@ const ProductCard = ({ product }) => {
                                             <span className="absolute -bottom-1 left-3.5 size-2 rotate-45 bg-slate-900" />
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        disabled={stockLoading && liveInventory === null}
-                                        onClick={handleQuickAddToCart}
-                                        aria-label="Add to cart"
-                                        className="size-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 flex items-center justify-center transition active:scale-95 cursor-pointer disabled:opacity-50"
-                                    >
-                                        <ShoppingCart size={15} />
-                                    </button>
+                                    <PulseConfirm active={cartPulsing}>
+                                        <button
+                                            type="button"
+                                            disabled={stockLoading && liveInventory === null}
+                                            onClick={(e) => {
+                                                triggerCartPulse()
+                                                setAddedBadgeKey((k) => k + 1)
+                                                handleQuickAddToCart(e)
+                                            }}
+                                            aria-label="Add to cart"
+                                            className="size-10 sm:size-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 flex items-center justify-center motion-press cursor-pointer disabled:opacity-50"
+                                        >
+                                            <CrossfadeIcon iconKey={cartPulsing ? 'added' : 'cart'}>
+                                                {cartPulsing ? <Check size={15} className="text-emerald-600" /> : <ShoppingCart size={15} />}
+                                            </CrossfadeIcon>
+                                        </button>
+                                    </PulseConfirm>
                                 </div>
                             )
                         )}
 
-                        <button
+                        <ButtonToProgress
                             type="button"
+                            loading={buyingNow}
+                            loadingLabel="Securing..."
                             disabled={isOutOfStock}
                             onClick={handleBuyNow}
-                            className={`group/btn flex-1 h-9 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
+                            className={`group/btn flex-1 h-10 sm:h-9 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
                                 isOutOfStock
                                     ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                                    : 'bg-slate-900 hover:bg-emerald-600 text-white shadow-xs hover:shadow-md hover:shadow-emerald-600/20 active:scale-[0.98] cursor-pointer'
+                                    : 'bg-slate-900 hover:bg-emerald-600 text-white shadow-xs hover:shadow-md hover:shadow-emerald-600/20 cursor-pointer'
                             }`}
                         >
                             {isOutOfStock ? (
@@ -487,11 +519,12 @@ const ProductCard = ({ product }) => {
                                     <ArrowRight size={13} className='opacity-70 group-hover/btn:opacity-100 group-hover/btn:translate-x-0.5 transition-all' />
                                 </>
                             )}
-                        </button>
+                        </ButtonToProgress>
                     </div>
                 </div>
             </div>
         </div>
+        </VelocityTiltCard>
     )
 }
 

@@ -9,6 +9,7 @@ import {
     UPDATE_NOTIFICATION_PREFERENCE_MUTATION
 } from '@/lib/graphql/notification'
 import toast from 'react-hot-toast'
+import { ToggleSquash, PulseConfirm, usePulseConfirm } from './motion'
 
 const CATEGORIES = [
     { key: 'ORDERS', label: 'Order Updates', desc: 'Confirmations, status changes, and cancellations' },
@@ -24,6 +25,7 @@ export default function NotificationPreferencesCard() {
     const [prefsMap, setPrefsMap] = useState({}) // key: `${channel}_${category}` => boolean
     const [loading, setLoading] = useState(true)
     const [updatingKey, setUpdatingKey] = useState(null)
+    const { pulsing, trigger: triggerPulse } = usePulseConfirm()
 
     useEffect(() => {
         if (!isAuthenticated) {
@@ -66,6 +68,7 @@ export default function NotificationPreferencesCard() {
                     ...prev,
                     [key]: Boolean(res.updateNotificationPreference.isEnabled),
                 }))
+                triggerPulse()
                 toast.success(`${category.toLowerCase()} (${channel}) ${nextVal ? 'enabled' : 'disabled'}`)
             }
         } catch (err) {
@@ -97,24 +100,28 @@ export default function NotificationPreferencesCard() {
                             <p className="text-sm font-semibold text-slate-800">{cat.label}</p>
                             <p className="text-xs text-slate-500">{cat.desc}</p>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center flex-wrap gap-3.5 shrink-0">
                             {CHANNELS.map((channel) => {
                                 const enabled = isEnabled(channel, cat.key)
                                 const busy = updatingKey === `${channel}_${cat.key}`
                                 return (
-                                    <button
+                                    <label
                                         key={channel}
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => handleToggle(channel, cat.key)}
-                                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${
-                                            enabled
-                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                                : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100'
-                                        }`}
+                                        className="inline-flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer select-none"
                                     >
-                                        {channel.replace('_', ' ')}
-                                    </button>
+                                        <PulseConfirm active={pulsing && busy}>
+                                            <ToggleSquash
+                                                size="sm"
+                                                checked={enabled}
+                                                disabled={busy}
+                                                ariaLabel={`${cat.label} ${channel}`}
+                                                onChange={() => handleToggle(channel, cat.key)}
+                                            />
+                                        </PulseConfirm>
+                                        <span className={enabled ? 'text-emerald-700' : 'text-slate-400'}>
+                                            {channel.replace('_', ' ')}
+                                        </span>
+                                    </label>
                                 )
                             })}
                         </div>

@@ -182,6 +182,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
     const [submittingReturn, setSubmittingReturn] = useState(false)
     const [cancelling, setCancelling] = useState(false)
     const [localStatus, setLocalStatus] = useState(null)
+    const [hoveredStepIdx, setHoveredStepIdx] = useState(null)
 
     React.useEffect(() => {
         if (Array.isArray(initialReturns)) {
@@ -488,60 +489,87 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                         </span>
                     </div>
                 ) : (
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                                <span className={`size-2 rounded-full ${statusConfig.dot} animate-pulse`} />
-                                Status: <span className="text-slate-900 font-bold">{statusConfig.label}</span>
-                            </span>
-                            <span className="text-slate-400 text-[11px]">
-                                {LIFECYCLE_STEPS[currentStepIndex]?.description || 'Order processing'}
+                    <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2">
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-bold ${statusConfig.bg} ${statusConfig.text} ${statusConfig.border}`}>
+                                    <span className={`size-2 rounded-full ${statusConfig.dot} animate-pulse`} />
+                                    <span>{statusConfig.label}</span>
+                                </span>
+                                <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+                                    Step {Math.max(1, currentStepIndex + 1)} of {LIFECYCLE_STEPS.length}
+                                </span>
+                            </div>
+                            <span className="text-slate-600 font-medium text-xs transition-all">
+                                {LIFECYCLE_STEPS[hoveredStepIdx ?? currentStepIndex]?.description || 'Order processing'}
                             </span>
                         </div>
 
-                        {/* Responsive Stepper */}
+                        {/* Aligned Interactive Stepper */}
                         <div className="relative pt-1 pb-1">
-                            <div className="absolute top-1/2 left-0 right-0 h-1 bg-slate-100 -translate-y-1/2 z-0 rounded-full" />
-                            <div 
-                                className="absolute top-1/2 left-0 h-1 bg-emerald-500 -translate-y-1/2 z-0 rounded-full transition-all duration-500"
-                                style={{
-                                    width: currentStepIndex >= 0 
-                                        ? `${(currentStepIndex / (LIFECYCLE_STEPS.length - 1)) * 100}%` 
-                                        : '0%'
-                                }}
-                            />
+                            {/* Background Track aligned to center of 36px (size-9) nodes */}
+                            <div className="absolute top-[22px] left-6 right-6 h-1.5 bg-slate-200/80 z-0 rounded-full overflow-hidden">
+                                <div 
+                                    className="h-full bg-gradient-to-r from-emerald-500 via-emerald-500 to-teal-500 rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] relative"
+                                    style={{
+                                        width: currentStepIndex >= 0 
+                                            ? `${(currentStepIndex / (LIFECYCLE_STEPS.length - 1)) * 100}%` 
+                                            : '0%'
+                                    }}
+                                >
+                                    <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/35 to-transparent -translate-x-full animate-[shimmer_2.2s_infinite]" />
+                                </div>
+                            </div>
 
-                            <div className="relative z-10 flex items-center justify-between">
+                            <div className="relative z-10 flex items-start justify-between">
                                 {LIFECYCLE_STEPS.map((step, idx) => {
                                     const isCompleted = idx < currentStepIndex
                                     const isCurrent = idx === currentStepIndex
+                                    const isHovered = hoveredStepIdx === idx
                                     const StepIcon = step.icon
 
                                     return (
-                                        <div key={step.key} className="flex flex-col items-center">
-                                            <div className={`size-7 rounded-full flex items-center justify-center transition-all duration-300 ${
+                                        <button
+                                            key={step.key}
+                                            type="button"
+                                            onMouseEnter={() => setHoveredStepIdx(idx)}
+                                            onMouseLeave={() => setHoveredStepIdx(null)}
+                                            onFocus={() => setHoveredStepIdx(idx)}
+                                            onBlur={() => setHoveredStepIdx(null)}
+                                            className="group/step flex flex-col items-center cursor-default focus:outline-none min-w-[44px]"
+                                            title={step.description}
+                                        >
+                                            <div className={`relative size-9 rounded-2xl flex items-center justify-center transition-all duration-250 ${
                                                 isCompleted
-                                                    ? 'bg-emerald-600 text-white shadow-xs'
+                                                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
                                                     : isCurrent
-                                                        ? 'bg-emerald-600 text-white ring-4 ring-emerald-100 shadow-sm'
-                                                        : 'bg-white border-2 border-slate-200 text-slate-400'
-                                            }`}>
+                                                        ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white ring-4 ring-emerald-500/20 shadow-md shadow-emerald-600/25 scale-105'
+                                                        : 'bg-white border-2 border-slate-200 text-slate-400 group-hover/step:border-emerald-300 group-hover/step:text-emerald-600'
+                                            } ${isHovered && !isCurrent ? 'scale-110' : ''}`}>
+                                                {isCurrent && (
+                                                    <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                                                        <span className="relative inline-flex rounded-full size-2.5 bg-white border border-emerald-600" />
+                                                    </span>
+                                                )}
                                                 {isCompleted ? (
-                                                    <Check size={12} strokeWidth={3} />
+                                                    <Check size={14} strokeWidth={3} />
                                                 ) : (
-                                                    <StepIcon size={12} strokeWidth={2.5} />
+                                                    <StepIcon size={14} strokeWidth={2.25} />
                                                 )}
                                             </div>
-                                            <span className={`text-[10px] mt-1.5 font-bold transition-colors ${
+                                            <span className={`text-[11px] mt-2 font-bold transition-colors text-center leading-tight ${
                                                 isCurrent 
                                                     ? 'text-emerald-700 font-extrabold' 
                                                     : isCompleted 
                                                         ? 'text-slate-700' 
-                                                        : 'text-slate-400 max-sm:hidden'
+                                                        : isHovered
+                                                            ? 'text-slate-700'
+                                                            : 'text-slate-400 max-sm:hidden'
                                             }`}>
                                                 {step.label}
                                             </span>
-                                        </div>
+                                        </button>
                                     )
                                 })}
                             </div>

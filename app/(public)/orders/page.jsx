@@ -23,6 +23,7 @@ import {
     X,
     Sparkles
 } from 'lucide-react'
+import { TapPillGlide, CrossfadeIcon } from '@/components/motion'
 
 export default function Orders() {
     const [orders, setOrders] = useState([])
@@ -255,69 +256,28 @@ export default function Orders() {
                     {/* Stats & Search Toolbar */}
                     <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                            {/* Filter Tabs */}
-                            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('ALL')}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                        activeTab === 'ALL'
-                                            ? 'bg-slate-900 text-white shadow-xs'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                                    }`}
-                                >
-                                    All ({counts.all})
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('ACTIVE')}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                        activeTab === 'ACTIVE'
-                                            ? 'bg-emerald-600 text-white shadow-xs'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                                    }`}
-                                >
-                                    In Progress ({counts.active})
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('DELIVERED')}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                        activeTab === 'DELIVERED'
-                                            ? 'bg-emerald-600 text-white shadow-xs'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                                    }`}
-                                >
-                                    Delivered ({counts.delivered})
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('RETURNS')}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                        activeTab === 'RETURNS'
-                                            ? 'bg-amber-600 text-white shadow-xs'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                                    }`}
-                                >
-                                    Returns &amp; Refunds ({counts.returns})
-                                </button>
-                                {counts.cancelled > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setActiveTab('CANCELLED')}
-                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                                            activeTab === 'CANCELLED'
-                                                ? 'bg-rose-600 text-white shadow-xs'
-                                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
-                                        }`}
-                                    >
-                                        Cancelled ({counts.cancelled})
-                                    </button>
-                                )}
+                            {/* Filter Tabs with Tap Pill Glide */}
+                            <div className="overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+                                <TapPillGlide
+                                    activeId={activeTab}
+                                    onChange={(id) => setActiveTab(id)}
+                                    className="bg-slate-100 p-1 rounded-2xl gap-0.5"
+                                    pillClassName="bg-slate-900 shadow-xs rounded-xl"
+                                    activeTextClass="text-white font-bold"
+                                    inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
+                                    itemClassName="px-3 py-1.5 rounded-xl text-xs whitespace-nowrap cursor-pointer"
+                                    items={[
+                                        { id: 'ALL', label: 'All', badge: counts.all },
+                                        { id: 'ACTIVE', label: 'In Progress', badge: counts.active },
+                                        { id: 'DELIVERED', label: 'Delivered', badge: counts.delivered },
+                                        { id: 'RETURNS', label: 'Returns & Refunds', badge: counts.returns },
+                                        ...(counts.cancelled > 0 ? [{ id: 'CANCELLED', label: 'Cancelled', badge: counts.cancelled }] : []),
+                                    ]}
+                                />
                             </div>
 
-                            {/* Search Bar */}
-                            <div className="relative min-w-[240px]">
+                            {/* Search Bar (Search Expand) */}
+                            <div className="relative min-w-[210px] sm:focus-within:min-w-[290px] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
                                     type="text"
@@ -330,9 +290,9 @@ export default function Orders() {
                                     <button
                                         type="button"
                                         onClick={() => setSearchQuery('')}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer motion-press"
                                     >
-                                        <X size={13} />
+                                        <CrossfadeIcon iconKey="clear-ord"><X size={13} /></CrossfadeIcon>
                                     </button>
                                 )}
                             </div>

@@ -24,6 +24,7 @@ import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { LOGOUT_MUTATION } from '@/lib/graphql/auth'
 import GstinModal from './GstinModal'
 import toast from 'react-hot-toast'
+import { OriginAwareMenu, ToggleSquash } from '@/components/motion'
 
 export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdate, sidebar }) {
     const router = useRouter()
@@ -102,23 +103,19 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                         </span>
 
                         {profile && (
-                            <button
-                                type="button"
-                                onClick={onToggleActive}
-                                className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                                    profile.isActive
-                                        ? 'bg-emerald-100/70 text-emerald-800 hover:bg-emerald-100'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                }`}
-                                title="Click to toggle carrier online/offline dispatch state"
-                            >
-                                <span
-                                    className={`size-1.5 rounded-full ${
-                                        profile.isActive ? 'bg-emerald-600 animate-pulse' : 'bg-slate-400'
-                                    }`}
+                            <div className="hidden lg:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200/80">
+                                <ToggleSquash
+                                    size="sm"
+                                    checked={Boolean(profile.isActive)}
+                                    onChange={onToggleActive}
+                                    activeColor="bg-emerald-500"
+                                    inactiveColor="bg-slate-300"
+                                    ariaLabel="Toggle carrier online status"
                                 />
-                                {profile.isActive ? 'Online & Dispatching' : 'Paused (Offline)'}
-                            </button>
+                                <span className={`text-[11px] font-bold ${profile.isActive ? 'text-emerald-700' : 'text-slate-500'}`}>
+                                    {profile.isActive ? 'Online & Dispatching' : 'Paused (Offline)'}
+                                </span>
+                            </div>
                         )}
                     </div>
                 </div>
@@ -188,8 +185,12 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                         </button>
 
                         {/* Profile Dropdown Menu */}
-                        {dropdownOpen && (
-                            <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                        <OriginAwareMenu
+                            open={dropdownOpen}
+                            onClose={() => setDropdownOpen(false)}
+                            origin="top-right"
+                            className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
+                        >
                                 {/* Carrier Profile Header */}
                                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
                                     <div className="flex items-center gap-3">
@@ -308,8 +309,7 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                                         <span>Sign Out</span>
                                     </button>
                                 </div>
-                            </div>
-                        )}
+                        </OriginAwareMenu>
                     </div>
 
                     {/* Standalone Logout Button */}

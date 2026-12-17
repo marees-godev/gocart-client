@@ -27,6 +27,7 @@ import { useStore } from '@/components/store/StoreLayout'
 import { graphqlRequest } from '@/lib/apiClient'
 import { validatePhoneNumber } from '@/lib/phoneValidation'
 import PhoneValidationHint from '@/components/PhoneValidationHint'
+import { ToggleSquash, ExpandableSurface } from '@/components/motion'
 import {
     UPDATE_STORE_MUTATION,
     PUBLISH_STORE_MUTATION,
@@ -692,23 +693,17 @@ export default function MerchantStoreSettings() {
                                     When enabled, your products will remain visible to customers, but checkout will be paused with a friendly notification message.
                                 </p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setStoreData((prev) => ({ ...prev, isVacationMode: !prev.isVacationMode }))}
-                                className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                    storeData.isVacationMode ? 'bg-amber-500' : 'bg-slate-300'
-                                }`}
-                            >
-                                <div
-                                    className={`bg-white w-4 h-4 rounded-full shadow transform transition-transform ${
-                                        storeData.isVacationMode ? 'translate-x-6' : 'translate-x-0'
-                                    }`}
-                                />
-                            </button>
+                            <ToggleSquash
+                                checked={Boolean(storeData.isVacationMode)}
+                                onChange={(val) => setStoreData((prev) => ({ ...prev, isVacationMode: val }))}
+                                activeColor="bg-amber-500"
+                                inactiveColor="bg-slate-300"
+                                ariaLabel="Vacation / Maintenance Mode"
+                            />
                         </div>
 
-                        {storeData.isVacationMode && (
-                            <div>
+                        <ExpandableSurface open={Boolean(storeData.isVacationMode)}>
+                            <div className="pt-1">
                                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Vacation Banner Message
                                 </label>
@@ -720,7 +715,7 @@ export default function MerchantStoreSettings() {
                                     className="w-full px-4 py-2.5 rounded-xl border border-amber-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none text-slate-800 text-sm bg-amber-50/20 resize-none"
                                 />
                             </div>
-                        )}
+                        </ExpandableSurface>
 
                         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                             {(storeInfo?.approvalStatus === 'REJECTED' || storeInfo?.approvalStatus === 'SUSPENDED') && (

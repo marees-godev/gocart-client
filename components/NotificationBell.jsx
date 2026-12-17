@@ -12,6 +12,7 @@ import {
     MARK_ALL_NOTIFICATIONS_READ_MUTATION
 } from '@/lib/graphql/notification'
 import toast from 'react-hot-toast'
+import { OriginAwareMenu, SkeletonHandoff, CrossfadeIcon, PulseConfirm, usePulseConfirm } from './motion'
 
 export default function NotificationBell() {
     const { isAuthenticated } = useSelector((state) => state.auth)
@@ -20,6 +21,7 @@ export default function NotificationBell() {
     const [notifications, setNotifications] = useState([])
     const [loading, setLoading] = useState(false)
     const dropdownRef = useRef(null)
+    const { pulsing, trigger: triggerPulse } = usePulseConfirm()
 
     const fetchUnreadCount = async () => {
         if (!isAuthenticated) return
@@ -98,6 +100,7 @@ export default function NotificationBell() {
             if (res?.markAllNotificationsAsRead?.success) {
                 setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
                 setUnreadCount(0)
+                triggerPulse()
                 toast.success('All notifications marked as read')
             } else {
                 toast.error('Failed to mark all as read')
@@ -109,39 +112,49 @@ export default function NotificationBell() {
 
     return (
         <div className="relative" ref={dropdownRef}>
-            <button
-                type="button"
-                onClick={handleToggle}
-                className="relative p-1.5 rounded-full text-slate-600 hover:text-green-600 hover:bg-slate-100 transition cursor-pointer"
-                title="Notifications"
-            >
-                <Bell size={19} />
-                {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 text-[9px] text-white bg-rose-600 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-bold">
-                        {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                )}
-            </button>
-
-            {open && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden">
-                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800">
-                            Notifications {unreadCount > 0 && `(${unreadCount} unread)`}
+            <PulseConfirm active={pulsing}>
+                <button
+                    type="button"
+                    onClick={handleToggle}
+                    className="relative min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 rounded-full text-slate-600 hover:text-green-600 hover:bg-slate-100 motion-press cursor-pointer"
+                    title="Notifications"
+                >
+                    <CrossfadeIcon iconKey={open ? 'open' : 'closed'}>
+                        <Bell size={19} />
+                    </CrossfadeIcon>
+                    {unreadCount > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 text-[9px] text-white bg-rose-600 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-bold">
+                            {unreadCount > 99 ? '99+' : unreadCount}
                         </span>
-                        {unreadCount > 0 && (
-                            <button
-                                type="button"
-                                onClick={handleMarkAllRead}
-                                className="text-[11px] font-semibold text-green-700 hover:underline flex items-center gap-1 cursor-pointer"
-                            >
-                                <CheckCheck size={13} /> Mark all read
-                            </button>
-                        )}
-                    </div>
+                    )}
+                </button>
+            </PulseConfirm>
 
-                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                        {loading ? (
+            <OriginAwareMenu
+                open={open}
+                onClose={() => setOpen(false)}
+                origin="top-right"
+                className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden"
+            >
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800">
+                        Notifications {unreadCount > 0 && `(${unreadCount} unread)`}
+                    </span>
+                    {unreadCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleMarkAllRead}
+                            className="text-[11px] font-semibold text-green-700 hover:underline flex items-center gap-1 cursor-pointer motion-press"
+                        >
+                            <CheckCheck size={13} /> Mark all read
+                        </button>
+                    )}
+                </div>
+
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    <SkeletonHandoff
+                        loading={loading}
+                        skeleton={
                             <div className="p-4 space-y-3">
                                 <p className="text-[11px] font-medium text-emerald-700">Checking latest alerts...</p>
                                 {[0, 1, 2].map((i) => (
@@ -151,7 +164,9 @@ export default function NotificationBell() {
                                     </div>
                                 ))}
                             </div>
-                        ) : notifications.length === 0 ? (
+                        }
+                    >
+                        {notifications.length === 0 ? (
                             <div className="py-8 text-center text-xs text-slate-400">
                                 No notifications yet.
                             </div>
@@ -184,7 +199,8 @@ export default function NotificationBell() {
                                 </div>
                             ))
                         )}
-                    </div>
+                    </SkeletonHandoff>
+                </div>
 
                     <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-center">
                         <Link
@@ -195,8 +211,7 @@ export default function NotificationBell() {
                             View all notifications &amp; push settings <ExternalLink size={12} />
                         </Link>
                     </div>
-                </div>
-            )}
+            </OriginAwareMenu>
         </div>
     )
 }

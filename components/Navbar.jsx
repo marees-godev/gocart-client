@@ -24,6 +24,7 @@ import { useCurrency } from "@/lib/features/currency/useCurrency";
 import CurrencySelector from "./CurrencySelector";
 import NotificationBell from "./NotificationBell";
 import { promptLoginModal } from "./AuthModalContext";
+import { CrossfadeIcon, MagneticButton, OriginAwareMenu, TapPillGlide } from "./motion";
 
 const SEARCH_CACHE_TTL_MS = 45 * 1000
 const SEARCH_LISTBOX_ID = "navbar-search-listbox"
@@ -53,6 +54,7 @@ const Navbar = () => {
     const [searchingRemote, setSearchingRemote] = useState(false)
     const [recentSearches, setRecentSearches] = useState([])
     const [activeIndex, setActiveIndex] = useState(-1)
+    const [searchFocused, setSearchFocused] = useState(false)
     const searchContainerRef = useRef(null)
     const searchCacheRef = useRef(new Map())
     const latestRequestIdRef = useRef(0)
@@ -278,14 +280,29 @@ const Navbar = () => {
                         <span className="text-green-600">go</span>cart<span className="text-green-600 text-4xl sm:text-5xl">.</span>
                     </Link>
 
-                    {/* Desktop Search Bar with Autofill Suggestions (hidden on /shop which has its own search bar) */}
+                    {/* Desktop Search Bar with Search Expand + Origin-Aware Suggestions */}
                     {!isShopPage && (
-                    <div ref={searchContainerRef} className="hidden md:block flex-1 max-w-lg mx-4 relative">
+                    <div
+                        ref={searchContainerRef}
+                        className={`hidden md:block flex-1 mx-4 relative transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            searchFocused || showSuggestions ? 'max-w-xl' : 'max-w-md'
+                        }`}
+                    >
                         <form
                             onSubmit={handleSearch}
-                            className="flex items-center w-full bg-slate-50/90 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xs transition-all duration-200"
+                            className={`flex items-center w-full border rounded-full pl-4 pr-1.5 py-1.5 transition-all duration-200 ${
+                                searchFocused || showSuggestions
+                                    ? 'bg-white border-emerald-500 ring-4 ring-emerald-500/12 shadow-md'
+                                    : 'bg-slate-50/90 hover:bg-white border-slate-200 shadow-2xs'
+                            }`}
                         >
-                            <Search size={16} className="text-slate-400 shrink-0 mr-2.5" />
+                            <CrossfadeIcon iconKey={searchingRemote ? 'spin' : 'search'} className="mr-2.5 shrink-0">
+                                {searchingRemote ? (
+                                    <Loader2 size={16} className="animate-spin text-emerald-600" />
+                                ) : (
+                                    <Search size={16} className={`transition-colors ${searchFocused ? 'text-emerald-600' : 'text-slate-400'}`} />
+                                )}
+                            </CrossfadeIcon>
                             <input
                                 type="text"
                                 role="combobox"
@@ -300,6 +317,7 @@ const Navbar = () => {
                                 }
                                 value={searchTerm}
                                 onFocus={() => {
+                                    setSearchFocused(true)
                                     if (!searchTerm.trim() && recentSearches.length === 0) {
                                         fetchRecentSearches({
                                             isAuthenticated,
@@ -316,6 +334,7 @@ const Navbar = () => {
                                         setShowSuggestions(true)
                                     }
                                 }}
+                                onBlur={() => setSearchFocused(false)}
                                 onChange={(e) => {
                                     const val = e.target.value
                                     setSearchTerm(val)
@@ -326,9 +345,6 @@ const Navbar = () => {
                                 placeholder="Search gadgets, audio, watches, brands..."
                                 className="w-full bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
                             />
-                            {searchingRemote && (
-                                <Loader2 size={14} className="animate-spin text-emerald-600 mr-1.5 shrink-0" />
-                            )}
                             {searchTerm && (
                                 <button
                                     type="button"
@@ -339,24 +355,28 @@ const Navbar = () => {
                                         setShowSuggestions(false)
                                         setActiveIndex(-1)
                                     }}
-                                    className="p-1 text-slate-400 hover:text-slate-600 rounded-full transition cursor-pointer mr-1"
+                                    className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full motion-press cursor-pointer mr-1"
                                     title="Clear search"
                                 >
-                                    <X size={14} />
+                                    <CrossfadeIcon iconKey="clear">
+                                        <X size={14} />
+                                    </CrossfadeIcon>
                                 </button>
                             )}
-                            <button
+                            <MagneticButton
                                 type="submit"
-                                className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-semibold transition cursor-pointer shrink-0 shadow-2xs"
+                                className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0 shadow-2xs"
                             >
                                 Search
-                            </button>
+                            </MagneticButton>
                         </form>
 
-                        {showSuggestions && !searchTerm.trim() && recentSearches.length > 0 && (
-                            <div
-                                className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 z-50 overflow-hidden"
-                            >
+                        <OriginAwareMenu
+                            open={Boolean(showSuggestions && !searchTerm.trim() && recentSearches.length > 0)}
+                            onClose={() => setShowSuggestions(false)}
+                            origin="top"
+                            className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 z-50 overflow-hidden"
+                        >
                                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-100">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                         <Clock size={12} /> Recent Searches
@@ -399,15 +419,18 @@ const Navbar = () => {
                                         </div>
                                     ))}
                                 </div>
-                            </div>
-                        )}
+                        </OriginAwareMenu>
 
-                        {showSuggestions && searchTerm.trim() && (
+                        <OriginAwareMenu
+                            open={Boolean(showSuggestions && searchTerm.trim())}
+                            onClose={() => setShowSuggestions(false)}
+                            origin="top"
+                            className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 z-50 overflow-hidden"
+                        >
                             <div
                                 id={SEARCH_LISTBOX_ID}
                                 role="listbox"
                                 aria-label="Product search suggestions"
-                                className="absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-200/90 z-50 overflow-hidden"
                             >
                                 {searchingRemote && suggestions.length === 0 ? (
                                     <div className="px-4 py-5 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
@@ -472,54 +495,68 @@ const Navbar = () => {
                                     </div>
                                 )}
                             </div>
-                        )}
+                        </OriginAwareMenu>
                     </div>
                     )}
 
-                    {/* Mobile Navigation Icons */}
-                    <div className="flex sm:hidden items-center gap-3.5 text-slate-600">
+                    {/* Mobile Navigation Icons (Fitts's Law: >=40px tap targets) */}
+                    <div className="flex sm:hidden items-center gap-1.5 text-slate-600">
                         <NotificationBell />
-                        <Link href="/orders" className="p-1 hover:text-green-600 transition" title="My Orders">
+                        <Link href="/orders" className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full hover:bg-slate-100 hover:text-green-600 motion-press" title="My Orders">
                             <Package size={20} />
                         </Link>
-                        <Link href="/cart" className="relative p-1 hover:text-green-600 transition" title="Cart">
+                        <Link href="/cart" className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full hover:bg-slate-100 hover:text-green-600 motion-press" title="Cart">
                             <ShoppingCart size={20} />
                             {cartCount > 0 && (
-                                <span className="absolute -top-1 -right-1 text-[9px] text-white bg-green-600 size-4 rounded-full flex items-center justify-center font-bold">
+                                <span className="absolute top-1 right-1 text-[9px] text-white bg-green-600 size-4 rounded-full flex items-center justify-center font-bold motion-pulse-confirm">
                                     {cartCount}
                                 </span>
                             )}
                         </Link>
                         {isAuthenticated ? (
-                            <Link href="/profile" className="p-1 hover:text-green-600 transition" title="My Profile">
+                            <Link href="/profile" className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full hover:bg-slate-100 hover:text-green-600 motion-press" title="My Profile">
                                 <UserIcon size={20} />
                             </Link>
                         ) : (
-                            <button
+                            <MagneticButton
                                 type="button"
                                 onClick={() => promptLoginModal('Sign in to your account')}
-                                className="px-3.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded-full text-xs font-semibold"
+                                className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-full text-xs font-semibold"
                             >
                                 Login
-                            </button>
+                            </MagneticButton>
                         )}
                     </div>
 
-                    <div className="hidden sm:flex items-center gap-4 lg:gap-6 text-slate-600">
-                        <Link href="/" className="hover:text-green-600 transition">Home</Link>
-                        <Link href="/shop" className="hover:text-green-600 transition">Shop</Link>
-                        <Link href="/orders" className="flex items-center gap-1.5 hover:text-green-600 transition">
-                            <Package size={17} /> Orders
-                        </Link>
-                        <Link href="/cart" className="relative flex items-center gap-1.5 hover:text-green-600 transition">
-                            <ShoppingCart size={18} />
-                            Cart
-                            {cartCount > 0 && (
-                                <span className="absolute -top-1.5 -right-2 text-[9px] text-white bg-green-600 size-4 rounded-full flex items-center justify-center font-bold">
-                                    {cartCount}
-                                </span>
-                            )}
-                        </Link>
+                    <div className="hidden sm:flex items-center gap-3 lg:gap-5 text-slate-600">
+                        <TapPillGlide
+                            activeId={
+                                pathname === '/' ? 'home' :
+                                pathname.startsWith('/shop') ? 'shop' :
+                                pathname.startsWith('/orders') ? 'orders' :
+                                pathname.startsWith('/cart') ? 'cart' : ''
+                            }
+                            onChange={(id) => {
+                                const routes = { home: '/', shop: '/shop', orders: '/orders', cart: '/cart' }
+                                if (routes[id]) router.push(routes[id])
+                            }}
+                            className="bg-slate-100/80 p-1 rounded-full border border-slate-200/60"
+                            pillClassName="bg-white shadow-xs border border-slate-200/60"
+                            activeTextClass="text-emerald-700 font-semibold"
+                            inactiveTextClass="text-slate-600 hover:text-slate-900 font-medium"
+                            itemClassName="px-3 py-1.5 text-xs rounded-full cursor-pointer"
+                            items={[
+                                { id: 'home', label: 'Home' },
+                                { id: 'shop', label: 'Shop' },
+                                { id: 'orders', label: 'Orders', icon: <Package size={14} /> },
+                                {
+                                    id: 'cart',
+                                    label: 'Cart',
+                                    icon: <ShoppingCart size={14} />,
+                                    badge: cartCount > 0 ? cartCount : null,
+                                },
+                            ]}
+                        />
 
                         {isAuthenticated && user?.role === 'MERCHANT' && (
                             <Link
@@ -577,13 +614,13 @@ const Navbar = () => {
                                 </button>
                             </div>
                         ) : (
-                            <button 
+                            <MagneticButton 
                                 type="button"
                                 onClick={() => promptLoginModal('Sign in to your account')}
-                                className="px-8 py-2 bg-indigo-500 hover:bg-indigo-600 transition text-white rounded-full font-medium text-sm cursor-pointer shadow-xs active:scale-95"
+                                className="px-7 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-full font-medium text-sm cursor-pointer shadow-xs"
                             >
                                 Login
-                            </button>
+                            </MagneticButton>
                         )}
                     </div>
                 </div>

@@ -76,6 +76,7 @@ import { GET_PRODUCT_RATINGS_QUERY } from "@/lib/graphql/rating"
 import { GET_USER_QUERY } from "@/lib/graphql/user"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { useSelector } from "react-redux"
+import { VelocityTiltCard, StageFocusGroup, SkeletonHandoff } from "@/components/motion"
 
 export default function Dashboard() {
     const { formatPrice } = useCurrency()
@@ -582,22 +583,44 @@ export default function Dashboard() {
                 </div>
             )}
 
-            {/* Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {dashboardCardsData.map((card, index) => (
-                    <div key={index} className={`relative overflow-hidden flex items-center justify-between border border-slate-200/80 bg-gradient-to-br ${card.cardBg} p-5 rounded-2xl shadow-xs hover:shadow-md transition-all`}>
-                        <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${card.topBar}`} />
-                        <div className="flex flex-col gap-1 pt-0.5">
-                            <p className="text-xs font-semibold text-slate-500">{card.title}</p>
-                            <b className="text-2xl font-extrabold text-slate-900 tracking-tight">{card.value}</b>
-                            <span className="text-[11px] text-slate-500 font-medium">{card.sub}</span>
-                        </div>
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
-                            <card.icon size={22} />
-                        </div>
+            {/* Metrics Grid (with Partial Skeleton Loading) */}
+            <SkeletonHandoff
+                loading={loading}
+                skeleton={
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="relative overflow-hidden flex items-center justify-between border border-slate-200/80 bg-white p-5 rounded-2xl shadow-xs">
+                                <div className="absolute top-0 left-0 right-0 h-1 bg-slate-200" />
+                                <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-slate-100/80 to-transparent pointer-events-none" />
+                                <div className="flex flex-col gap-2 pt-0.5 flex-1">
+                                    <div className="h-3 w-24 rounded bg-slate-100 animate-pulse" />
+                                    <div className="h-7 w-28 rounded-lg bg-slate-200/90 animate-pulse" />
+                                    <div className="h-2.5 w-32 rounded bg-slate-100 animate-pulse" />
+                                </div>
+                                <div className="w-12 h-12 rounded-2xl bg-slate-200/80 animate-pulse shrink-0" />
+                            </div>
+                        ))}
                     </div>
-                ))}
-            </div>
+                }
+            >
+                <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {dashboardCardsData.map((card, index) => (
+                        <VelocityTiltCard key={index} maxTilt={5} className="motion-stage-item">
+                            <div className={`relative overflow-hidden flex items-center justify-between border border-slate-200/80 bg-gradient-to-br ${card.cardBg} p-5 rounded-2xl shadow-xs hover:shadow-md transition-all h-full`}>
+                                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${card.topBar}`} />
+                                <div className="flex flex-col gap-1 pt-0.5">
+                                    <p className="text-xs font-semibold text-slate-500">{card.title}</p>
+                                    <b className="text-2xl font-extrabold text-slate-900 tracking-tight">{card.value}</b>
+                                    <span className="text-[11px] text-slate-500 font-medium">{card.sub}</span>
+                                </div>
+                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
+                                    <card.icon size={22} />
+                                </div>
+                            </div>
+                        </VelocityTiltCard>
+                    ))}
+                </StageFocusGroup>
+            </SkeletonHandoff>
 
             {/* Store Banner & Quick Actions */}
             <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 sm:p-7 shadow-lg border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">

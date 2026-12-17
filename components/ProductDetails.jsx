@@ -2,7 +2,7 @@
 
 import { addToCart } from "@/lib/features/cart/cartSlice"
 import { enqueueCartSync } from "@/lib/features/cart/cartSync"
-import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, ShieldCheck, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2, Flag, ShoppingBag, Zap } from "lucide-react"
+import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, ShieldCheck, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2, Flag, ShoppingBag, Zap, ChevronLeft, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useEffect, useRef } from "react"
 import Image from "next/image"
@@ -14,6 +14,7 @@ import { promptLoginModal } from "./AuthModalContext"
 import { triggerCartPopup } from "./CartAddedPopup"
 import { useDispatch, useSelector } from "react-redux"
 import toast from "react-hot-toast"
+import { PulseConfirm, usePulseConfirm, CrossfadeIcon, MagneticButton, ButtonToProgress, ConfettiBurst } from "./motion"
 import { assets } from "@/assets/assets"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -175,6 +176,12 @@ const ProductDetails = ({ product }) => {
     const [showExchangeModal, setShowExchangeModal] = useState(false)
     const [lockedQuote, setLockedQuote] = useState(null)
     const [showReportModal, setShowReportModal] = useState(false)
+    const [buyingNow, setBuyingNow] = useState(false)
+    const [addedCelebrate, setAddedCelebrate] = useState(false)
+    const [imgDragOffset, setImgDragOffset] = useState(0)
+    const [imgDragging, setImgDragging] = useState(false)
+    const imgDragRef = useRef({ active: false, startX: 0, startTime: 0 })
+    const { pulsing: cartPulsing, trigger: triggerCartPulse } = usePulseConfirm()
 
     const handleCheckPincode = async (e) => {
         e?.preventDefault()
@@ -297,7 +304,45 @@ const ProductDetails = ({ product }) => {
                     </div>
                 )}
 
-                <div className="relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/90 rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs overflow-hidden">
+                <div
+                    onPointerDown={(e) => {
+                        if (images.length <= 1 || e.button !== 0 || e.target.closest('button')) return
+                        imgDragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
+                        setImgDragging(true)
+                        setImgDragOffset(0)
+                    }}
+                    onPointerMove={(e) => {
+                        if (!imgDragRef.current.active) return
+                        setImgDragOffset(Math.max(-160, Math.min(160, e.clientX - imgDragRef.current.startX)))
+                    }}
+                    onPointerUp={() => {
+                        if (!imgDragRef.current.active) return
+                        const elapsed = Math.max(1, performance.now() - imgDragRef.current.startTime)
+                        const threshold = Math.abs(imgDragOffset) / elapsed > 0.35 ? 24 : 50
+                        if (imgDragOffset < -threshold) {
+                            const nextIdx = (activeImageIndex + 1) % images.length
+                            setMainImage(images[nextIdx])
+                            setMainLoaded(false)
+                        } else if (imgDragOffset > threshold) {
+                            const prevIdx = (activeImageIndex - 1 + images.length) % images.length
+                            setMainImage(images[prevIdx])
+                            setMainLoaded(false)
+                        }
+                        imgDragRef.current.active = false
+                        setImgDragging(false)
+                        setImgDragOffset(0)
+                    }}
+                    onPointerLeave={() => {
+                        if (imgDragRef.current.active) {
+                            imgDragRef.current.active = false
+                            setImgDragging(false)
+                            setImgDragOffset(0)
+                        }
+                    }}
+                    className={`relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/90 rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs overflow-hidden select-none ${
+                        images.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                    }`}
+                >
                     {/* Ambient studio backdrop */}
                     <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(241,245,249,0.6)_100%)] pointer-events-none" />
 
@@ -308,9 +353,35 @@ const ProductDetails = ({ product }) => {
                     )}
 
                     {images.length > 1 && (
-                        <span className="absolute bottom-4 right-4 z-20 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-slate-600 border border-slate-200/80 shadow-2xs">
-                            {activeImageIndex + 1} / {images.length}
-                        </span>
+                        <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Previous image"
+                                onClick={() => {
+                                    const prevIdx = (activeImageIndex - 1 + images.length) % images.length
+                                    setMainImage(images[prevIdx])
+                                    setMainLoaded(false)
+                                }}
+                                className="size-8 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200/80 shadow-xs flex items-center justify-center motion-press cursor-pointer"
+                            >
+                                <ChevronLeft size={15} />
+                            </button>
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-slate-600 border border-slate-200/80 shadow-2xs">
+                                {activeImageIndex + 1} / {images.length}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label="Next image"
+                                onClick={() => {
+                                    const nextIdx = (activeImageIndex + 1) % images.length
+                                    setMainImage(images[nextIdx])
+                                    setMainLoaded(false)
+                                }}
+                                className="size-8 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200/80 shadow-xs flex items-center justify-center motion-press cursor-pointer"
+                            >
+                                <ChevronRight size={15} />
+                            </button>
+                        </div>
                     )}
 
                     {/* Background shimmer shown while main image loads */}
@@ -329,8 +400,13 @@ const ProductDetails = ({ product }) => {
                         height={440}
                         unoptimized
                         priority
+                        draggable={false}
                         onLoad={() => setMainLoaded(true)}
                         onError={() => setMainLoaded(true)}
+                        style={{
+                            transform: imgDragOffset ? `translate3d(${imgDragOffset * 0.45}px, 0, 0)` : undefined,
+                            transition: imgDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
                         className="relative z-10 object-contain max-h-[340px] sm:max-h-[410px] w-auto mix-blend-multiply drop-shadow-xl hover:scale-105 transition-transform duration-300 ease-out"
                     />
                 </div>
@@ -479,32 +555,50 @@ const ProductDetails = ({ product }) => {
                         </button>
                     ) : (
                         <>
-                            <button
-                                type="button"
-                                disabled={isOutOfStock}
-                                onClick={() => {
-                                    if (isOutOfStock) return
-                                    !isCurrentInCart ? addToCartHandler() : router.push('/cart')
-                                }}
-                                className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl transition shadow-sm ${
-                                    isOutOfStock
-                                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                                        : 'bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] cursor-pointer'
-                                }`}
-                            >
-                                <ShoppingBag size={16} />
-                                <span>{isOutOfStock ? 'Out of Stock' : !isCurrentInCart ? 'Add to Cart' : 'View in Cart'}</span>
-                            </button>
+                            <PulseConfirm active={cartPulsing} className="relative flex-1 min-w-[160px]">
+                                <ConfettiBurst active={addedCelebrate} />
+                                <MagneticButton
+                                    type="button"
+                                    disabled={isOutOfStock}
+                                    onClick={() => {
+                                        if (isOutOfStock) return
+                                        if (!isCurrentInCart) {
+                                            triggerCartPulse()
+                                            setAddedCelebrate(true)
+                                            setTimeout(() => setAddedCelebrate(false), 750)
+                                            addToCartHandler()
+                                        } else {
+                                            router.push('/cart')
+                                        }
+                                    }}
+                                    className={`w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl shadow-sm ${
+                                        isOutOfStock
+                                            ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                            : 'bg-slate-900 text-white hover:bg-slate-800 cursor-pointer'
+                                    }`}
+                                >
+                                    <CrossfadeIcon iconKey={isCurrentInCart ? 'in-cart' : 'add'}>
+                                        <ShoppingBag size={16} />
+                                    </CrossfadeIcon>
+                                    <span>{isOutOfStock ? 'Out of Stock' : !isCurrentInCart ? 'Add to Cart' : 'View in Cart'}</span>
+                                </MagneticButton>
+                            </PulseConfirm>
 
                             {!isOutOfStock && (
-                                <button
+                                <ButtonToProgress
                                     type="button"
-                                    onClick={handleBuyNow}
-                                    className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition active:scale-[0.99] cursor-pointer"
+                                    loading={buyingNow}
+                                    loadingLabel="Heading to Checkout..."
+                                    onClick={() => {
+                                        if (buyingNow) return
+                                        setBuyingNow(true)
+                                        setTimeout(() => handleBuyNow(), 180)
+                                    }}
+                                    className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-bold rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-md shadow-emerald-600/25 cursor-pointer"
                                 >
-                                    <Zap size={16} />
+                                    <Zap size={16} className="fill-current" />
                                     <span>Buy Now</span>
-                                </button>
+                                </ButtonToProgress>
                             )}
                         </>
                     )}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { categories as defaultCategories } from "@/assets/assets"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -9,6 +9,9 @@ import { GET_CATEGORIES_QUERY } from "@/lib/graphql/product"
 const CategoriesMarquee = () => {
     const router = useRouter()
     const [categoriesList, setCategoriesList] = useState(defaultCategories.map(name => ({ name })))
+    const [dragOffset, setDragOffset] = useState(0)
+    const [isDragging, setIsDragging] = useState(false)
+    const dragRef = useRef({ active: false, startX: 0, baseOffset: 0, moved: false })
 
     useEffect(() => {
         let isMounted = true
@@ -57,6 +60,26 @@ const CategoriesMarquee = () => {
     // Duplicate list items to create a seamless infinite marquee scroll
     const marqueeItems = [...categoriesList, ...categoriesList, ...categoriesList, ...categoriesList]
 
+    const handlePointerDown = (e) => {
+        if (e.button !== undefined && e.button !== 0) return
+        dragRef.current = { active: true, startX: e.clientX, baseOffset: dragOffset, moved: false }
+        setIsDragging(true)
+    }
+
+    const handlePointerMove = (e) => {
+        if (!dragRef.current.active) return
+        const dx = e.clientX - dragRef.current.startX
+        if (Math.abs(dx) > 5) dragRef.current.moved = true
+        setDragOffset(Math.max(-320, Math.min(320, dragRef.current.baseOffset + dx)))
+    }
+
+    const handlePointerEnd = () => {
+        if (!dragRef.current.active) return
+        dragRef.current.active = false
+        setIsDragging(false)
+        setDragOffset(0)
+    }
+
     return (
         <div className="w-full select-none my-8 sm:my-10">
             <div className="flex items-center justify-between mb-3">
@@ -70,18 +93,34 @@ const CategoriesMarquee = () => {
                 </button>
             </div>
 
-            <div className="relative overflow-hidden group">
+            <div
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerEnd}
+                onPointerLeave={handlePointerEnd}
+                onPointerCancel={handlePointerEnd}
+                className="relative overflow-hidden group cursor-grab active:cursor-grabbing"
+            >
                 {/* Left fade gradient mask */}
                 <div className="absolute left-0 top-0 bottom-0 w-12 z-10 pointer-events-none bg-gradient-to-r from-white to-transparent" />
 
-                <div className="flex min-w-[200%] animate-[marqueeScroll_10s_linear_infinite] sm:animate-[marqueeScroll_40s_linear_infinite] group-hover:[animation-play-state:paused] gap-3 py-1">
+                <div
+                    className="flex min-w-[200%] animate-[marqueeScroll_10s_linear_infinite] sm:animate-[marqueeScroll_40s_linear_infinite] group-hover:[animation-play-state:paused] gap-3 py-1"
+                    style={{
+                        transform: dragOffset ? `translate3d(${dragOffset}px, 0, 0)` : undefined,
+                        transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                >
                     {marqueeItems.map((item, index) => {
                         const itemName = typeof item === 'string' ? item : item.name
                         return (
                             <button
                                 key={index}
                                 type="button"
-                                onClick={() => handleCategoryClick(item)}
+                                onClick={() => {
+                                    if (dragRef.current.moved) return
+                                    handleCategoryClick(item)
+                                }}
                                 className="px-5 py-2.5 bg-slate-50 hover:bg-slate-900 border border-slate-200/80 hover:border-slate-900 rounded-2xl text-slate-700 hover:text-white text-xs sm:text-sm active:scale-95 transition-all duration-300 cursor-pointer shrink-0 font-semibold shadow-2xs hover:shadow-md flex items-center gap-2"
                                 title={`Browse ${itemName} products`}
                             >

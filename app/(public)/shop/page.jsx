@@ -6,7 +6,7 @@ import DynamicLoader from "@/components/DynamicLoader"
 import PromoCarouselBanner from "@/components/PromoCarouselBanner"
 import CustomSelect from "@/components/CustomSelect"
 import { assets, categories as defaultCategories } from "@/assets/assets"
-import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check } from "lucide-react"
+import { MoveLeftIcon, X, Filter, Tag, Search, Star, SlidersHorizontal, Check, ChevronDown, Sparkles } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSelector } from "react-redux"
 import { graphqlRequest } from "@/lib/apiClient"
@@ -15,6 +15,7 @@ import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { normalizeSearchQuery, recordRecentSearch } from "@/lib/recentSearches"
+import { SkeletonHandoff, StageFocusGroup, MagneticButton, CrossfadeIcon, ToggleSquash, RevealMask, ExpandableSurface, TapPillGlide } from "@/components/motion"
 
 // Keyword matching helper for related products (e.g. Headphones matches Earbuds & Headsets)
 function isProductRelatedToCategory(product, categoryName) {
@@ -93,6 +94,27 @@ function ShopContent() {
     const [brandFilter, setBrandFilter] = useState('')
     const [searchFacets, setSearchFacets] = useState(null)
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+    const [openSections, setOpenSections] = useState({
+        category: true,
+        price: true,
+        rating: true,
+        discount: true,
+        availability: true,
+        brand: true,
+        store: false,
+    })
+    const toggleSection = (key) => setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }))
+
+    const maxCatalogPrice = useMemo(() => {
+        const prices = (reduxProducts || []).map((p) => Number(p?.price) || 0).filter((n) => n > 0)
+        const maxVal = prices.length > 0 ? Math.max(...prices) : 25000
+        return Math.max(5000, Math.ceil(maxVal / 500) * 500)
+    }, [reduxProducts])
+
+    const sliderMinVal = minPrice !== '' ? Math.max(0, Math.min(Number(minPrice) || 0, maxCatalogPrice)) : 0
+    const sliderMaxVal = maxPrice !== '' ? Math.min(maxCatalogPrice, Math.max(Number(maxPrice) || maxCatalogPrice, sliderMinVal)) : maxCatalogPrice
+    const sliderLeftPct = Math.round((sliderMinVal / maxCatalogPrice) * 100)
+    const sliderRightPct = Math.round((sliderMaxVal / maxCatalogPrice) * 100)
 
     useEffect(() => {
         setSearchInput(search)
@@ -386,252 +408,363 @@ function ShopContent() {
     const isLoading = fetchingFromBE || (reduxLoading && displayedProducts.length === 0)
 
     const filterSidebarContent = (
-        <div className="space-y-6 text-xs text-slate-700">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <SlidersHorizontal size={15} className="text-emerald-600" /> Filters
+        <div className="space-y-4 text-xs text-slate-700">
+            <div className="flex items-center justify-between border-b border-slate-200/80 pb-3.5">
+                <span className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <span className="size-7 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center">
+                        <SlidersHorizontal size={14} />
+                    </span>
+                    <span>Filters</span>
                 </span>
                 {hasActiveFilters && (
                     <button
                         type="button"
                         onClick={clearFilters}
-                        className="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                        className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-bold transition cursor-pointer motion-press"
                     >
-                        Clear all
+                        Reset all
                     </button>
                 )}
             </div>
 
             {/* 1. Categories */}
-            <div className="space-y-2 border-b border-slate-100 pb-5">
-                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Category</h3>
-                <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
-                    {categoryPills.map((pill) => {
-                        const isSelected = (!categoryParam && pill.name === 'All') ||
-                            (categoryParam && categoryParam.toLowerCase() === pill.name.toLowerCase())
-                        return (
-                            <button
-                                key={pill.name}
-                                type="button"
-                                onClick={() => handleSelectCategory(pill.name, pill.id)}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-lg transition flex items-center justify-between cursor-pointer ${
-                                    isSelected
-                                        ? 'bg-emerald-50 text-emerald-800 font-bold'
-                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                }`}
-                            >
-                                <span className="leading-snug">{pill.name}</span>
-                                {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
-                            </button>
-                        )
-                    })}
-                </div>
-            </div>
-
-            {/* 2. Price Range */}
-            <div className="space-y-2.5 border-b border-slate-100 pb-5">
-                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Price</h3>
-                <div className="space-y-1">
-                    {[
-                        { label: `Under ${formatPrice(500)}`, min: '', max: '500' },
-                        { label: `${formatPrice(500)} – ${formatPrice(1000)}`, min: '500', max: '1000' },
-                        { label: `${formatPrice(1000)} – ${formatPrice(5000)}`, min: '1000', max: '5000' },
-                        { label: `${formatPrice(5000)} – ${formatPrice(20000)}`, min: '5000', max: '20000' },
-                        { label: `Over ${formatPrice(20000)}`, min: '20000', max: '' },
-                    ].map((range) => {
-                        const active = minPrice === range.min && maxPrice === range.max
-                        return (
-                            <button
-                                key={range.label}
-                                type="button"
-                                onClick={() => {
-                                    if (active) {
-                                        setMinPrice(''); setMaxPrice(''); setPriceInputMin(''); setPriceInputMax('')
-                                    } else {
-                                        setMinPrice(range.min); setMaxPrice(range.max); setPriceInputMin(range.min); setPriceInputMax(range.max)
-                                    }
-                                }}
-                                className={`w-full text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                                }`}
-                            >
-                                {range.label}
-                            </button>
-                        )
-                    })}
-                </div>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault()
-                        setMinPrice(priceInputMin)
-                        setMaxPrice(priceInputMax)
-                    }}
-                    className="flex items-center gap-1.5 pt-1"
+            <div className="border-b border-slate-100 pb-4">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('category')}
+                    className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
                 >
-                    <input
-                        type="number"
-                        min="0"
-                        value={priceInputMin}
-                        onChange={(e) => setPriceInputMin(e.target.value)}
-                        placeholder="Min"
-                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-emerald-500 outline-none text-xs"
-                    />
-                    <span className="text-slate-400">–</span>
-                    <input
-                        type="number"
-                        min="0"
-                        value={priceInputMax}
-                        onChange={(e) => setPriceInputMax(e.target.value)}
-                        placeholder="Max"
-                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 focus:border-emerald-500 outline-none text-xs"
-                    />
-                    <button
-                        type="submit"
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer shrink-0"
-                    >
-                        Go
-                    </button>
-                </form>
-            </div>
-
-            {/* 3. Customer Rating */}
-            <div className="space-y-2 border-b border-slate-100 pb-5">
-                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Customer Review</h3>
-                <div className="space-y-1">
-                    {[4, 3, 2].map((stars) => {
-                        const active = minRating === stars
-                        return (
-                            <button
-                                key={stars}
-                                type="button"
-                                onClick={() => setMinRating(active ? 0 : stars)}
-                                className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 transition cursor-pointer ${
-                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                                }`}
-                            >
-                                <span className="flex items-center gap-0.5 text-amber-500">
-                                    {Array.from({ length: 5 }).map((_, idx) => (
-                                        <Star
-                                            key={idx}
-                                            size={12}
-                                            className={idx < stars ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}
-                                        />
-                                    ))}
-                                </span>
-                                <span>&amp; Up</span>
-                            </button>
-                        )
-                    })}
-                </div>
-            </div>
-
-            {/* 4. Discount */}
-            <div className="space-y-2 border-b border-slate-100 pb-5">
-                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Discount</h3>
-                <div className="space-y-1">
-                    {[10, 25, 50].map((disc) => {
-                        const active = minDiscount === disc
-                        return (
-                            <button
-                                key={disc}
-                                type="button"
-                                onClick={() => setMinDiscount(active ? 0 : disc)}
-                                className={`w-full text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                                    active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
-                                }`}
-                            >
-                                {disc}% Off or more
-                            </button>
-                        )
-                    })}
-                </div>
-            </div>
-
-            {/* 5. Availability & Exchange */}
-            <div className="space-y-2.5 border-b border-slate-100 pb-5">
-                <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Availability &amp; Offers</h3>
-                <div className="space-y-1.5">
-                    {[
-                        { value: '', label: 'All Items' },
-                        { value: 'IN_STOCK', label: 'In Stock Only' },
-                        { value: 'LOW_STOCK', label: 'Low Stock' },
-                    ].map((st) => (
-                        <label key={st.label} className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                            <input
-                                type="radio"
-                                name="availability"
-                                checked={statusParam === st.value}
-                                onChange={() => updateFilters({ status: st.value })}
-                                className="accent-emerald-600"
-                            />
-                            <span>{st.label}</span>
-                        </label>
-                    ))}
-                </div>
-                <label className="flex items-center gap-2 pt-1 cursor-pointer text-slate-700 font-medium">
-                    <input
-                        type="checkbox"
-                        checked={exchangeOnly}
-                        onChange={(e) => setExchangeOnly(e.target.checked)}
-                        className="accent-emerald-600 rounded"
-                    />
-                    <span>Exchange Eligible</span>
-                </label>
-            </div>
-
-            {/* 6. Brand Facets (from backend searchFacets) */}
-            {searchFacets?.brands?.length > 0 && (
-                <div className="space-y-2 border-b border-slate-100 pb-5">
-                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Brand</h3>
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                        {searchFacets.brands.map((b) => {
-                            const active = brandFilter === b.brand
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Category</h3>
+                    <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.category ? 'rotate-180 text-emerald-600' : ''}`} />
+                </button>
+                <ExpandableSurface open={openSections.category}>
+                    <div className="space-y-1 max-h-52 overflow-y-auto custom-scrollbar pr-1 pt-2">
+                        {categoryPills.map((pill) => {
+                            const isSelected = (!categoryParam && pill.name === 'All') ||
+                                (categoryParam && categoryParam.toLowerCase() === pill.name.toLowerCase())
                             return (
                                 <button
-                                    key={b.brand}
+                                    key={pill.name}
                                     type="button"
-                                    onClick={() => setBrandFilter(active ? '' : b.brand)}
-                                    className={`w-full flex items-center justify-between text-left px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                                        active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                    onClick={() => handleSelectCategory(pill.name, pill.id)}
+                                    className={`w-full text-left px-3 py-2 rounded-xl transition flex items-center justify-between cursor-pointer motion-press ${
+                                        isSelected
+                                            ? 'bg-gradient-to-r from-emerald-50 to-teal-50/70 text-emerald-900 font-bold border border-emerald-200/80 shadow-2xs'
+                                            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
                                     }`}
                                 >
-                                    <span className="leading-snug">{b.brand}</span>
-                                    <span className="text-[10px] text-slate-400">({b.count})</span>
+                                    <span className="leading-snug flex items-center gap-2">
+                                        <span className={`size-1.5 rounded-full ${isSelected ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                        {pill.name}
+                                    </span>
+                                    {isSelected && <Check size={13} className="text-emerald-600 shrink-0" />}
                                 </button>
                             )
                         })}
                     </div>
+                </ExpandableSurface>
+            </div>
+
+            {/* 2. Price Range (Dual-Thumb Slider + Quick Chips) */}
+            <div className="border-b border-slate-100 pb-4">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('price')}
+                    className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                >
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Price Range</h3>
+                    <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.price ? 'rotate-180 text-emerald-600' : ''}`} />
+                </button>
+                <ExpandableSurface open={openSections.price}>
+                    <div className="space-y-3.5 pt-3">
+                        {/* Live Price Readout Pills */}
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Min</span>
+                                <span className="font-extrabold text-slate-800 text-xs">{formatPrice(sliderMinVal)}</span>
+                            </div>
+                            <span className="text-slate-300 font-bold">–</span>
+                            <div className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Max</span>
+                                <span className="font-extrabold text-emerald-700 text-xs">{formatPrice(sliderMaxVal)}</span>
+                            </div>
+                        </div>
+
+                        {/* Dual-Thumb Range Slider */}
+                        <div className="relative h-6 flex items-center select-none px-1">
+                            <div className="w-full h-1.5 rounded-full bg-slate-200 relative overflow-hidden">
+                                <div
+                                    className="absolute top-0 bottom-0 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full"
+                                    style={{
+                                        left: `${sliderLeftPct}%`,
+                                        right: `${Math.max(0, 100 - sliderRightPct)}%`,
+                                    }}
+                                />
+                            </div>
+                            <input
+                                type="range"
+                                aria-label="Minimum price"
+                                min={0}
+                                max={maxCatalogPrice}
+                                step={Math.max(50, Math.round(maxCatalogPrice / 100))}
+                                value={sliderMinVal}
+                                onChange={(e) => {
+                                    const nextMin = Math.min(Number(e.target.value), sliderMaxVal - 100)
+                                    const valStr = nextMin <= 0 ? '' : String(Math.max(0, nextMin))
+                                    setMinPrice(valStr)
+                                    setPriceInputMin(valStr)
+                                }}
+                                className="price-range-input absolute inset-0 w-full h-full z-20"
+                            />
+                            <input
+                                type="range"
+                                aria-label="Maximum price"
+                                min={0}
+                                max={maxCatalogPrice}
+                                step={Math.max(50, Math.round(maxCatalogPrice / 100))}
+                                value={sliderMaxVal}
+                                onChange={(e) => {
+                                    const nextMax = Math.max(Number(e.target.value), sliderMinVal + 100)
+                                    const valStr = nextMax >= maxCatalogPrice ? '' : String(nextMax)
+                                    setMaxPrice(valStr)
+                                    setPriceInputMax(valStr)
+                                }}
+                                className="price-range-input absolute inset-0 w-full h-full z-20"
+                            />
+                        </div>
+
+                        {/* Quick Price Chips */}
+                        <div className="flex flex-wrap gap-1.5">
+                            {[
+                                { label: `< ${formatPrice(500)}`, min: '', max: '500' },
+                                { label: `${formatPrice(500)}–${formatPrice(2000)}`, min: '500', max: '2000' },
+                                { label: `${formatPrice(2000)}–${formatPrice(10000)}`, min: '2000', max: '10000' },
+                                { label: `${formatPrice(10000)}+`, min: '10000', max: '' },
+                            ].map((range) => {
+                                const active = minPrice === range.min && maxPrice === range.max
+                                return (
+                                    <button
+                                        key={range.label}
+                                        type="button"
+                                        onClick={() => {
+                                            if (active) {
+                                                setMinPrice(''); setMaxPrice(''); setPriceInputMin(''); setPriceInputMax('')
+                                            } else {
+                                                setMinPrice(range.min); setMaxPrice(range.max); setPriceInputMin(range.min); setPriceInputMax(range.max)
+                                            }
+                                        }}
+                                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer motion-press ${
+                                            active
+                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                                        }`}
+                                    >
+                                        {range.label}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
+                </ExpandableSurface>
+            </div>
+
+            {/* 3. Customer Rating */}
+            <div className="border-b border-slate-100 pb-4">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('rating')}
+                    className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                >
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Customer Review</h3>
+                    <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.rating ? 'rotate-180 text-emerald-600' : ''}`} />
+                </button>
+                <ExpandableSurface open={openSections.rating}>
+                    <div className="space-y-1.5 pt-2.5">
+                        {[4, 3, 2].map((stars) => {
+                            const active = minRating === stars
+                            return (
+                                <button
+                                    key={stars}
+                                    type="button"
+                                    onClick={() => setMinRating(active ? 0 : stars)}
+                                    className={`w-full text-left px-3 py-2 rounded-xl border flex items-center justify-between transition cursor-pointer motion-press ${
+                                        active
+                                            ? 'bg-amber-50/80 border-amber-300 text-amber-900 font-bold shadow-2xs'
+                                            : 'bg-white border-slate-200/70 text-slate-600 hover:border-amber-200 hover:bg-amber-50/30'
+                                    }`}
+                                >
+                                    <span className="flex items-center gap-2">
+                                        <span className="flex items-center gap-0.5 text-amber-500">
+                                            {Array.from({ length: 5 }).map((_, idx) => (
+                                                <Star
+                                                    key={idx}
+                                                    size={12}
+                                                    className={idx < stars ? 'fill-amber-400 text-amber-400' : 'text-slate-200 fill-slate-200'}
+                                                />
+                                            ))}
+                                        </span>
+                                        <span className="text-[11px]">&amp; Up</span>
+                                    </span>
+                                    {active && <Check size={13} className="text-amber-600 shrink-0" />}
+                                </button>
+                            )
+                        })}
+                    </div>
+                </ExpandableSurface>
+            </div>
+
+            {/* 4. Discount */}
+            <div className="border-b border-slate-100 pb-4">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('discount')}
+                    className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                >
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Discount</h3>
+                    <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.discount ? 'rotate-180 text-emerald-600' : ''}`} />
+                </button>
+                <ExpandableSurface open={openSections.discount}>
+                    <div className="grid grid-cols-3 gap-1.5 pt-2.5">
+                        {[10, 25, 50].map((disc) => {
+                            const active = minDiscount === disc
+                            return (
+                                <button
+                                    key={disc}
+                                    type="button"
+                                    onClick={() => setMinDiscount(active ? 0 : disc)}
+                                    className={`py-2 px-2 rounded-xl text-center text-[11px] font-bold border transition cursor-pointer motion-press ${
+                                        active
+                                            ? 'bg-gradient-to-br from-rose-500 to-pink-600 text-white border-rose-500 shadow-xs'
+                                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-rose-200 hover:text-rose-700'
+                                    }`}
+                                >
+                                    {disc}%+ Off
+                                </button>
+                            )
+                        })}
+                    </div>
+                </ExpandableSurface>
+            </div>
+
+            {/* 5. Availability & Offers */}
+            <div className="border-b border-slate-100 pb-4">
+                <button
+                    type="button"
+                    onClick={() => toggleSection('availability')}
+                    className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                >
+                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Availability &amp; Offers</h3>
+                    <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.availability ? 'rotate-180 text-emerald-600' : ''}`} />
+                </button>
+                <ExpandableSurface open={openSections.availability}>
+                    <div className="space-y-3 pt-2.5">
+                        <TapPillGlide
+                            activeId={statusParam}
+                            onChange={(val) => updateFilters({ status: val })}
+                            className="w-full bg-slate-100 p-1 rounded-xl gap-0.5"
+                            pillClassName="bg-white shadow-2xs rounded-lg border border-slate-200/70"
+                            activeTextClass="text-emerald-700 font-bold"
+                            inactiveTextClass="text-slate-500 hover:text-slate-800 font-semibold"
+                            itemClassName="flex-1 py-1.5 px-2 rounded-lg text-[11px] cursor-pointer"
+                            items={[
+                                { id: '', label: 'All' },
+                                { id: 'IN_STOCK', label: 'In Stock' },
+                                { id: 'LOW_STOCK', label: 'Low Stock' },
+                            ]}
+                        />
+                        <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/60 border border-emerald-200/70 text-slate-800 font-semibold">
+                            <span className="flex items-center gap-1.5 text-[11px]">
+                                <Sparkles size={13} className="text-emerald-600" />
+                                Exchange Eligible
+                            </span>
+                            <ToggleSquash
+                                size="sm"
+                                checked={exchangeOnly}
+                                onChange={(val) => setExchangeOnly(val)}
+                                ariaLabel="Exchange Eligible"
+                            />
+                        </div>
+                    </div>
+                </ExpandableSurface>
+            </div>
+
+            {/* 6. Brand Facets (from backend searchFacets) */}
+            {searchFacets?.brands?.length > 0 && (
+                <div className="border-b border-slate-100 pb-4">
+                    <button
+                        type="button"
+                        onClick={() => toggleSection('brand')}
+                        className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                    >
+                        <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Brand</h3>
+                        <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.brand ? 'rotate-180 text-emerald-600' : ''}`} />
+                    </button>
+                    <ExpandableSurface open={openSections.brand}>
+                        <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-1 pt-2.5">
+                            {searchFacets.brands.map((b) => {
+                                const active = brandFilter === b.brand
+                                return (
+                                    <button
+                                        key={b.brand}
+                                        type="button"
+                                        onClick={() => setBrandFilter(active ? '' : b.brand)}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer motion-press ${
+                                            active
+                                                ? 'bg-slate-900 text-white border-slate-900'
+                                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                                        }`}
+                                    >
+                                        <span>{b.brand}</span>
+                                        <span className={`text-[10px] ${active ? 'text-emerald-300' : 'text-slate-400'}`}>({b.count})</span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </ExpandableSurface>
                 </div>
             )}
 
             {/* 7. Store / Seller */}
             {stores.length > 0 && (
-                <div className="space-y-2">
-                    <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Seller / Store</h3>
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                        <label className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                            <input
-                                type="radio"
-                                name="storeFilter"
-                                checked={!storeIdParam}
-                                onChange={() => updateFilters({ storeId: '' })}
-                                className="accent-emerald-600"
-                            />
-                            <span>All Sellers</span>
-                        </label>
-                        {stores.map((s) => (
-                            <label key={s.id} className="flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
-                                <input
-                                    type="radio"
-                                    name="storeFilter"
-                                    checked={storeIdParam === s.id}
-                                    onChange={() => updateFilters({ storeId: s.id })}
-                                    className="accent-emerald-600"
-                                />
-                                <span className="leading-snug">{s.name}</span>
-                            </label>
-                        ))}
-                    </div>
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => toggleSection('store')}
+                        className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+                    >
+                        <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] group-hover:text-emerald-700 transition-colors">Seller / Store</h3>
+                        <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${openSections.store ? 'rotate-180 text-emerald-600' : ''}`} />
+                    </button>
+                    <ExpandableSurface open={openSections.store}>
+                        <div className="space-y-1 max-h-44 overflow-y-auto custom-scrollbar pr-1 pt-2.5">
+                            <button
+                                type="button"
+                                onClick={() => updateFilters({ storeId: '' })}
+                                className={`w-full text-left px-3 py-1.5 rounded-xl text-[11px] flex items-center justify-between transition cursor-pointer ${
+                                    !storeIdParam ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                }`}
+                            >
+                                <span>All Sellers</span>
+                                {!storeIdParam && <Check size={12} className="text-emerald-600" />}
+                            </button>
+                            {stores.map((s) => {
+                                const active = storeIdParam === s.id
+                                return (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => updateFilters({ storeId: s.id })}
+                                        className={`w-full text-left px-3 py-1.5 rounded-xl text-[11px] flex items-center justify-between transition cursor-pointer ${
+                                            active ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-600 hover:bg-slate-50'
+                                        }`}
+                                    >
+                                        <span className="truncate">{s.name}</span>
+                                        {active && <Check size={12} className="text-emerald-600 shrink-0" />}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </ExpandableSurface>
                 </div>
             )}
         </div>
@@ -722,7 +855,7 @@ function ShopContent() {
 
                         <form
                             onSubmit={handleShopSearch}
-                            className="flex items-center w-full sm:w-80 bg-white border border-slate-200 focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xs transition-all"
+                            className="flex items-center w-full sm:w-64 focus-within:sm:w-96 bg-white border border-slate-200 focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-full pl-4 pr-1.5 py-1.5 shadow-2xs transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                             <Search size={16} className="text-slate-400 shrink-0 mr-2.5" />
                             <input
@@ -739,17 +872,17 @@ function ShopContent() {
                                         setSearchInput('')
                                         if (search) updateFilters({ search: '' })
                                     }}
-                                    className="p-1 text-slate-400 hover:text-slate-600 rounded-full transition cursor-pointer mr-1"
+                                    className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full motion-press cursor-pointer mr-1"
                                 >
-                                    <X size={14} />
+                                    <CrossfadeIcon iconKey="clear-shop"><X size={14} /></CrossfadeIcon>
                                 </button>
                             )}
-                            <button
+                            <MagneticButton
                                 type="submit"
-                                className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+                                className="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0"
                             >
                                 Search
-                            </button>
+                            </MagneticButton>
                         </form>
 
                         {/* Sort Selector */}
@@ -831,22 +964,23 @@ function ShopContent() {
 
                 {/* Main Content: Left Sidebar + Product Grid */}
                 <div className="flex gap-8 pt-6 mb-24 items-start">
-                    {/* Desktop Filter Sidebar */}
-                    <aside className="hidden lg:block w-64 shrink-0 bg-white rounded-2xl border border-slate-200/90 p-5 sticky top-6 shadow-2xs">
+                    {/* Desktop Filter Sidebar (Independent Scrollbar) */}
+                    <aside className="hidden lg:block w-72 shrink-0 bg-white rounded-2xl border border-slate-200/90 p-5 sticky top-[148px] max-h-[calc(100vh-168px)] overflow-y-auto custom-scrollbar shadow-xs">
                         {filterSidebarContent}
                     </aside>
 
                     {/* Product Grid */}
                     <div className="flex-1 min-w-0">
-                        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                        <SkeletonHandoff
+                            loading={isLoading && displayedProducts.length === 0}
+                            skeleton={<DynamicLoader preset="shop" variant="grid" count={8} />}
+                        >
                             {displayedProducts.length > 0 ? (
-                                displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)
-                            ) : isLoading ? (
-                                <div className="col-span-full">
-                                    <DynamicLoader preset="shop" variant="grid" count={8} />
-                                </div>
+                                <StageFocusGroup className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                                    {displayedProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+                                </StageFocusGroup>
                             ) : (
-                                <div className="col-span-full py-16 text-center space-y-3 w-full bg-white rounded-2xl border border-slate-200">
+                                <RevealMask className="py-16 text-center space-y-3 w-full bg-white rounded-2xl border border-slate-200">
                                     <p className="text-slate-600 font-semibold">
                                         No products match your selected filters.
                                     </p>
@@ -854,16 +988,16 @@ function ShopContent() {
                                         Try adjusting your price range, rating, or clearing some filters to see more results.
                                     </p>
                                     <div className="pt-2">
-                                        <button
+                                        <MagneticButton
                                             onClick={clearFilters}
-                                            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-semibold transition cursor-pointer"
+                                            className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-semibold cursor-pointer"
                                         >
                                             Reset All Filters
-                                        </button>
+                                        </MagneticButton>
                                     </div>
-                                </div>
+                                </RevealMask>
                             )}
-                        </div>
+                        </SkeletonHandoff>
                     </div>
                 </div>
             </div>

@@ -12,6 +12,8 @@ import { graphqlRequest } from '@/lib/apiClient'
 import { GET_PRODUCTS_QUERY, GET_CATEGORIES_QUERY } from '@/lib/graphql/product'
 import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
 import { normalizeProduct } from '@/lib/features/product/productSlice'
+import CustomSelect from '@/components/CustomSelect'
+import { TapPillGlide, StageFocusGroup, SkeletonHandoff } from '@/components/motion'
 
 export default function BestSellingPage() {
     const reduxProducts = useSelector((state) => state.product.list)
@@ -209,66 +211,69 @@ export default function BestSellingPage() {
 
             {/* Filter & Sort Controls */}
             <div className="sticky top-[68px] z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 rounded-2xl border border-slate-200/80 bg-white/90 backdrop-blur-md px-4 py-3 shadow-xs">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-                    {availableCategories.map((cat) => (
-                        <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setSelectedCategory(cat)}
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                                selectedCategory === cat
-                                    ? 'bg-emerald-600 text-white shadow-sm'
-                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                            }`}
-                        >
-                            {cat === 'ALL' ? 'All Categories' : cat}
-                        </button>
-                    ))}
+                <div className="overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
+                    <TapPillGlide
+                        activeId={selectedCategory}
+                        onChange={(cat) => setSelectedCategory(cat)}
+                        className="bg-slate-100 p-1 rounded-full gap-0.5"
+                        pillClassName="bg-emerald-600 shadow-xs rounded-full"
+                        activeTextClass="text-white font-bold"
+                        inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
+                        itemClassName="px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap cursor-pointer"
+                        items={availableCategories.map((cat) => ({
+                            id: cat,
+                            label: cat === 'ALL' ? 'All Categories' : cat,
+                        }))}
+                    />
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                     <SlidersHorizontal size={14} className="text-slate-400" />
-                    <select
+                    <CustomSelect
+                        variant="pill"
                         value={sortMode}
-                        onChange={(e) => setSortMode(e.target.value)}
-                        className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
-                    >
-                        <option value="POPULARITY">Sort: Popularity Score</option>
-                        <option value="RATING">Sort: Highest Rated</option>
-                        <option value="PRICE_ASC">Sort: Price Low to High</option>
-                        <option value="PRICE_DESC">Sort: Price High to Low</option>
-                    </select>
+                        onChange={(val) => setSortMode(val)}
+                        options={[
+                            { value: 'POPULARITY', label: 'Sort: Popularity Score' },
+                            { value: 'RATING', label: 'Sort: Highest Rated' },
+                            { value: 'PRICE_ASC', label: 'Sort: Price Low to High' },
+                            { value: 'PRICE_DESC', label: 'Sort: Price High to Low' },
+                        ]}
+                    />
                 </div>
             </div>
 
             {/* Product Grid */}
-            {isLoading ? (
-                <DynamicLoader preset="best-selling" variant="grid" count={10} />
-            ) : rankedProducts.length === 0 ? (
-                <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-3">
-                    <p className="text-base font-bold text-slate-800">No best-selling products found</p>
-                    <p className="text-xs text-slate-500">Try selecting a different category or browse the full catalog.</p>
-                    <Link
-                        href="/shop"
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
-                    >
-                        Explore All Products
-                    </Link>
-                </div>
-            ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-                    {rankedProducts.map((product, index) => (
-                        <div key={product.id || index} className="relative">
-                            {index < 3 && sortMode === 'POPULARITY' && (
-                                <span className="absolute top-3 right-3 z-20 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold shadow-md">
-                                    #{index + 1} Best Seller
-                                </span>
-                            )}
-                            <ProductCard product={product} />
-                        </div>
-                    ))}
-                </div>
-            )}
+            <SkeletonHandoff
+                loading={isLoading}
+                skeleton={<DynamicLoader preset="best-selling" variant="grid" count={10} />}
+            >
+                {rankedProducts.length === 0 ? (
+                    <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-3">
+                        <p className="text-base font-bold text-slate-800">No best-selling products found</p>
+                        <p className="text-xs text-slate-500">Try selecting a different category or browse the full catalog.</p>
+                        <Link
+                            href="/shop"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+                        >
+                            Explore All Products
+                        </Link>
+                    </div>
+                ) : (
+                    <StageFocusGroup className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                        {rankedProducts.map((product, index) => (
+                            <div key={product.id || index} className="relative flex">
+                                {index < 3 && sortMode === 'POPULARITY' && (
+                                    <span className="absolute top-3 right-3 z-20 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold shadow-md pointer-events-none">
+                                        #{index + 1} Best Seller
+                                    </span>
+                                )}
+                                <ProductCard product={product} />
+                            </div>
+                        ))}
+                    </StageFocusGroup>
+                )}
+            </SkeletonHandoff>
         </div>
     )
 }

@@ -40,6 +40,7 @@ import { LIST_RETURNS_QUERY } from '@/lib/graphql/return'
 import GstinModal from '@/components/delivery/GstinModal'
 import { parseShippingAddress } from '@/lib/formatAddress'
 import toast from 'react-hot-toast'
+import { VelocityTiltCard, StageFocusGroup } from '@/components/motion'
 
 const DEFAULT_COL_WIDTHS = {
     orderId: 185,
@@ -432,8 +433,9 @@ export default function DeliveryDashboardPage() {
             )}
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2">
+            <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <VelocityTiltCard maxTilt={5} className="motion-stage-item">
+                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
                     <div className="flex items-center justify-between text-slate-500">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Active Warehouses</span>
                         <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-600">
@@ -445,8 +447,10 @@ export default function DeliveryDashboardPage() {
                     </p>
                     <p className="text-xs text-slate-500 font-medium">Fulfillment pickup hubs</p>
                 </div>
+                </VelocityTiltCard>
 
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2">
+                <VelocityTiltCard maxTilt={5} className="motion-stage-item">
+                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
                     <div className="flex items-center justify-between text-slate-500">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Return Pickups</span>
                         <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
@@ -458,8 +462,10 @@ export default function DeliveryDashboardPage() {
                     </p>
                     <p className="text-xs text-indigo-600 font-semibold">Pending inspection</p>
                 </div>
+                </VelocityTiltCard>
 
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2">
+                <VelocityTiltCard maxTilt={5} className="motion-stage-item">
+                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
                     <div className="flex items-center justify-between text-slate-500">
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Carrier Status</span>
                         <div className={`p-2.5 rounded-2xl ${profile?.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
@@ -471,10 +477,12 @@ export default function DeliveryDashboardPage() {
                     </p>
                     <p className="text-xs text-slate-500 font-medium">Network receiving status</p>
                 </div>
+                </VelocityTiltCard>
 
+                <VelocityTiltCard maxTilt={5} className="motion-stage-item">
                 <div
                     onClick={() => setGstinModalOpen(true)}
-                    className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs hover:border-amber-300 hover:shadow-xs transition cursor-pointer group space-y-2"
+                    className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs hover:border-amber-300 hover:shadow-xs transition cursor-pointer group space-y-2 h-full"
                     title="Click to register or update GSTIN"
                 >
                     <div className="flex items-center justify-between text-slate-500">
@@ -495,7 +503,8 @@ export default function DeliveryDashboardPage() {
                         </span>
                     </div>
                 </div>
-            </div>
+                </VelocityTiltCard>
+            </StageFocusGroup>
 
             {/* Quick Shipment Lookup & Dispatch Manager */}
             <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-2xs space-y-5">
