@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState, useEffect } from 'react'
+import React, { useMemo, useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSelector } from 'react-redux'
@@ -8,12 +8,16 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import CategoriesMarquee from './CategoriesMarquee'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { RevealMask, MagneticButton } from './motion'
 
 const Hero = () => {
     const { formatPrice } = useCurrency()
     const products = useSelector((state) => state.product?.list || [])
     const [activeSlide, setActiveSlide] = useState(0)
     const [isPaused, setIsPaused] = useState(false)
+    const [dragOffset, setDragOffset] = useState(0)
+    const [isDragging, setIsDragging] = useState(false)
+    const dragRef = useRef({ active: false, startX: 0, startTime: 0 })
 
     // Real dynamic catalog pricing & discounts derived from verified products
     const { minPrice, maxDiscount } = useMemo(() => {
@@ -185,14 +189,52 @@ const Hero = () => {
     const goNext = () => setActiveSlide((prev) => (prev + 1) % slides.length)
     const currentSlide = slides[activeSlide] || slides[0]
 
+    const handlePointerDown = (e) => {
+        if (slides.length <= 1) return
+        if (e.button !== undefined && e.button !== 0) return
+        if (e.target.closest('a, button')) return
+        dragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
+        setIsDragging(true)
+        setDragOffset(0)
+    }
+
+    const handlePointerMove = (e) => {
+        if (!dragRef.current.active) return
+        const dx = e.clientX - dragRef.current.startX
+        setDragOffset(Math.max(-220, Math.min(220, dx)))
+    }
+
+    const handlePointerEnd = () => {
+        if (!dragRef.current.active) return
+        const elapsed = Math.max(1, performance.now() - dragRef.current.startTime)
+        const velocity = Math.abs(dragOffset) / elapsed
+        const threshold = velocity > 0.35 ? 28 : 60
+        if (dragOffset < -threshold) goNext()
+        else if (dragOffset > threshold) goPrev()
+        dragRef.current.active = false
+        setIsDragging(false)
+        setDragOffset(0)
+    }
+
     return (
         <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8'>
             <div className='my-3 sm:my-5'>
-                {/* Full-Width Auto-Sliding Hero Carousel */}
+                {/* Full-Width Auto-Sliding Hero Carousel with Mouse Drag-to-Swipe */}
                 <div
-                    className={`w-full min-w-0 relative ${currentSlide.containerBg} rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden group min-h-[380px] sm:min-h-[450px] lg:min-h-[490px] transition-colors duration-700`}
+                    className={`w-full min-w-0 relative ${currentSlide.containerBg} rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden group min-h-[380px] sm:min-h-[450px] lg:min-h-[490px] transition-colors duration-700 select-none cursor-grab active:cursor-grabbing`}
                     onMouseEnter={() => setIsPaused(true)}
-                    onMouseLeave={() => setIsPaused(false)}
+                    onMouseLeave={() => {
+                        setIsPaused(false)
+                        handlePointerEnd()
+                    }}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerEnd}
+                    onPointerCancel={handlePointerEnd}
+                    style={{
+                        transform: dragOffset ? `translate3d(${dragOffset * 0.12}px, 0, 0)` : undefined,
+                        transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 700ms ease',
+                    }}
                 >
                     {slides.map((slide, idx) => {
                         const isActive = idx === activeSlide
@@ -245,7 +287,7 @@ const Hero = () => {
                                         </span>
                                     </div>
 
-                                    <div>
+                                    <RevealMask key={`mask-${slide.id}-${idx === activeSlide ? 'on' : 'off'}`}>
                                         <h1 className={`text-3xl sm:text-5xl lg:text-[50px] font-extrabold leading-[1.08] tracking-tight ${slide.isLight ? 'text-stone-900' : 'text-white'}`}>
                                             {slide.titleTop} <br />
                                             <span className={slide.accentText}>{slide.titleAccent}</span>
@@ -253,18 +295,19 @@ const Hero = () => {
                                         <p className={`text-sm sm:text-base leading-relaxed max-w-md mt-3 ${slide.isLight ? 'text-stone-700' : 'text-slate-200/90'}`}>
                                             {slide.subtitle}
                                         </p>
-                                    </div>
+                                    </RevealMask>
 
                                     <div className='flex items-center gap-3 pt-2 flex-wrap'>
-                                        <Link
+                                        <MagneticButton
+                                            as={Link}
                                             href={slide.ctaHref}
-                                            className={`inline-flex items-center gap-2 font-bold text-sm py-3.5 px-7 rounded-2xl shadow-lg active:scale-95 transition-all ${slide.primaryBtn}`}
+                                            className={`inline-flex items-center gap-2 font-bold text-sm py-3.5 px-7 rounded-2xl shadow-lg ${slide.primaryBtn}`}
                                         >
                                             {slide.ctaLabel} <ArrowRight size={16} />
-                                        </Link>
+                                        </MagneticButton>
                                         <Link
                                             href={slide.secondaryHref}
-                                            className={`inline-flex items-center gap-1.5 border backdrop-blur-md font-semibold text-sm py-3.5 px-6 rounded-2xl transition-all active:scale-95 ${slide.secondaryBtn}`}
+                                            className={`inline-flex items-center gap-1.5 border backdrop-blur-md font-semibold text-sm py-3.5 px-6 rounded-2xl motion-press ${slide.secondaryBtn}`}
                                         >
                                             {slide.secondaryLabel}
                                         </Link>

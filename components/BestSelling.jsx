@@ -7,6 +7,7 @@ import ProductCardSkeleton from './ProductCardSkeleton'
 import { useSelector } from 'react-redux'
 import { graphqlRequest } from '@/lib/apiClient'
 import { GET_POPULAR_PRODUCTS_QUERY } from '@/lib/graphql/personalization'
+import { SkeletonHandoff, StageFocusGroup } from './motion'
 
 const BestSelling = () => {
     const displayQuantity = 10
@@ -50,17 +51,23 @@ const BestSelling = () => {
                 description='Top-ordered products chosen by thousands of satisfied customers across our marketplace.' 
                 href='/best-selling' 
             />
-            <div className='mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5'>
-                {products.length === 0 && loading ? (
-                    Array(5).fill(0).map((_, i) => (
-                        <ProductCardSkeleton key={i} />
-                    ))
-                ) : (
-                    bestSellingProducts.map((product, index) => (
+            <SkeletonHandoff
+                loading={products.length === 0 && loading}
+                className='mt-8'
+                skeleton={
+                    <div className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5'>
+                        {Array(5).fill(0).map((_, i) => (
+                            <ProductCardSkeleton key={i} />
+                        ))}
+                    </div>
+                }
+            >
+                <StageFocusGroup className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5'>
+                    {bestSellingProducts.map((product, index) => (
                         <ProductCard key={product.id || index} product={product} />
-                    ))
-                )}
-            </div>
+                    ))}
+                </StageFocusGroup>
+            </SkeletonHandoff>
         </div>
     )
 }

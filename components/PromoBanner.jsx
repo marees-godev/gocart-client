@@ -27,6 +27,9 @@ export default function PromoBanner() {
     const [timeLeft, setTimeLeft] = useState({ hours: 8, minutes: 42, seconds: 15 })
     const [pageIndex, setPageIndex] = useState(0)
     const [isPaused, setIsPaused] = useState(false)
+    const [dragOffset, setDragOffset] = useState(0)
+    const [isDragging, setIsDragging] = useState(false)
+    const dragRef = React.useRef({ active: false, startX: 0, startTime: 0 })
     const [liveStockMap, setLiveStockMap] = useState({})
 
     // Build dynamic list of top discounted & trending products from catalog
@@ -156,11 +159,44 @@ export default function PromoBanner() {
 
     const pad = (n) => String(n).padStart(2, '0')
 
+    const handlePointerDown = (e) => {
+        if (totalPages <= 1) return
+        if (e.button !== undefined && e.button !== 0) return
+        if (e.target.closest('a, button')) return
+        dragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
+        setIsDragging(true)
+        setDragOffset(0)
+    }
+
+    const handlePointerMove = (e) => {
+        if (!dragRef.current.active) return
+        const dx = e.clientX - dragRef.current.startX
+        setDragOffset(Math.max(-180, Math.min(180, dx)))
+    }
+
+    const handlePointerEnd = () => {
+        if (!dragRef.current.active) return
+        const elapsed = Math.max(1, performance.now() - dragRef.current.startTime)
+        const velocity = Math.abs(dragOffset) / elapsed
+        const threshold = velocity > 0.35 ? 24 : 50
+        if (dragOffset < -threshold) {
+            setPageIndex((prev) => (prev + 1) % totalPages)
+        } else if (dragOffset > threshold) {
+            setPageIndex((prev) => (prev - 1 + totalPages) % totalPages)
+        }
+        dragRef.current.active = false
+        setIsDragging(false)
+        setDragOffset(0)
+    }
+
     return (
         <div
             className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none"
             onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
+            onMouseLeave={() => {
+                setIsPaused(false)
+                handlePointerEnd()
+            }}
         >
             <div className="relative bg-gradient-to-r from-[#0f2924] via-[#134e4a] to-[#0f172a] text-white rounded-3xl p-6 sm:p-8 overflow-hidden shadow-xl border border-teal-500/30">
                 {/* Warm Sunset & Emerald Ambient Glows */}
@@ -201,8 +237,14 @@ export default function PromoBanner() {
                         </div>
                     </div>
 
-                    {/* Right: Spacious 3-Card Flash Picks */}
-                    <div className="flex-1 min-w-0">
+                    {/* Right: Spacious 3-Card Flash Picks (Mouse Drag-to-Swipe enabled) */}
+                    <div
+                        className={`flex-1 min-w-0 ${totalPages > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                        onPointerDown={handlePointerDown}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={handlePointerEnd}
+                        onPointerCancel={handlePointerEnd}
+                    >
                         <div className="flex items-center justify-between mb-3">
                             <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-300">
                                 Featured Flash Picks
@@ -243,7 +285,13 @@ export default function PromoBanner() {
                         </div>
 
                         {visibleDeals.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                            <div
+                                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5"
+                                style={{
+                                    transform: dragOffset ? `translate3d(${dragOffset * 0.35}px, 0, 0)` : undefined,
+                                    transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                            >
                                 {visibleDeals.map((item) => (
                                     <Link
                                         key={item.id}

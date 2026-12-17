@@ -20,6 +20,7 @@ import { graphqlRequest, invalidateGraphqlCache } from "@/lib/apiClient"
 import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
 import NotificationBell from "@/components/NotificationBell"
 import toast from "react-hot-toast"
+import { OriginAwareMenu } from "@/components/motion"
 
 const StoreNavbar = ({ storeInfo, sidebar }) => {
     const router = useRouter()
@@ -133,8 +134,12 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                         />
                     </button>
 
-                    {dropdownOpen && (
-                        <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                    <OriginAwareMenu
+                        open={dropdownOpen}
+                        onClose={() => setDropdownOpen(false)}
+                        origin="top-right"
+                        className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
+                    >
                             <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl flex items-center gap-3">
                                 <div className="size-9 rounded-xl bg-green-600/10 text-green-700 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200/80">
                                     {avatarSrc ? (
@@ -228,8 +233,7 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
                                     <span>Sign Out</span>
                                 </button>
                             </div>
-                        </div>
-                    )}
+                    </OriginAwareMenu>
                 </div>
 
                 <button

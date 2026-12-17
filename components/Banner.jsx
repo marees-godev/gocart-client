@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
+import { RevealMask, MagneticButton, PulseConfirm, usePulseConfirm } from './motion'
 
 const DISMISS_KEY = 'gocart_top_banner_dismissed'
 
@@ -10,6 +11,7 @@ const PROMO_COUPON_TEXT = (process.env.NEXT_PUBLIC_PROMO_COUPON_TEXT || '').trim
 
 export default function Banner() {
     const [isOpen, setIsOpen] = useState(false)
+    const { pulsing, trigger: triggerPulse } = usePulseConfirm()
 
     useEffect(() => {
         if (typeof window === 'undefined') return
@@ -33,8 +35,9 @@ export default function Banner() {
         if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(PROMO_COUPON_CODE).catch(() => {})
         }
+        triggerPulse()
         toast.success(`Coupon ${PROMO_COUPON_CODE} copied to clipboard!`)
-        handleDismiss()
+        setTimeout(() => handleDismiss(), 260)
     }
 
     if (!isOpen) return null
@@ -59,20 +62,23 @@ export default function Banner() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                     {hasPromoCoupon ? (
-                        <button
-                            onClick={handleClaim}
-                            type="button"
-                            className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs transition active:scale-95 cursor-pointer max-sm:hidden"
-                        >
-                            Claim Offer
-                        </button>
+                        <PulseConfirm active={pulsing}>
+                            <MagneticButton
+                                onClick={handleClaim}
+                                type="button"
+                                className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs cursor-pointer max-sm:hidden"
+                            >
+                                Claim Offer
+                            </MagneticButton>
+                        </PulseConfirm>
                     ) : (
-                        <Link
+                        <MagneticButton
+                            as={Link}
                             href="/shop"
-                            className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs transition active:scale-95 max-sm:hidden"
+                            className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs max-sm:hidden"
                         >
                             Shop Now
-                        </Link>
+                        </MagneticButton>
                     )}
                     <button
                         onClick={handleDismiss}

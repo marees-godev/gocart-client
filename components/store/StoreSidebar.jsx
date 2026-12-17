@@ -1,5 +1,5 @@
 'use client'
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
     HomeIcon,
     LayoutListIcon,
@@ -17,9 +17,11 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useResizableSidebar } from "@/lib/hooks/useResizableSidebar"
+import { TapPillGlide } from "@/components/motion"
 
 const StoreSidebar = ({ storeInfo, sidebar: externalSidebar }) => {
     const pathname = usePathname()
+    const router = useRouter()
     const internalSidebar = useResizableSidebar({
         storageKey: 'gocart_store_sidebar_width',
         defaultWidth: 256,
@@ -101,23 +103,22 @@ const StoreSidebar = ({ storeInfo, sidebar: externalSidebar }) => {
                 )}
             </div>
 
-            <div className="max-sm:mt-4 px-2 space-y-1">
-                {sidebarLinks.map((link, index) => {
-                    const isActive = pathname === link.href
-                    return (
-                        <Link
-                            key={index}
-                            href={link.href}
-                            className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${isActive
-                                    ? 'bg-slate-900 text-white shadow-sm'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                        >
-                            <link.icon size={18} className="shrink-0" />
-                            <p className="max-sm:hidden leading-snug">{link.name}</p>
-                        </Link>
-                    )
-                })}
+            <div className="max-sm:mt-4 px-2 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-4">
+                <TapPillGlide
+                    orientation="vertical"
+                    activeId={pathname}
+                    onChange={(href) => router.push(href)}
+                    className="w-full gap-1"
+                    pillClassName="bg-slate-900 shadow-sm rounded-xl"
+                    activeTextClass="text-white font-semibold"
+                    inactiveTextClass="text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium"
+                    itemClassName="w-full !justify-start gap-3 px-3 py-2.5 rounded-xl text-sm cursor-pointer"
+                    items={sidebarLinks.map((link) => ({
+                        id: link.href,
+                        label: <span className="max-sm:hidden leading-snug">{link.name}</span>,
+                        icon: <link.icon size={18} className="shrink-0" />,
+                    }))}
+                />
             </div>
 
             {/* Resizer Handle */}

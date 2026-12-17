@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { graphqlRequest } from "@/lib/apiClient";
 import { ADD_TO_CART_MUTATION, REMOVE_FROM_CART_MUTATION } from "@/lib/graphql/cart";
+import { PulseConfirm, usePulseConfirm } from "./motion";
 
 const Counter = ({ productId, variantId = null }) => {
 
     const { cartItems, items } = useSelector(state => state.cart);
     const { isAuthenticated, user } = useSelector(state => state.auth);
+    const { pulsing, trigger: triggerPulse } = usePulseConfirm();
 
     const dispatch = useDispatch();
     const router = useRouter();
@@ -22,6 +24,7 @@ const Counter = ({ productId, variantId = null }) => {
     const currentQty = matchedItem ? matchedItem.quantity : (cartItems[productId] || 0)
 
     const addToCartHandler = () => {
+        triggerPulse()
         // Optimistic UI update for both guests and authenticated users
         dispatch(addToCart({ productId, variantId: normVariantId }))
 
@@ -40,6 +43,7 @@ const Counter = ({ productId, variantId = null }) => {
     }
 
     const removeFromCartHandler = () => {
+        triggerPulse()
         // Optimistic UI update
         dispatch(removeFromCart({ productId, variantId: normVariantId }))
 
@@ -66,11 +70,27 @@ const Counter = ({ productId, variantId = null }) => {
     }
 
     return (
-        <div className="inline-flex items-center gap-1 sm:gap-3 px-3 py-1 rounded border border-slate-200 max-sm:text-sm text-slate-600">
-            <button onClick={removeFromCartHandler} className="p-1 select-none cursor-pointer">-</button>
-            <p className="p-1">{currentQty}</p>
-            <button onClick={addToCartHandler} className="p-1 select-none cursor-pointer">+</button>
-        </div>
+        <PulseConfirm active={pulsing}>
+            <div className="inline-flex items-center gap-1 sm:gap-2 px-1.5 py-1 rounded-xl border border-slate-200 bg-slate-50/70 max-sm:text-sm text-slate-700">
+                <button
+                    type="button"
+                    onClick={removeFromCartHandler}
+                    aria-label="Decrease quantity"
+                    className="size-8 sm:size-7 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/70 flex items-center justify-center font-bold select-none cursor-pointer motion-press"
+                >
+                    -
+                </button>
+                <p className="min-w-[24px] text-center font-bold text-slate-800">{currentQty}</p>
+                <button
+                    type="button"
+                    onClick={addToCartHandler}
+                    aria-label="Increase quantity"
+                    className="size-8 sm:size-7 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center font-bold select-none cursor-pointer motion-press"
+                >
+                    +
+                </button>
+            </div>
+        </PulseConfirm>
     )
 }
 

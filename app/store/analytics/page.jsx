@@ -51,6 +51,7 @@ import { useStore } from '@/components/store/StoreLayout'
 import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { GET_STORE_ANALYTICS_QUERY } from '@/lib/graphql/store'
 import toast from 'react-hot-toast'
+import { SkeletonHandoff, StageFocusGroup, VelocityTiltCard, TapPillGlide } from '@/components/motion'
 
 const STATUS_COLORS = {
     CREATED: '#3b82f6',
@@ -782,28 +783,22 @@ export default function MerchantAnalytics() {
 
                     {/* Controls */}
                     <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
-                        <div className="flex bg-white/10 backdrop-blur-md p-1 rounded-xl text-xs font-medium border border-white/10">
-                            {[
+                        <TapPillGlide
+                            activeId={timeframe}
+                            onChange={(tf) => setTimeframe(tf)}
+                            className="bg-white/10 backdrop-blur-md p-1 rounded-xl text-xs font-medium border border-white/10 gap-0.5"
+                            pillClassName="bg-white shadow-xs rounded-lg"
+                            activeTextClass="text-slate-900 font-bold"
+                            inactiveTextClass="text-slate-300 hover:text-white font-medium"
+                            itemClassName="px-3 py-1.5 rounded-lg text-xs cursor-pointer"
+                            items={[
                                 { id: 'week', label: '7D' },
                                 { id: 'month', label: '30D' },
                                 { id: 'quarter', label: '90D' },
                                 { id: 'year', label: '12M' },
                                 { id: 'custom', label: 'Custom' },
-                            ].map((tf) => (
-                                <button
-                                    key={tf.id}
-                                    type="button"
-                                    onClick={() => setTimeframe(tf.id)}
-                                    className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                                        timeframe === tf.id
-                                            ? 'bg-white text-slate-900 font-bold shadow-xs'
-                                            : 'text-slate-300 hover:text-white'
-                                    }`}
-                                >
-                                    {tf.label}
-                                </button>
-                            ))}
-                        </div>
+                            ]}
+                        />
 
                         <div className="flex items-center gap-2">
                             <button
@@ -936,73 +931,115 @@ export default function MerchantAnalytics() {
                 </div>
             )}
 
-            {/* Smart Insights Strip */}
-            {prefs.widgets.insights && insights.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                    {insights.map((ins, i) => (
-                        <div
-                            key={i}
-                            className={`p-4 rounded-2xl border flex items-start gap-3 text-xs shadow-2xs transition hover:-translate-y-0.5 ${
-                                ins.type === 'warning'
-                                    ? 'bg-gradient-to-br from-amber-50 to-orange-50/70 border-amber-200 text-amber-950'
-                                    : ins.type === 'positive'
-                                    ? 'bg-gradient-to-br from-emerald-50 to-teal-50/70 border-emerald-200 text-emerald-950'
-                                    : ins.type === 'accent'
-                                    ? 'bg-gradient-to-br from-sky-50 to-indigo-50/70 border-sky-200 text-sky-950'
-                                    : 'bg-gradient-to-br from-indigo-50 to-violet-50/70 border-indigo-200 text-indigo-950'
-                            }`}
-                        >
-                            <div className={`p-2 rounded-xl shrink-0 ${
-                                ins.type === 'warning'
-                                    ? 'bg-amber-500 text-white'
-                                    : ins.type === 'positive'
-                                    ? 'bg-emerald-500 text-white'
-                                    : ins.type === 'accent'
-                                    ? 'bg-sky-500 text-white'
-                                    : 'bg-indigo-500 text-white'
-                            }`}>
-                                {ins.type === 'warning' ? <AlertTriangle size={14} /> : <Sparkles size={14} />}
-                            </div>
-                            <div className="space-y-0.5">
-                                <p className="font-extrabold">{ins.title}</p>
-                                <p className="opacity-85 leading-relaxed">{ins.text}</p>
-                            </div>
+            {/* Smart Insights Strip (with Partial Skeleton Loading) */}
+            {prefs.widgets.insights && (analyticsLoading || refreshing || insights.length > 0) && (
+                <SkeletonHandoff
+                    loading={analyticsLoading || refreshing}
+                    skeleton={
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                            {[0, 1, 2, 3].map((i) => (
+                                <div key={i} className="p-4 rounded-2xl border border-slate-200/80 bg-white flex items-start gap-3 overflow-hidden relative">
+                                    <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-slate-100/80 to-transparent pointer-events-none" />
+                                    <div className="size-8 rounded-xl bg-slate-200/80 animate-pulse shrink-0" />
+                                    <div className="flex-1 space-y-2 py-0.5">
+                                        <div className="h-3 w-24 rounded bg-slate-200/90 animate-pulse" />
+                                        <div className="h-2.5 w-full rounded bg-slate-100 animate-pulse" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    }
+                >
+                    <StageFocusGroup className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                        {insights.map((ins, i) => (
+                            <div
+                                key={i}
+                                className={`motion-stage-item p-4 rounded-2xl border flex items-start gap-3 text-xs shadow-2xs transition hover:-translate-y-0.5 ${
+                                    ins.type === 'warning'
+                                        ? 'bg-gradient-to-br from-amber-50 to-orange-50/70 border-amber-200 text-amber-950'
+                                        : ins.type === 'positive'
+                                        ? 'bg-gradient-to-br from-emerald-50 to-teal-50/70 border-emerald-200 text-emerald-950'
+                                        : ins.type === 'accent'
+                                        ? 'bg-gradient-to-br from-sky-50 to-indigo-50/70 border-sky-200 text-sky-950'
+                                        : 'bg-gradient-to-br from-indigo-50 to-violet-50/70 border-indigo-200 text-indigo-950'
+                                }`}
+                            >
+                                <div className={`p-2 rounded-xl shrink-0 ${
+                                    ins.type === 'warning'
+                                        ? 'bg-amber-500 text-white'
+                                        : ins.type === 'positive'
+                                        ? 'bg-emerald-500 text-white'
+                                        : ins.type === 'accent'
+                                        ? 'bg-sky-500 text-white'
+                                        : 'bg-indigo-500 text-white'
+                                }`}>
+                                    {ins.type === 'warning' ? <AlertTriangle size={14} /> : <Sparkles size={14} />}
+                                </div>
+                                <div className="space-y-0.5">
+                                    <p className="font-extrabold">{ins.title}</p>
+                                    <p className="opacity-85 leading-relaxed">{ins.text}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </StageFocusGroup>
+                </SkeletonHandoff>
             )}
 
-            {/* KPI Cards Grid */}
+            {/* KPI Cards Grid (with Partial Skeleton Loading + Velocity Tilt) */}
             {prefs.widgets.kpis && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    {metrics.map((item, idx) => {
-                        const Icon = item.icon
-                        return (
-                            <div
-                                key={idx}
-                                className={`relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br ${item.cardBg} p-5 shadow-xs hover:shadow-md transition-all`}
-                            >
-                                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${item.topBar}`} />
-                                <div className="flex items-center justify-between gap-2 pt-1">
-                                    <div className={`p-2.5 rounded-xl ${item.iconStyle}`}>
-                                        <Icon size={17} />
+                <SkeletonHandoff
+                    loading={analyticsLoading || refreshing}
+                    skeleton={
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            {[0, 1, 2, 3].map((i) => (
+                                <div key={i} className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+                                    <div className="absolute top-0 left-0 right-0 h-1 bg-slate-200" />
+                                    <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-slate-100/80 to-transparent pointer-events-none" />
+                                    <div className="flex items-center justify-between pt-1">
+                                        <div className="size-10 rounded-xl bg-slate-200/80 animate-pulse" />
+                                        <div className="h-5 w-20 rounded-full bg-slate-100 animate-pulse" />
                                     </div>
-                                    <span className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                        item.isPositive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                                    }`}>
-                                        {item.isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-                                        {item.change}
-                                    </span>
+                                    <div className="space-y-2">
+                                        <div className="h-3 w-28 rounded bg-slate-100 animate-pulse" />
+                                        <div className="h-7 w-32 rounded-lg bg-slate-200/90 animate-pulse" />
+                                    </div>
+                                    <div className="h-2.5 w-36 rounded bg-slate-100 animate-pulse" />
                                 </div>
-                                <div className="mt-4">
-                                    <p className="text-xs text-slate-500 font-semibold">{item.title}</p>
-                                    <h3 className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight">{item.value}</h3>
-                                </div>
-                                <p className="text-[11px] text-slate-500 mt-2">{item.subtitle}</p>
-                            </div>
-                        )
-                    })}
-                </div>
+                            ))}
+                        </div>
+                    }
+                >
+                    <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        {metrics.map((item, idx) => {
+                            const Icon = item.icon
+                            return (
+                                <VelocityTiltCard key={idx} maxTilt={5} className="motion-stage-item">
+                                    <div
+                                        className={`relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br ${item.cardBg} p-5 shadow-xs hover:shadow-md transition-all h-full`}
+                                    >
+                                        <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${item.topBar}`} />
+                                        <div className="flex items-center justify-between gap-2 pt-1">
+                                            <div className={`p-2.5 rounded-xl ${item.iconStyle}`}>
+                                                <Icon size={17} />
+                                            </div>
+                                            <span className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                                item.isPositive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                                            }`}>
+                                                {item.isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
+                                                {item.change}
+                                            </span>
+                                        </div>
+                                        <div className="mt-4">
+                                            <p className="text-xs text-slate-500 font-semibold">{item.title}</p>
+                                            <h3 className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight">{item.value}</h3>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 mt-2">{item.subtitle}</p>
+                                    </div>
+                                </VelocityTiltCard>
+                            )
+                        })}
+                    </StageFocusGroup>
+                </SkeletonHandoff>
             )}
 
             {/* Row 1: Sales & Order Velocity + Order Status Breakdown */}

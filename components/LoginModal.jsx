@@ -36,6 +36,7 @@ import NoAccountPrompt from '@/components/NoAccountPrompt';
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint';
 import { isAccountNotFoundError, getPasswordRequirements, resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers';
 import toast from 'react-hot-toast';
+import { TapPillGlide, CrossfadeIcon } from '@/components/motion';
 
 const ROLE_OPTIONS = [
     { 
@@ -483,55 +484,42 @@ export default function LoginModal({
                             <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
                                 Choose Role
                             </label>
-                            <div className="flex flex-wrap sm:flex-nowrap gap-1.5 p-1 bg-slate-100/80 rounded-2xl border border-slate-200/60">
-                                {ROLE_OPTIONS.map((r) => {
-                                    const Icon = r.icon;
-                                    const isSelected = selectedRole === r.id;
-                                    return (
-                                        <button
-                                            key={r.id}
-                                            type="button"
-                                            onClick={() => handleRoleChange(r.id)}
-                                            className={`flex-auto flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
-                                                isSelected
-                                                    ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 font-bold'
-                                                    : 'text-slate-500 hover:text-slate-800'
-                                            }`}
-                                        >
-                                            <Icon size={14} className={`shrink-0 ${isSelected ? 'text-emerald-600' : 'text-slate-400'}`} />
-                                            <span>{r.label}</span>
-                                        </button>
-                                    );
+                            <TapPillGlide
+                                activeId={selectedRole}
+                                onChange={(id) => handleRoleChange(id)}
+                                className="w-full p-1 bg-slate-100/80 rounded-2xl border border-slate-200/60 gap-1"
+                                pillClassName="bg-white shadow-sm border border-slate-200/80 rounded-xl"
+                                activeTextClass="text-emerald-700 font-bold"
+                                inactiveTextClass="text-slate-500 hover:text-slate-800 font-semibold"
+                                itemClassName="flex-1 py-2 px-2.5 rounded-xl text-xs whitespace-nowrap cursor-pointer"
+                                items={ROLE_OPTIONS.map((r) => {
+                                    const Icon = r.icon
+                                    return {
+                                        id: r.id,
+                                        label: r.label,
+                                        icon: <Icon size={14} />,
+                                    }
                                 })}
-                            </div>
+                            />
                         </div>
                     )}
 
                     {/* Mode Selector Tabs (only shown if not in OTP verification or confirm-signup) */}
                     {mode !== 'verify' && mode !== 'confirm-signup' && (
-                        <div className="flex px-6 pt-3 border-b border-slate-100 bg-slate-50/50">
-                            <button
-                                type="button"
-                                onClick={() => handleModeChange('login')}
-                                className={`flex-1 pb-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                                    mode === 'login'
-                                        ? 'border-green-600 text-green-600'
-                                        : 'border-transparent text-slate-400 hover:text-slate-600'
-                                }`}
-                            >
-                                Sign In
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleModeChange('register')}
-                                className={`flex-1 pb-3 text-xs font-semibold transition border-b-2 cursor-pointer ${
-                                    mode === 'register'
-                                        ? 'border-green-600 text-green-600'
-                                        : 'border-transparent text-slate-400 hover:text-slate-600'
-                                }`}
-                            >
-                                Create Account
-                            </button>
+                        <div className="px-6 pt-3 pb-2 border-b border-slate-100 bg-slate-50/50">
+                            <TapPillGlide
+                                activeId={mode}
+                                onChange={(id) => handleModeChange(id)}
+                                className="w-full p-1 bg-slate-200/60 rounded-xl gap-1"
+                                pillClassName="bg-white shadow-xs rounded-lg"
+                                activeTextClass="text-emerald-700 font-bold"
+                                inactiveTextClass="text-slate-500 hover:text-slate-700 font-semibold"
+                                itemClassName="flex-1 py-1.5 text-xs rounded-lg cursor-pointer"
+                                items={[
+                                    { id: 'login', label: 'Sign In' },
+                                    { id: 'register', label: 'Create Account' },
+                                ]}
+                            />
                         </div>
                     )}
 
@@ -676,9 +664,11 @@ export default function LoginModal({
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                            className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer motion-press"
                                         >
-                                            {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                            <CrossfadeIcon iconKey={showPassword ? 'hide' : 'show'}>
+                                                {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                                            </CrossfadeIcon>
                                         </button>
                                     </div>
                                     {mode === 'register' && (

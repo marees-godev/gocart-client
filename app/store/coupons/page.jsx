@@ -22,6 +22,7 @@ import DynamicLoader from '@/components/DynamicLoader'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 import { useDialog } from '@/components/DialogProvider'
 import toast from 'react-hot-toast'
+import { HoldToConfirmButton } from '@/components/motion'
 
 export default function MerchantCoupons() {
     const { formatPrice, symbol } = useCurrency()
@@ -238,14 +239,17 @@ export default function MerchantCoupons() {
                                         >
                                             {coupon.isActive ? 'Active' : 'Disabled'}
                                         </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDeleteCoupon(coupon)}
-                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                            title="Delete coupon"
+                                        <HoldToConfirmButton
+                                            onConfirm={() => handleDeleteCoupon(coupon)}
+                                            idleLabel="Hold"
+                                            holdingLabel="Deleting..."
+                                            confirmedLabel="Deleted"
+                                            duration={650}
+                                            variant="danger"
+                                            className="px-2 py-1 rounded-lg text-[11px]"
                                         >
-                                            <Trash2 size={14} />
-                                        </button>
+                                            <Trash2 size={13} />
+                                        </HoldToConfirmButton>
                                     </div>
                                 </div>
 

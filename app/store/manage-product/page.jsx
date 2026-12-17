@@ -35,6 +35,7 @@ import {
 import { useStore } from "@/components/store/StoreLayout"
 import { useCurrency } from "@/lib/features/currency/useCurrency"
 import { useDialog } from "@/components/DialogProvider"
+import { HoldToConfirmButton } from "@/components/motion"
 
 const PRODUCT_STATUSES = [
     { value: 'PUBLISHED', label: 'Published (Live)' },
@@ -490,14 +491,18 @@ export default function StoreManageProducts() {
                                                     >
                                                         <ExternalLink size={15} />
                                                     </Link>
-                                                    <button
-                                                        onClick={() => handleDeleteProduct(product.id, product.name)}
+                                                    <HoldToConfirmButton
+                                                        onConfirm={() => handleDeleteProduct(product.id, product.name)}
                                                         disabled={deletingId === product.id}
-                                                        className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer disabled:opacity-50"
-                                                        title="Delete product"
+                                                        idleLabel="Hold"
+                                                        holdingLabel="Deleting..."
+                                                        confirmedLabel="Deleted"
+                                                        duration={650}
+                                                        variant="danger"
+                                                        className="px-2 py-1 rounded-lg text-[11px]"
                                                     >
-                                                        <Trash2 size={15} />
-                                                    </button>
+                                                        <Trash2 size={13} />
+                                                    </HoldToConfirmButton>
                                                 </div>
                                             </td>
                                         </tr>

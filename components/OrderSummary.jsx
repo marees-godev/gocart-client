@@ -8,7 +8,9 @@ import {
     CheckCircle2, 
     Loader2, 
     XIcon,
-    Lock
+    Lock,
+    Sparkles,
+    Tag
 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import AddressModal, { resolveUserId } from './AddressModal';
@@ -23,6 +25,7 @@ import { CREATE_ORDER_MUTATION } from '@/lib/graphql/order';
 import { PROCESS_PAYMENT_MUTATION, VERIFY_PAYMENT_MUTATION } from '@/lib/graphql/payment';
 import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery';
 import { VALIDATE_COUPON_QUERY } from '@/lib/graphql/store';
+import { ButtonToProgress, ConfettiBurst, PulseConfirm, RevealMask, MagneticButton, HoldToConfirmButton } from './motion';
 import { ADD_TO_CART_MUTATION, CLEAR_CART_MUTATION, GET_CART_QUERY } from '@/lib/graphql/cart';
 import { clearCart, setCart } from '@/lib/features/cart/cartSlice';
 import { waitForCartSync } from '@/lib/features/cart/cartSync';
@@ -53,17 +56,30 @@ const generateIdempotencyKey = () => {
     return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 };
 
-const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-        if (typeof window === 'undefined') return resolve(false);
-        if (typeof window.Razorpay === 'function') return resolve(true);
+let razorpayLoadPromise = null;
 
+const loadRazorpayScript = () => {
+    if (typeof window === 'undefined') return Promise.resolve(false);
+    if (typeof window.Razorpay === 'function') return Promise.resolve(true);
+    if (razorpayLoadPromise) return razorpayLoadPromise;
+
+    razorpayLoadPromise = new Promise((resolve) => {
         const existingScript = document.querySelector('script[src*="checkout.razorpay.com/v1/checkout.js"]');
         if (existingScript) {
             if (existingScript.dataset.loaded === 'true' && typeof window.Razorpay === 'function') {
                 return resolve(true);
             }
-            existingScript.remove();
+            const onExistingLoad = () => {
+                existingScript.dataset.loaded = 'true';
+                resolve(typeof window.Razorpay === 'function');
+            };
+            const onExistingError = () => {
+                razorpayLoadPromise = null;
+                resolve(false);
+            };
+            existingScript.addEventListener('load', onExistingLoad, { once: true });
+            existingScript.addEventListener('error', onExistingError, { once: true });
+            return;
         }
 
         const script = document.createElement('script');
@@ -72,7 +88,9 @@ const loadRazorpayScript = () => {
 
         const timeout = setTimeout(() => {
             console.error('Timed out loading Razorpay SDK');
-            resolve(typeof window.Razorpay === 'function');
+            const ok = typeof window.Razorpay === 'function';
+            if (!ok) razorpayLoadPromise = null;
+            resolve(ok);
         }, 12000);
 
         script.onload = () => {
@@ -82,11 +100,14 @@ const loadRazorpayScript = () => {
         };
         script.onerror = () => {
             clearTimeout(timeout);
+            razorpayLoadPromise = null;
             console.error('Failed to load Razorpay SDK');
             resolve(false);
         };
         document.body.appendChild(script);
     });
+
+    return razorpayLoadPromise;
 };
 
 const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
@@ -115,13 +136,13 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     const [couponCodeInput, setCouponCodeInput] = useState('');
     const [coupon, setCoupon] = useState('');
     const [validatingCoupon, setValidatingCoupon] = useState(false);
+    const [couponCelebrate, setCouponCelebrate] = useState(false);
+    const [couponShake, setCouponShake] = useState(false);
 
-    // Preload Razorpay SDK when online payment is selected
+    // Preload Razorpay SDK immediately on checkout mount so modal opens without delay
     useEffect(() => {
-        if (paymentMethod === 'RAZORPAY') {
-            loadRazorpayScript();
-        }
-    }, [paymentMethod]);
+        loadRazorpayScript();
+    }, []);
 
     // Fetch user addresses from BE if user is logged in and list is empty
     useEffect(() => {
@@ -248,12 +269,18 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     description: result.coupon?.description || result.message || 'Coupon applied',
                     storeId: String(primaryStoreId),
                 });
+                setCouponCelebrate(true);
+                setTimeout(() => setCouponCelebrate(false), 950);
                 toast.success(result.message || `Coupon ${code} applied!`);
                 setCouponCodeInput('');
             } else {
+                setCouponShake(true);
+                setTimeout(() => setCouponShake(false), 400);
                 toast.error(result?.message || 'Invalid or inapplicable coupon code');
             }
         } catch (err) {
+            setCouponShake(true);
+            setTimeout(() => setCouponShake(false), 400);
             toast.error(err?.message || 'Could not validate coupon code');
         } finally {
             setValidatingCoupon(false);
@@ -312,7 +339,9 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
         let createdOrder = null;
         setIsSubmitting(true);
-        let activeToastId = toast.loading('Creating order...');
+        let activeToastId = toast.loading(paymentMethod === 'RAZORPAY' ? 'Opening Razorpay checkout...' : 'Creating order...');
+        // Overlap Razorpay SDK readiness with cart sync & order creation
+        const razorpaySdkPromise = paymentMethod === 'RAZORPAY' ? loadRazorpayScript() : Promise.resolve(true);
 
         try {
             // Ensure any in-flight Buy Now / Add-to-Cart mutations have settled before creating order
@@ -324,18 +353,21 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     const cartRes = await graphqlRequest(GET_CART_QUERY);
                     let backendCart = cartRes?.cart;
                     if (!backendCart?.items?.length) {
-                        for (const item of items) {
-                            const resolvedVariantId = item.variantId || (Array.isArray(item.variants) && item.variants.length > 0 ? item.variants[0].id : undefined);
-                            const addRes = await graphqlRequest(ADD_TO_CART_MUTATION, {
-                                input: {
-                                    productId: String(item.id || item.productId),
-                                    ...(resolvedVariantId ? { variantId: String(resolvedVariantId) } : {}),
-                                    quantity: Number(item.quantity) || 1,
-                                },
-                            });
-                            if (addRes?.addToCart) {
-                                backendCart = addRes.addToCart;
-                            }
+                        const addResults = await Promise.all(
+                            items.map((item) => {
+                                const resolvedVariantId = item.variantId || (Array.isArray(item.variants) && item.variants.length > 0 ? item.variants[0].id : undefined);
+                                return graphqlRequest(ADD_TO_CART_MUTATION, {
+                                    input: {
+                                        productId: String(item.id || item.productId),
+                                        ...(resolvedVariantId ? { variantId: String(resolvedVariantId) } : {}),
+                                        quantity: Number(item.quantity) || 1,
+                                    },
+                                }).catch(() => null);
+                            })
+                        );
+                        const lastGood = [...addResults].reverse().find((r) => r?.addToCart);
+                        if (lastGood?.addToCart) {
+                            backendCart = lastGood.addToCart;
                         }
                     }
                     if (backendCart) {
@@ -432,22 +464,24 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     throw new Error('Failed to confirm Cash on Delivery payment');
                 }
             } else if (paymentMethod === 'RAZORPAY') {
-                const sdkLoaded = await loadRazorpayScript();
+                // Run Razorpay SDK check & backend payment session init in parallel
+                activeToastId = toast.loading('Initializing Razorpay payment...');
+                const [sdkLoaded, initRes] = await Promise.all([
+                    razorpaySdkPromise,
+                    graphqlRequest(PROCESS_PAYMENT_MUTATION, {
+                        input: {
+                            orderId: createdOrder.id,
+                            paymentMethod: 'RAZORPAY',
+                            idempotencyKey: generateIdempotencyKey(),
+                        }
+                    }),
+                ]);
+                toast.dismiss(activeToastId);
+                activeToastId = null;
+
                 if (!sdkLoaded || typeof window.Razorpay !== 'function') {
                     throw new Error('Unable to load Razorpay payment gateway. Please check your network or ad-blocker and try again.');
                 }
-
-                // 2a. Initialize authoritative payment & Razorpay order on backend
-                activeToastId = toast.loading('Initializing Razorpay payment...');
-                const initRes = await graphqlRequest(PROCESS_PAYMENT_MUTATION, {
-                    input: {
-                        orderId: createdOrder.id,
-                        paymentMethod: 'RAZORPAY',
-                        idempotencyKey: generateIdempotencyKey(),
-                    }
-                });
-                toast.dismiss(activeToastId);
-                activeToastId = null;
 
                 const payInit = initRes?.processPayment;
                 if (!payInit) {
@@ -829,35 +863,74 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     </div>
                 )}
 
-                {
-                    !coupon ? (
-                        <form onSubmit={handleCouponCode} className='flex gap-2 pt-2'>
-                            <input 
-                                onChange={(e) => setCouponCodeInput(e.target.value)} 
-                                value={couponCodeInput} 
-                                type="text" 
-                                placeholder='Enter store coupon code' 
-                                className='border border-slate-200 px-3 py-1.5 rounded-lg w-full text-xs outline-none focus:border-green-500' 
-                            />
-                            <button
-                                type="submit"
-                                disabled={validatingCoupon}
-                                className='bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-900 active:scale-95 transition cursor-pointer disabled:opacity-60'
-                            >
-                                {validatingCoupon ? '...' : 'Apply'}
-                            </button>
-                        </form>
-                    ) : (
-                        <div className='w-full flex items-center justify-between bg-green-50 border border-green-200 text-green-800 p-2 rounded-lg text-xs mt-2'>
-                            <div>
-                                <span className='font-bold uppercase'>{coupon.code}</span>
-                                <span className='text-[11px] text-green-700 block'>{coupon.description}</span>
-                            </div>
-                            <XIcon size={16} onClick={() => setCoupon('')} className='hover:text-red-700 transition cursor-pointer' />
-                        </div>
-                    )
-                }
+                <div className='relative pt-2'>
+                    <ConfettiBurst active={couponCelebrate} />
+                    {
+                        !coupon ? (
+                            <form onSubmit={handleCouponCode} className={`flex gap-2 ${couponShake ? 'motion-shake' : ''}`}>
+                                <div className='relative flex-1'>
+                                    <Tag size={13} className='absolute left-3 top-1/2 -translate-y-1/2 text-slate-400' />
+                                    <input 
+                                        onChange={(e) => setCouponCodeInput(e.target.value)} 
+                                        value={couponCodeInput} 
+                                        type="text" 
+                                        placeholder='Enter store coupon code' 
+                                        className={`border pl-8 pr-3 py-2 rounded-xl w-full text-xs outline-none transition ${
+                                            couponShake
+                                                ? 'border-rose-400 ring-2 ring-rose-500/20 bg-rose-50/40'
+                                                : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15'
+                                        }`} 
+                                    />
+                                </div>
+                                <ButtonToProgress
+                                    type="submit"
+                                    loading={validatingCoupon}
+                                    loadingLabel="Checking"
+                                    className='bg-slate-900 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 shrink-0'
+                                >
+                                    Apply
+                                </ButtonToProgress>
+                            </form>
+                        ) : (
+                            <PulseConfirm active={couponCelebrate} className='w-full'>
+                                <RevealMask className='w-full flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-50 via-teal-50/80 to-emerald-50 border border-dashed border-emerald-400 text-emerald-900 p-3 rounded-xl text-xs shadow-xs'>
+                                    <div className='flex items-center gap-2.5 min-w-0'>
+                                        <div className='size-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs'>
+                                            <Sparkles size={14} />
+                                        </div>
+                                        <div className='min-w-0'>
+                                            <div className='flex items-center gap-1.5 flex-wrap'>
+                                                <span className='font-extrabold uppercase tracking-wider text-emerald-800'>{coupon.code}</span>
+                                                <span className='px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold'>
+                                                    Saved {formatPrice(couponDiscount)}!
+                                                </span>
+                                            </div>
+                                            <span className='text-[11px] text-emerald-700 block truncate mt-0.5'>{coupon.description}</span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setCoupon('')}
+                                        aria-label="Remove coupon"
+                                        className='p-1 rounded-lg text-emerald-700 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0'
+                                    >
+                                        <XIcon size={15} />
+                                    </button>
+                                </RevealMask>
+                            </PulseConfirm>
+                        )
+                    }
+                </div>
             </div>
+
+            {couponDiscount > 0 && (
+                <RevealMask className='mt-3 px-3 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between text-xs'>
+                    <span className='font-semibold text-emerald-800 flex items-center gap-1.5'>
+                        <Sparkles size={13} className='text-emerald-600' /> Total Savings Unlocked
+                    </span>
+                    <span className='font-extrabold text-emerald-700'>{formatPrice(couponDiscount)}</span>
+                </RevealMask>
+            )}
 
             <div className='flex items-baseline justify-between py-4'>
                 <span className='text-sm font-semibold text-slate-700'>Total Authoritative Amount:</span>
@@ -866,24 +939,24 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                 </span>
             </div>
 
-            <button 
-                type="button"
-                disabled={isSubmitting}
-                onClick={handlePlaceOrder}
-                className={`w-full flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold py-3 rounded-xl shadow-md shadow-green-600/20 active:scale-98 transition-all cursor-pointer ${
-                    isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
-                }`}
-            >
-                {isSubmitting ? (
-                    <>
-                        <Loader2 size={16} className='animate-spin' /> Processing Checkout...
-                    </>
-                ) : (
-                    <>
-                        <CheckCircle2 size={16} /> Place Order & Pay
-                    </>
-                )}
-            </button>
+            <div className='space-y-2'>
+                <HoldToConfirmButton
+                    onConfirm={handlePlaceOrder}
+                    duration={750}
+                    variant="primary"
+                    loading={isSubmitting}
+                    loadingLabel="Processing Checkout..."
+                    idleLabel="Hold to Place Order & Pay"
+                    holdingLabel="Keep holding to confirm..."
+                    confirmedLabel="Order Confirmed!"
+                    className="w-full py-3.5 rounded-xl text-sm font-bold shadow-md shadow-emerald-600/20 !border-emerald-700 !bg-gradient-to-r !from-green-600 !to-emerald-600 hover:!from-green-700 hover:!to-emerald-700"
+                >
+                    <CheckCircle2 size={16} /> <span>Hold to Place Order &amp; Pay</span>
+                </HoldToConfirmButton>
+                <p className='text-[11px] text-center text-slate-400 font-medium'>
+                    Hold briefly to confirm
+                </p>
+            </div>
 
             {showAddressModal && (
                 <AddressModal 

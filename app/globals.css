@@ -28,6 +28,315 @@
     to   { opacity: 1; transform: scale(1); }
 }
 
+/* ==========================================================================
+   GoCart Motion & Micro-Interaction System (Doherty Threshold < 400ms)
+   ========================================================================== */
+
+@keyframes pulse-confirm {
+    0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); transform: scale(1); }
+    45%  { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.18); transform: scale(1.035); }
+    100% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); transform: scale(1); }
+}
+
+@keyframes pulse-confirm-indigo {
+    0%   { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); transform: scale(1); }
+    45%  { box-shadow: 0 0 0 8px rgba(99, 102, 241, 0.18); transform: scale(1.035); }
+    100% { box-shadow: 0 0 0 14px rgba(99, 102, 241, 0); transform: scale(1); }
+}
+
+@keyframes reveal-mask-up {
+    from {
+        clip-path: inset(100% 0 0 0);
+        opacity: 0.2;
+        transform: translateY(8px);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes reveal-mask-right {
+    from {
+        clip-path: inset(0 100% 0 0);
+        opacity: 0.2;
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+    }
+}
+
+@keyframes skeleton-handoff {
+    from {
+        opacity: 0;
+        filter: blur(4px);
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        filter: blur(0px);
+        transform: translateY(0);
+    }
+}
+
+@keyframes origin-menu-in {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+        filter: blur(2px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0px);
+    }
+}
+
+@keyframes toggle-squash-thumb {
+    0%   { transform: scaleX(1) scaleY(1); }
+    35%  { transform: scaleX(1.26) scaleY(0.8); }
+    70%  { transform: scaleX(0.94) scaleY(1.06); }
+    100% { transform: scaleX(1) scaleY(1); }
+}
+
+@keyframes icon-blur-in {
+    from {
+        opacity: 0;
+        filter: blur(4px);
+        transform: scale(0.75) rotate(-6deg);
+    }
+    to {
+        opacity: 1;
+        filter: blur(0px);
+        transform: scale(1) rotate(0deg);
+    }
+}
+
+.motion-pulse-confirm {
+    animation: pulse-confirm 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.motion-pulse-confirm-indigo {
+    animation: pulse-confirm-indigo 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.motion-reveal-mask {
+    animation: reveal-mask-up 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-reveal-mask-x {
+    animation: reveal-mask-right 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-skeleton-handoff {
+    animation: skeleton-handoff 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-origin-menu {
+    animation: origin-menu-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-toggle-squash {
+    animation: toggle-squash-thumb 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.motion-icon-blur-in {
+    animation: icon-blur-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Doherty Threshold: snappy tactile press feedback on interactive elements */
+.motion-press {
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.motion-press:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Stage the Focus: subtly soften sibling items when one is hovered/focused */
+@media (hover: hover) {
+    .motion-stage-group:has(.motion-stage-item:hover) .motion-stage-item:not(:hover) {
+        opacity: 0.72;
+        transition: opacity 200ms ease, transform 200ms ease;
+    }
+    .motion-stage-item {
+        transition: opacity 200ms ease, transform 200ms ease;
+    }
+}
+
+/* Expand the Same Element: smooth grid-row height transition */
+.motion-expand-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    opacity: 0;
+}
+.motion-expand-grid[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+.motion-expand-grid > div {
+    overflow: hidden;
+}
+
+/* Celebratory micro-confetti burst (coupon redemption & purchase momentum) */
+@keyframes confetti-pop {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(0.5) rotate(0deg);
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(var(--tx, 24px), var(--ty, -36px), 0) scale(1.05) rotate(var(--rot, 180deg));
+    }
+}
+
+.motion-confetti-piece {
+    animation: confetti-pop 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Floating "+1 Added!" micro-badge */
+@keyframes float-up-fade {
+    0% {
+        opacity: 0;
+        transform: translateY(4px) scale(0.85);
+    }
+    25% {
+        opacity: 1;
+        transform: translateY(-6px) scale(1.04);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+    }
+}
+
+.motion-float-badge {
+    animation: float-up-fade 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Cart Added Popup entrance (stronger presence) */
+@keyframes cart-popup-in {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 24px, 0) scale(0.92);
+        filter: blur(4px);
+    }
+    65% {
+        opacity: 1;
+        transform: translate3d(0, -4px, 0) scale(1.015);
+        filter: blur(0px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0px);
+    }
+}
+
+.motion-cart-popup-in {
+    animation: cart-popup-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes countdown-shrink {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
+}
+
+/* Contextual error shake */
+@keyframes shake-x {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+.motion-shake {
+    animation: shake-x 320ms ease-in-out;
+}
+
+/* Subtle independent scrollbar for sidebars & filter panels */
+.custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.4);
+    border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.65);
+}
+
+/* Dual-thumb Price Range Slider */
+.price-range-input {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: none;
+    background: transparent;
+}
+.price-range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 2.5px solid #10b981;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    cursor: grab;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+.price-range-input::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18), 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+.price-range-input::-webkit-slider-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.08);
+}
+.price-range-input::-moz-range-thumb {
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 2.5px solid #10b981;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    cursor: grab;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .motion-pulse-confirm,
+    .motion-pulse-confirm-indigo,
+    .motion-reveal-mask,
+    .motion-reveal-mask-x,
+    .motion-skeleton-handoff,
+    .motion-origin-menu,
+    .motion-toggle-squash,
+    .motion-icon-blur-in {
+        animation: none !important;
+    }
+    .motion-press,
+    .motion-expand-grid {
+        transition-duration: 0.01ms !important;
+    }
+}
+
 @layer base {
     button {
         cursor: pointer;

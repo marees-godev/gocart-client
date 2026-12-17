@@ -17,6 +17,12 @@ export const metadata = {
 export default function RootLayout({ children }) {
     return (
         <html lang="en">
+            <head>
+                <link rel="preconnect" href="https://checkout.razorpay.com" />
+                <link rel="dns-prefetch" href="https://checkout.razorpay.com" />
+                <link rel="preconnect" href="https://api.razorpay.com" />
+                <link rel="dns-prefetch" href="https://api.razorpay.com" />
+            </head>
             <body className={`${outfit.className} antialiased`}>
                 <StoreProvider>
                     <Toaster 
