@@ -2,7 +2,7 @@
 
 import { addToCart } from "@/lib/features/cart/cartSlice"
 import { enqueueCartSync } from "@/lib/features/cart/cartSync"
-import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, ShieldCheck, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2, Flag, ShoppingBag, Zap, ChevronLeft, ChevronRight } from "lucide-react"
+import { StarIcon, TagIcon, EarthIcon, CreditCardIcon, ShieldCheck, Sparkles, MapPin, Truck, CheckCircle2, AlertCircle, Loader2, Flag, ShoppingBag, Zap, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, useEffect, useRef } from "react"
 import Image from "next/image"
@@ -24,7 +24,7 @@ import { GET_STOCK_QUERY } from "@/lib/graphql/inventory"
 import { GET_LOCATION_BY_PINCODE_QUERY } from "@/lib/graphql/address"
 import { getCachedStock, setCachedStock } from "@/lib/stockCache"
 
-const ProductDetails = ({ product }) => {
+const ProductDetails = ({ product, onVariantChange }) => {
     const productId = product.id
     const { formatPrice } = useCurrency()
 
@@ -45,6 +45,10 @@ const ProductDetails = ({ product }) => {
     const [mainImage, setMainImage] = useState(images[0])
     const [mainLoaded, setMainLoaded] = useState(false)
     const [selectedVariant, setSelectedVariant] = useState(activeVariants[0] || null)
+
+    useEffect(() => {
+        onVariantChange?.(selectedVariant)
+    }, [selectedVariant, onVariantChange])
 
     // Safety fallback: auto-clear loading state if browser already has image in cache
     useEffect(() => {
@@ -180,7 +184,11 @@ const ProductDetails = ({ product }) => {
     const [addedCelebrate, setAddedCelebrate] = useState(false)
     const [imgDragOffset, setImgDragOffset] = useState(0)
     const [imgDragging, setImgDragging] = useState(false)
-    const imgDragRef = useRef({ active: false, startX: 0, startTime: 0 })
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [zoomLevel, setZoomLevel] = useState(1)
+    const [pan, setPan] = useState({ x: 0, y: 0 })
+    const panDragRef = useRef({ active: false, startX: 0, startY: 0, baseX: 0, baseY: 0, moved: false })
+    const imgDragRef = useRef({ active: false, startX: 0, startTime: 0, moved: false })
     const { pulsing: cartPulsing, trigger: triggerCartPulse } = usePulseConfirm()
 
     const handleCheckPincode = async (e) => {
@@ -232,10 +240,44 @@ const ProductDetails = ({ product }) => {
     const discount = activeMrp > activePrice ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0
     const activeImageIndex = Math.max(0, images.indexOf(mainImage))
 
+    useEffect(() => {
+        if (!lightboxOpen) {
+            setZoomLevel(1)
+            setPan({ x: 0, y: 0 })
+            return
+        }
+        const onKey = (e) => {
+            if (e.key === 'Escape') setLightboxOpen(false)
+            else if (e.key === '+' || e.key === '=') setZoomLevel((z) => Math.min(3, Number((z + 0.5).toFixed(1))))
+            else if (e.key === '-') setZoomLevel((z) => {
+                const next = Math.max(1, Number((z - 0.5).toFixed(1)))
+                if (next === 1) setPan({ x: 0, y: 0 })
+                return next
+            })
+            else if (e.key === '0') { setZoomLevel(1); setPan({ x: 0, y: 0 }) }
+            else if (e.key === 'ArrowRight' && images.length > 1) {
+                const nextIdx = (activeImageIndex + 1) % images.length
+                setMainImage(images[nextIdx])
+                setMainLoaded(false)
+                setZoomLevel(1); setPan({ x: 0, y: 0 })
+            } else if (e.key === 'ArrowLeft' && images.length > 1) {
+                const prevIdx = (activeImageIndex - 1 + images.length) % images.length
+                setMainImage(images[prevIdx])
+                setMainLoaded(false)
+                setZoomLevel(1); setPan({ x: 0, y: 0 })
+            }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [lightboxOpen, activeImageIndex, images])
+
     const selectedVariantId = selectedVariant?.id ? String(selectedVariant.id) : null
-    const isCurrentInCart = Array.isArray(cartItemList) && cartItemList.length > 0
-        ? cartItemList.some((it) => String(it.productId) === String(productId) && (it.variantId ? String(it.variantId) : null) === selectedVariantId)
-        : Boolean(cart[productId])
+    const matchedCartItem = Array.isArray(cartItemList)
+        ? cartItemList.find((it) => String(it.productId) === String(productId) && (it.variantId ? String(it.variantId) : null) === selectedVariantId)
+        : null
+    const isCurrentInCart = matchedCartItem
+        ? (Number(matchedCartItem.quantity) || 0) > 0
+        : (Number(cart[productId]) || 0) > 0
 
     const handleBuyNow = () => {
         if (isOutOfStock) return
@@ -306,27 +348,39 @@ const ProductDetails = ({ product }) => {
 
                 <div
                     onPointerDown={(e) => {
-                        if (images.length <= 1 || e.button !== 0 || e.target.closest('button')) return
-                        imgDragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
-                        setImgDragging(true)
-                        setImgDragOffset(0)
+                        if (e.button !== undefined && e.button !== 0) return
+                        if (e.target.closest('button')) return
+                        imgDragRef.current = { active: true, startX: e.clientX, startTime: performance.now(), moved: false }
+                        if (images.length > 1) {
+                            setImgDragging(true)
+                            setImgDragOffset(0)
+                        }
                     }}
                     onPointerMove={(e) => {
                         if (!imgDragRef.current.active) return
-                        setImgDragOffset(Math.max(-160, Math.min(160, e.clientX - imgDragRef.current.startX)))
+                        const dx = e.clientX - imgDragRef.current.startX
+                        if (Math.abs(dx) > 6) imgDragRef.current.moved = true
+                        if (images.length > 1) {
+                            setImgDragOffset(Math.max(-160, Math.min(160, dx)))
+                        }
                     }}
                     onPointerUp={() => {
                         if (!imgDragRef.current.active) return
-                        const elapsed = Math.max(1, performance.now() - imgDragRef.current.startTime)
-                        const threshold = Math.abs(imgDragOffset) / elapsed > 0.35 ? 24 : 50
-                        if (imgDragOffset < -threshold) {
-                            const nextIdx = (activeImageIndex + 1) % images.length
-                            setMainImage(images[nextIdx])
-                            setMainLoaded(false)
-                        } else if (imgDragOffset > threshold) {
-                            const prevIdx = (activeImageIndex - 1 + images.length) % images.length
-                            setMainImage(images[prevIdx])
-                            setMainLoaded(false)
+                        const wasMoved = imgDragRef.current.moved
+                        if (images.length > 1 && wasMoved) {
+                            const elapsed = Math.max(1, performance.now() - imgDragRef.current.startTime)
+                            const threshold = Math.abs(imgDragOffset) / elapsed > 0.35 ? 24 : 50
+                            if (imgDragOffset < -threshold) {
+                                const nextIdx = (activeImageIndex + 1) % images.length
+                                setMainImage(images[nextIdx])
+                                setMainLoaded(false)
+                            } else if (imgDragOffset > threshold) {
+                                const prevIdx = (activeImageIndex - 1 + images.length) % images.length
+                                setMainImage(images[prevIdx])
+                                setMainLoaded(false)
+                            }
+                        } else if (!wasMoved) {
+                            setLightboxOpen(true)
                         }
                         imgDragRef.current.active = false
                         setImgDragging(false)
@@ -339,10 +393,15 @@ const ProductDetails = ({ product }) => {
                             setImgDragOffset(0)
                         }
                     }}
-                    className={`relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/90 rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs overflow-hidden select-none ${
-                        images.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                    className={`group/img relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/90 rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs overflow-hidden select-none cursor-zoom-in ${
+                        images.length > 1 ? 'active:cursor-grabbing' : ''
                     }`}
+                    title="Click to zoom image"
                 >
+                    <span className="absolute top-4 right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-slate-600 border border-slate-200/80 shadow-2xs opacity-80 group-hover/img:opacity-100 transition pointer-events-none">
+                        <ZoomIn size={12} className="text-emerald-600" />
+                        <span className="hidden sm:inline">Click to zoom</span>
+                    </span>
                     {/* Ambient studio backdrop */}
                     <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(241,245,249,0.6)_100%)] pointer-events-none" />
 
@@ -538,10 +597,10 @@ const ProductDetails = ({ product }) => {
 
                 {/* Add to Cart & Buy Now Actions */}
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                    {cart[productId] && (
+                    {isCurrentInCart && (
                         <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
                             <span className="text-xs text-slate-500 font-semibold">Qty</span>
-                            <Counter productId={productId} />
+                            <Counter productId={productId} variantId={selectedVariantId} />
                         </div>
                     )}
                     {stockLoading && liveStock === null && statusUpper !== 'OUT_OF_STOCK' && product?.inStock !== false ? (
@@ -702,6 +761,197 @@ const ProductDetails = ({ product }) => {
                     onClose={() => setShowExchangeModal(false)}
                     onQuoteLocked={(q) => setLockedQuote(q)}
                 />
+            )}
+
+            {/* Full-Screen Product Image Lightbox with Zoom & Pan */}
+            {lightboxOpen && (
+                <div
+                    onClick={() => setLightboxOpen(false)}
+                    className="fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-8 motion-origin-menu origin-center"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Product image zoom viewer"
+                >
+                    {/* Top Zoom Controls Bar */}
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-4 inset-x-4 sm:top-6 sm:inset-x-8 flex items-center justify-between pointer-events-none z-30"
+                    >
+                        <div className="pointer-events-auto inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md border border-white/20 rounded-full px-2.5 py-1.5 text-white text-xs font-semibold">
+                            <button
+                                type="button"
+                                onClick={() => setZoomLevel((z) => {
+                                    const next = Math.max(1, Number((z - 0.5).toFixed(1)))
+                                    if (next === 1) setPan({ x: 0, y: 0 })
+                                    return next
+                                })}
+                                disabled={zoomLevel <= 1}
+                                aria-label="Zoom out"
+                                className="p-1.5 rounded-full hover:bg-white/20 disabled:opacity-40 cursor-pointer transition"
+                            >
+                                <ZoomOut size={15} />
+                            </button>
+                            <span className="min-w-[42px] text-center font-mono font-bold tabular-nums">
+                                {Math.round(zoomLevel * 100)}%
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setZoomLevel((z) => Math.min(3, Number((z + 0.5).toFixed(1))))}
+                                disabled={zoomLevel >= 3}
+                                aria-label="Zoom in"
+                                className="p-1.5 rounded-full hover:bg-white/20 disabled:opacity-40 cursor-pointer transition"
+                            >
+                                <ZoomIn size={15} />
+                            </button>
+                            {zoomLevel > 1 && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setZoomLevel(1); setPan({ x: 0, y: 0 }) }}
+                                    aria-label="Reset zoom"
+                                    className="p-1.5 rounded-full hover:bg-white/20 cursor-pointer transition ml-0.5"
+                                    title="Reset zoom"
+                                >
+                                    <RotateCcw size={14} />
+                                </button>
+                            )}
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setLightboxOpen(false)}
+                            aria-label="Close image viewer"
+                            className="pointer-events-auto size-10 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/20 flex items-center justify-center motion-press cursor-pointer"
+                        >
+                            <X size={20} />
+                        </button>
+                    </div>
+
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        onWheel={(e) => {
+                            e.preventDefault()
+                            const delta = e.deltaY < 0 ? 0.25 : -0.25
+                            setZoomLevel((z) => {
+                                const next = Math.max(1, Math.min(3, Number((z + delta).toFixed(2))))
+                                if (next === 1) setPan({ x: 0, y: 0 })
+                                return next
+                            })
+                        }}
+                        onPointerDown={(e) => {
+                            if (e.button !== 0 || e.target.closest('button')) return
+                            panDragRef.current = { active: true, startX: e.clientX, startY: e.clientY, baseX: pan.x, baseY: pan.y, moved: false }
+                        }}
+                        onPointerMove={(e) => {
+                            if (!panDragRef.current.active || zoomLevel <= 1) return
+                            const dx = e.clientX - panDragRef.current.startX
+                            const dy = e.clientY - panDragRef.current.startY
+                            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) panDragRef.current.moved = true
+                            const limit = (zoomLevel - 1) * 180
+                            setPan({
+                                x: Math.max(-limit, Math.min(limit, panDragRef.current.baseX + dx)),
+                                y: Math.max(-limit, Math.min(limit, panDragRef.current.baseY + dy)),
+                            })
+                        }}
+                        onPointerUp={() => {
+                            if (!panDragRef.current.active) return
+                            const wasMoved = panDragRef.current.moved
+                            panDragRef.current.active = false
+                            if (!wasMoved) {
+                                setZoomLevel((z) => {
+                                    if (z > 1) {
+                                        setPan({ x: 0, y: 0 })
+                                        return 1
+                                    }
+                                    return 2.2
+                                })
+                            }
+                        }}
+                        className={`relative max-w-4xl w-full h-[72vh] bg-white rounded-3xl p-6 sm:p-10 flex items-center justify-center shadow-2xl overflow-hidden select-none ${
+                            zoomLevel > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+                        }`}
+                    >
+                        {images.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="Previous image"
+                                onClick={() => {
+                                    const prevIdx = (activeImageIndex - 1 + images.length) % images.length
+                                    setMainImage(images[prevIdx])
+                                    setMainLoaded(false)
+                                    setZoomLevel(1); setPan({ x: 0, y: 0 })
+                                }}
+                                className="absolute left-3 sm:left-5 z-20 size-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-lg flex items-center justify-center motion-press cursor-pointer"
+                            >
+                                <ChevronLeft size={20} />
+                            </button>
+                        )}
+
+                        <Image
+                            src={mainImage || assets.product_img1}
+                            alt={product.name || "Product"}
+                            width={900}
+                            height={900}
+                            unoptimized
+                            draggable={false}
+                            style={{
+                                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomLevel})`,
+                                transition: panDragRef.current.active ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            }}
+                            className="object-contain max-h-[64vh] w-auto pointer-events-none"
+                        />
+
+                        {images.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="Next image"
+                                onClick={() => {
+                                    const nextIdx = (activeImageIndex + 1) % images.length
+                                    setMainImage(images[nextIdx])
+                                    setMainLoaded(false)
+                                    setZoomLevel(1); setPan({ x: 0, y: 0 })
+                                }}
+                                className="absolute right-3 sm:right-5 z-20 size-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-lg flex items-center justify-center motion-press cursor-pointer"
+                            >
+                                <ChevronRight size={20} />
+                            </button>
+                        )}
+
+                        <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/70 text-white text-[11px] font-medium">
+                            {zoomLevel > 1 ? 'Drag to pan • Click or scroll to zoom' : 'Click or scroll to zoom in'}
+                        </span>
+                    </div>
+
+                    {images.length > 1 && (
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-4 flex items-center gap-2 overflow-x-auto max-w-full px-2 py-1"
+                        >
+                            {images.map((img, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => {
+                                        setMainImage(img)
+                                        setMainLoaded(false)
+                                        setZoomLevel(1); setPan({ x: 0, y: 0 })
+                                    }}
+                                    className={`size-14 rounded-xl bg-white p-1.5 border-2 transition cursor-pointer shrink-0 ${
+                                        mainImage === img ? 'border-emerald-400 scale-105 shadow-md' : 'border-transparent opacity-65 hover:opacity-100'
+                                    }`}
+                                >
+                                    <Image
+                                        src={img}
+                                        alt={`Thumbnail ${idx + 1}`}
+                                        width={56}
+                                        height={56}
+                                        unoptimized
+                                        className="w-full h-full object-contain"
+                                    />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
             )}
         </div>
     )

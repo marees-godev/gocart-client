@@ -181,19 +181,29 @@ export default function StoreShop() {
         }
     }, [username, reduxProducts])
 
-    // Extract dynamic category pills from store products
+    const reduxCategories = useSelector((state) => state.product?.categories || [])
+
+    const categoryNameById = useMemo(() => {
+        const m = new Map()
+        reduxCategories.forEach((c) => m.set(String(c.id), c.name))
+        return m
+    }, [reduxCategories])
+
+    // Extract dynamic category pills from store products (only when 2+ real categories exist)
     const availableCategories = useMemo(() => {
         const catMap = new Map()
         products.forEach((p) => {
-            const catName = p.category?.name || p.category || 'General'
-            catMap.set(catName, (catMap.get(catName) || 0) + 1)
+            const rawCat = p.category?.name || (p.category && p.category !== 'General' ? p.category : null) || categoryNameById.get(String(p.categoryId))
+            if (!rawCat) return
+            catMap.set(rawCat, (catMap.get(rawCat) || 0) + 1)
         })
 
-        return Array.from(catMap.entries()).map(([name, count]) => ({
+        const list = Array.from(catMap.entries()).map(([name, count]) => ({
             name,
             count
         }))
-    }, [products])
+        return list.length >= 2 ? list : []
+    }, [products, categoryNameById])
 
     // Filter and sort products (prefer backend search results when available)
     const filteredProducts = useMemo(() => {
@@ -211,7 +221,7 @@ export default function StoreShop() {
 
                 // Category filter
                 if (selectedCategory !== 'ALL') {
-                    const prodCat = p.category?.name || p.category || 'General'
+                    const prodCat = p.category?.name || (p.category && p.category !== 'General' ? p.category : null) || categoryNameById.get(String(p.categoryId)) || ''
                     if (prodCat.toLowerCase() !== selectedCategory.toLowerCase()) return false
                 }
 

@@ -193,7 +193,8 @@ const Hero = () => {
         if (slides.length <= 1) return
         if (e.button !== undefined && e.button !== 0) return
         if (e.target.closest('a, button')) return
-        dragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
+        dragRef.current = { active: true, startX: e.clientX, startTime: performance.now(), moved: false }
+        e.currentTarget.setPointerCapture?.(e.pointerId)
         setIsDragging(true)
         setDragOffset(0)
     }
@@ -201,14 +202,18 @@ const Hero = () => {
     const handlePointerMove = (e) => {
         if (!dragRef.current.active) return
         const dx = e.clientX - dragRef.current.startX
-        setDragOffset(Math.max(-220, Math.min(220, dx)))
+        if (Math.abs(dx) > 6) dragRef.current.moved = true
+        setDragOffset(Math.max(-320, Math.min(320, dx)))
     }
 
-    const handlePointerEnd = () => {
+    const handlePointerEnd = (e) => {
         if (!dragRef.current.active) return
+        if (e?.pointerId !== undefined) {
+            try { e.currentTarget?.releasePointerCapture?.(e.pointerId) } catch {}
+        }
         const elapsed = Math.max(1, performance.now() - dragRef.current.startTime)
         const velocity = Math.abs(dragOffset) / elapsed
-        const threshold = velocity > 0.35 ? 28 : 60
+        const threshold = velocity > 0.3 ? 28 : 65
         if (dragOffset < -threshold) goNext()
         else if (dragOffset > threshold) goPrev()
         dragRef.current.active = false
@@ -219,31 +224,41 @@ const Hero = () => {
     return (
         <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8'>
             <div className='my-3 sm:my-5'>
-                {/* Full-Width Auto-Sliding Hero Carousel with Mouse Drag-to-Swipe */}
+                {/* Full-Width Auto-Sliding Hero Carousel with Slick Horizontal Mouse Drag */}
                 <div
-                    className={`w-full min-w-0 relative ${currentSlide.containerBg} rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden group min-h-[380px] sm:min-h-[450px] lg:min-h-[490px] transition-colors duration-700 select-none cursor-grab active:cursor-grabbing`}
+                    className={`w-full min-w-0 relative ${currentSlide.containerBg} rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden group min-h-[380px] sm:min-h-[450px] lg:min-h-[490px] transition-colors duration-500 select-none cursor-grab active:cursor-grabbing touch-pan-y`}
                     onMouseEnter={() => setIsPaused(true)}
                     onMouseLeave={() => {
                         setIsPaused(false)
-                        handlePointerEnd()
+                        if (dragRef.current.active) handlePointerEnd()
                     }}
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerEnd}
                     onPointerCancel={handlePointerEnd}
-                    style={{
-                        transform: dragOffset ? `translate3d(${dragOffset * 0.12}px, 0, 0)` : undefined,
-                        transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 700ms ease',
+                    onClickCapture={(e) => {
+                        if (dragRef.current.moved) {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            dragRef.current.moved = false
+                        }
                     }}
                 >
+                    <div
+                        className={`flex h-full ${
+                            isDragging ? 'transition-none' : 'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        }`}
+                        style={{
+                            transform: `translate3d(calc(-${activeSlide * 100}% + ${dragOffset}px), 0, 0)`,
+                        }}
+                    >
                     {slides.map((slide, idx) => {
                         const isActive = idx === activeSlide
                         return (
                             <div
                                 key={slide.id}
                                 aria-hidden={!isActive}
-                                className={`absolute inset-0 transition-all duration-700 ease-out ${isActive ? 'opacity-100 scale-100 z-10' : 'opacity-0 scale-[1.02] z-0 pointer-events-none'
-                                    }`}
+                                className={`relative w-full shrink-0 min-h-[380px] sm:min-h-[450px] lg:min-h-[490px] overflow-hidden ${slide.containerBg}`}
                             >
                                 {/* Right-Anchored 16:9 Model Box (Matches Natural Aspect Ratio — No Over-Zoom, 100% Opacity) */}
                                 <div
@@ -258,6 +273,7 @@ const Hero = () => {
                                         alt={slide.alt}
                                         fill
                                         priority={idx === 0}
+                                        draggable={false}
                                         sizes='(max-width: 1480px) 58vw, 830px'
                                         className='object-cover object-[center_12%] transition-transform duration-[4500ms] ease-out group-hover:scale-[1.02]'
                                     />
@@ -270,6 +286,7 @@ const Hero = () => {
                                         alt={slide.alt}
                                         fill
                                         priority={idx === 0}
+                                        draggable={false}
                                         sizes='100vw'
                                         className='object-cover object-[75%_15%]'
                                     />
@@ -316,6 +333,7 @@ const Hero = () => {
                             </div>
                         )
                     })}
+                    </div>
 
                     {/* Prev / Next Controls (Bottom-Right Corner so they never overlap text) */}
                     <div className='absolute bottom-4 right-6 sm:right-12 lg:right-14 z-20 flex items-center gap-2'>

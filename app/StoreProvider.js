@@ -270,11 +270,17 @@ function ProductInitializer() {
         }
 
         const storeMap = new Map((Array.isArray(fetchedStores) ? fetchedStores : []).map(s => [String(s.id), s]))
+        const catMap = new Map((Array.isArray(fetchedCats) ? fetchedCats : []).map(c => [String(c.id), c]))
 
         if (Array.isArray(fetchedList) && fetchedList.length > 0) {
           const enriched = fetchedList.map(p => {
             const matchedStore = p.store || (p.storeId ? storeMap.get(String(p.storeId)) : null)
-            return matchedStore ? { ...p, store: matchedStore } : p
+            const matchedCat = (p.category && typeof p.category === 'object' ? p.category : null) || (p.categoryId ? catMap.get(String(p.categoryId)) : null)
+            return {
+              ...p,
+              ...(matchedStore ? { store: matchedStore } : {}),
+              ...(matchedCat ? { category: matchedCat } : {}),
+            }
           })
           if (typeof window !== 'undefined') {
             try {

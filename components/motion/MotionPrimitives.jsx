@@ -401,6 +401,7 @@ export function ButtonToProgress({
     loadingLabel = 'Processing...',
     successLabel = 'Done!',
     disabled = false,
+    magnetic = true,
     children,
     className = '',
     onClick,
@@ -408,9 +409,10 @@ export function ButtonToProgress({
     ...props
 }) {
     const stateKey = success ? 'success' : loading ? 'loading' : 'idle'
+    const Comp = magnetic ? MagneticButton : 'button'
 
     return (
-        <button
+        <Comp
             type={type}
             disabled={disabled || loading}
             onClick={onClick}
@@ -443,7 +445,7 @@ export function ButtonToProgress({
                     children
                 )}
             </CrossfadeIcon>
-        </button>
+        </Comp>
     )
 }
 

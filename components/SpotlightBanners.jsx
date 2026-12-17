@@ -111,7 +111,7 @@ export default function SpotlightBanners() {
 
                 {/* Spotlight 2: Seamless Charcoal-Slate Editorial Card with Studio Halo Disc */}
                 <Link
-                    href='/shop'
+                    href='/shop?discount=10&sort=discount_desc'
                     className='flex items-center justify-between w-full bg-gradient-to-r from-[#161a1d] via-[#1c2125] to-[#23282c] text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden border border-amber-400/30 shadow-md group hover:shadow-xl hover:-translate-y-0.5 hover:border-amber-300/70 transition-all duration-300 cursor-pointer min-h-[225px]'
                 >
                     {/* Soft Warm Ambient Glow on Left */}
