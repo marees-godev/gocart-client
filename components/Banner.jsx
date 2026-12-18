@@ -50,13 +50,13 @@ export default function Banner() {
         : 'Free delivery on orders over ₹500 — apply verified store coupons at checkout'
 
     return (
-        <div className="w-full py-1.5 text-xs sm:text-sm text-white bg-gradient-to-r from-black via-neutral-900 to-green-900 border-b border-green-700/50">
+        <div className="w-full py-1.5 text-xs sm:text-sm text-[#F0EEE9] bg-[#1C1B19] dark:bg-[#22211F] border-b border-[#393630]">
             <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3'>
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="px-2.5 py-0.5 rounded-full bg-green-600 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#B49A70] text-[#171716] text-[10px] font-bold uppercase tracking-wider shrink-0">
                         {hasPromoCoupon ? PROMO_COUPON_CODE : 'FREE SHIPPING'}
                     </span>
-                    <p className="font-medium text-slate-100 truncate">
+                    <p className="font-medium text-[#F0EEE9] truncate">
                         {bannerMessage}
                     </p>
                 </div>
@@ -66,7 +66,7 @@ export default function Banner() {
                             <MagneticButton
                                 onClick={handleClaim}
                                 type="button"
-                                className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs cursor-pointer max-sm:hidden"
+                                className="font-bold text-xs text-[#171716] bg-[#B49A70] hover:bg-[#c4aa80] px-4 py-1.5 rounded-full shadow-xs cursor-pointer max-sm:hidden"
                             >
                                 Claim Offer
                             </MagneticButton>
@@ -75,7 +75,7 @@ export default function Banner() {
                         <MagneticButton
                             as={Link}
                             href="/shop"
-                            className="font-bold text-xs text-neutral-950 bg-green-500 hover:bg-green-400 px-4 py-1.5 rounded-full shadow-xs max-sm:hidden"
+                            className="font-bold text-xs text-[#171716] bg-[#B49A70] hover:bg-[#c4aa80] px-4 py-1.5 rounded-full shadow-xs max-sm:hidden"
                         >
                             Shop Now
                         </MagneticButton>

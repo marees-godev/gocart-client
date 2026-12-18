@@ -925,7 +925,7 @@ export default function MerchantStoreSettings() {
                                         toast.error(err.message || 'Failed to delete merchant account')
                                     }
                                 }}
-                                className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer"
+                                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 text-white border border-rose-700 dark:border-rose-500 rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-colors"
                             >
                                 Delete Merchant Account
                             </button>

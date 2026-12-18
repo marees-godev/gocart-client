@@ -163,8 +163,8 @@ const ProductCard = ({ product }) => {
         if (stockLoading && liveInventory === null) {
             return {
                 text: 'Checking stock...',
-                className: 'text-slate-500 bg-slate-100/90 border-slate-200/80 animate-pulse',
-                dotClassName: 'bg-slate-400',
+                className: 'text-[#66625B] dark:text-[#B8B4AB] bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630] animate-pulse',
+                dotClassName: 'bg-[#9A7D52]',
                 isUrgent: false,
             }
         }
@@ -174,7 +174,7 @@ const ProductCard = ({ product }) => {
         if (isLowByQty || statusUpper === 'LOW_STOCK') {
             return {
                 text: effectiveStock !== null && effectiveStock > 0 ? `Only ${effectiveStock} left in stock` : 'Low Stock',
-                className: 'text-amber-800 bg-amber-50/90 border-amber-200/70',
+                className: 'text-amber-800 dark:text-[#D48C46] bg-amber-50/90 dark:bg-[#2C2A26] border-amber-200/70 dark:border-[#D48C46]/40',
                 dotClassName: 'bg-amber-500 animate-pulse',
                 isUrgent: true,
             }
@@ -184,8 +184,8 @@ const ProductCard = ({ product }) => {
         if (Array.isArray(product?.variants) && product.variants.length > 1) {
             return {
                 text: `In Stock • ${product.variants.length} Options`,
-                className: 'text-emerald-800 bg-emerald-50/90 border-emerald-200/70',
-                dotClassName: 'bg-emerald-500',
+                className: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
+                dotClassName: 'bg-[#9A7D52] dark:bg-[#B49A70]',
                 isUrgent: false,
             }
         }
@@ -197,16 +197,16 @@ const ProductCard = ({ product }) => {
         if (effectiveStock === null) {
             return {
                 text: 'Checking stock',
-                className: 'text-slate-600 bg-slate-100/80 border-slate-200/70',
-                dotClassName: 'bg-slate-400',
+                className: 'text-[#66625B] dark:text-[#B8B4AB] bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
+                dotClassName: 'bg-[#9A7D52]',
                 isUrgent: false,
             }
         }
 
         return {
             text: 'In Stock',
-            className: 'text-emerald-800 bg-emerald-50/90 border-emerald-200/70',
-            dotClassName: 'bg-emerald-500',
+            className: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
+            dotClassName: 'bg-[#9A7D52] dark:bg-[#B49A70]',
             isUrgent: false,
         }
     }, [effectiveStock, isOutOfStock, lowStockThreshold, statusUpper, product?.variants, stockLoading, liveInventory])
@@ -318,10 +318,10 @@ const ProductCard = ({ product }) => {
         <VelocityTiltCard maxTilt={5} disabled={isOutOfStock} className="motion-stage-item w-full flex">
         <div
             onClick={() => router.push(`/product/${product.id}`)}
-            className='group relative flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:-translate-y-1 hover:border-emerald-300/80 hover:shadow-xl hover:shadow-slate-900/8 transition-all duration-300 overflow-hidden select-none w-full cursor-pointer'
+            className='group relative flex flex-col bg-white dark:bg-[#22211F] rounded-2xl border border-[#E4DFD6] dark:border-[#393630] shadow-xs hover:-translate-y-1 hover:border-[#9A7D52] dark:hover:border-[#B49A70] hover:shadow-xl hover:shadow-black/10 transition-all duration-300 overflow-hidden select-none w-full cursor-pointer'
         >
             {/* Top Media Showcase Container */}
-            <div className='relative h-48 sm:h-52 w-full overflow-hidden bg-gradient-to-br from-slate-50 via-slate-100/60 to-slate-100 border-b border-slate-100 p-4 flex items-center justify-center'>
+            <div className='relative h-52 sm:h-56 w-full overflow-hidden bg-[#F7F5F0] dark:bg-[#EAE5DC] shadow-[inset_0_0_28px_rgba(28,27,25,0.05)] border-b border-[#E4DFD6] dark:border-[#393630] p-4 flex items-center justify-center'>
                 <Link
                     href={`/product/${product.id}`}
                     onClick={(e) => e.stopPropagation()}
@@ -349,7 +349,7 @@ const ProductCard = ({ product }) => {
                         unoptimized
                         onLoad={() => setLoaded(true)}
                         onError={() => setLoaded(true)}
-                        className={`max-h-full max-w-full w-auto h-auto object-contain rounded-xl drop-shadow-sm transition-transform duration-500 ease-out ${
+                        className={`max-h-full max-w-full w-auto h-auto object-contain mix-blend-multiply rounded-xl drop-shadow-sm transition-transform duration-500 ease-out ${
                             isOutOfStock ? 'opacity-45 grayscale-[60%]' : 'group-hover:scale-105'
                         }`}
                         src={imageSrc}
@@ -363,14 +363,14 @@ const ProductCard = ({ product }) => {
                         Sold Out
                     </div>
                 ) : discount > 0 && (
-                    <div className='absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-sm shadow-rose-500/25 ring-1 ring-white/40 select-none pointer-events-none'>
+                    <div className='absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight bg-[#1C1B19] text-[#B49A70] border border-[#393630] shadow-sm select-none pointer-events-none'>
                         <span>{discount}% OFF</span>
                     </div>
                 )}
             </div>
 
             {/* Product Meta & Pricing */}
-            <div className='p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3 bg-white'>
+            <div className='p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3 bg-white dark:bg-[#22211F]'>
                 <div className='space-y-2'>
                     {/* Rating & Stock Badge */}
                     <div className='flex items-center justify-between gap-2 flex-wrap min-h-[20px]'>
@@ -382,7 +382,7 @@ const ProductCard = ({ product }) => {
                                             key={index}
                                             size={11}
                                             className='text-transparent'
-                                            fill={Math.round(rating) >= index + 1 ? "#00C950" : "#E2E8F0"}
+                                            fill={Math.round(rating) >= index + 1 ? "#B49A70" : "#D6D1C7"}
                                         />
                                     ))}
                                 </div>
@@ -400,27 +400,27 @@ const ProductCard = ({ product }) => {
                     </div>
 
                     {/* Product Name */}
-                    <h3 className='font-semibold text-slate-800 group-hover:text-emerald-700 transition-colors text-xs sm:text-sm line-clamp-2 leading-snug' title={product.name}>
+                    <h3 className='font-semibold text-[#1C1B19] dark:text-[#F0EEE9] group-hover:text-[#9A7D52] dark:group-hover:text-[#B49A70] transition-colors text-xs sm:text-sm line-clamp-2 leading-snug' title={product.name}>
                         {product.name}
                     </h3>
                 </div>
 
                 {/* Price & Actions */}
-                <div className='pt-2.5 border-t border-slate-100/90 space-y-2.5'>
+                <div className='pt-2.5 border-t border-[#E4DFD6] dark:border-[#393630] space-y-2.5'>
                     <div className='flex items-center justify-between gap-2 flex-wrap'>
                         <div className='flex items-baseline gap-1.5 flex-wrap'>
-                            <span className={`font-extrabold text-base sm:text-lg tracking-tight ${isOutOfStock ? 'text-slate-400' : 'text-slate-900'}`}>
+                            <span className={`font-extrabold text-base sm:text-lg tracking-tight ${isOutOfStock ? 'text-[#66625B]' : 'text-[#1C1B19] dark:text-[#F0EEE9]'}`}>
                                 {formatPrice(product.price)}
                             </span>
                             {discount > 0 && (
-                                <span className='text-xs text-slate-400 line-through font-medium'>
+                                <span className='text-xs text-[#66625B] dark:text-[#B8B4AB] line-through font-medium'>
                                     {formatPrice(mrp)}
                                 </span>
                             )}
                         </div>
                         {discount > 0 && !isOutOfStock && (
-                            <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70'>
-                                <Tag size={10} className='text-emerald-600' />
+                            <span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630]'>
+                                <Tag size={10} className='text-[#9A7D52] dark:text-[#B49A70]' />
                                 Save {formatPrice(mrp - price)}
                             </span>
                         )}
@@ -434,16 +434,16 @@ const ProductCard = ({ product }) => {
                         {!isOutOfStock && (
                             cartQty > 0 ? (
                                 <PulseConfirm active={cartPulsing}>
-                                    <div className="flex items-center gap-1 bg-slate-100 border border-slate-200/80 rounded-xl p-1 shrink-0">
+                                    <div className="flex items-center gap-1 bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] rounded-xl p-1 shrink-0">
                                         <button
                                             type="button"
                                             onClick={handleDecrementQty}
-                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-white hover:bg-slate-200/70 text-slate-700 motion-press shadow-2xs cursor-pointer"
+                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-white dark:bg-[#22211F] hover:bg-[#FAF8F4] dark:hover:bg-[#393630] text-[#1C1B19] dark:text-[#F0EEE9] border border-[#E4DFD6] dark:border-[#393630] motion-press cursor-pointer"
                                             title="Decrease quantity"
                                         >
                                             <Minus size={12} strokeWidth={2.5} />
                                         </button>
-                                        <span className="min-w-[18px] text-center text-xs font-bold text-slate-800">
+                                        <span className="min-w-[18px] text-center text-xs font-bold text-[#1C1B19] dark:text-[#F0EEE9]">
                                             {cartQty}
                                         </span>
                                         <button
@@ -452,7 +452,7 @@ const ProductCard = ({ product }) => {
                                                 triggerCartPulse()
                                                 handleIncrementQty(e)
                                             }}
-                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white motion-press shadow-2xs cursor-pointer"
+                                            className="size-8 sm:size-7 flex items-center justify-center rounded-lg bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] motion-press shadow-2xs cursor-pointer"
                                             title="Increase quantity"
                                         >
                                             <Plus size={12} strokeWidth={2.5} />
@@ -487,10 +487,10 @@ const ProductCard = ({ product }) => {
                                                 handleQuickAddToCart(e)
                                             }}
                                             aria-label="Add to cart"
-                                            className="size-10 sm:size-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 flex items-center justify-center motion-press cursor-pointer disabled:opacity-50"
+                                            className="size-10 sm:size-9 rounded-xl border border-[#E4DFD6] dark:border-[#393630] bg-[#FAF8F4] dark:bg-[#2C2A26] hover:border-[#9A7D52] dark:hover:border-[#B49A70] text-[#1C1B19] dark:text-[#F0EEE9] flex items-center justify-center motion-press cursor-pointer disabled:opacity-50"
                                         >
                                             <CrossfadeIcon iconKey={cartPulsing ? 'added' : 'cart'}>
-                                                {cartPulsing ? <Check size={15} className="text-emerald-600" /> : <ShoppingCart size={15} />}
+                                                {cartPulsing ? <Check size={15} className="text-[#9A7D52] dark:text-[#B49A70]" /> : <ShoppingCart size={15} />}
                                             </CrossfadeIcon>
                                         </button>
                                     </PulseConfirm>
@@ -506,17 +506,16 @@ const ProductCard = ({ product }) => {
                             onClick={handleBuyNow}
                             className={`group/btn flex-1 h-10 sm:h-9 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 ${
                                 isOutOfStock
-                                    ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                                    : 'bg-slate-900 hover:bg-emerald-600 text-white shadow-xs hover:shadow-md hover:shadow-emerald-600/20 cursor-pointer'
+                                    ? 'bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#66625B] border border-[#E4DFD6] dark:border-[#393630] cursor-not-allowed'
+                                    : 'bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] shadow-xs cursor-pointer'
                             }`}
                         >
                             {isOutOfStock ? (
                                 <span>Out of Stock</span>
                             ) : (
                                 <>
-                                    <Zap size={13} className='text-emerald-400 group-hover/btn:text-white fill-current transition-colors' />
                                     <span>Buy Now</span>
-                                    <ArrowRight size={13} className='opacity-70 group-hover/btn:opacity-100 group-hover/btn:translate-x-0.5 transition-all' />
+                                    <ArrowRight size={13} className='opacity-75 group-hover/btn:opacity-100 group-hover/btn:translate-x-0.5 transition-all' />
                                 </>
                             )}
                         </ButtonToProgress>

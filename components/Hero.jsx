@@ -59,11 +59,11 @@ const Hero = () => {
             isLight: true,
             containerBg: 'bg-[#f3f1ed]',
             scrimClass: 'from-[#f3f1ed] via-[#f3f1ed]/85 via-38% to-transparent',
-            accentText: 'text-emerald-700',
-            badgeClass: 'bg-emerald-700/10 text-emerald-900 border-emerald-700/20',
-            tagClass: 'bg-white/75 text-stone-700 border-stone-300/70',
-            primaryBtn: 'bg-stone-900 hover:bg-emerald-700 text-white shadow-stone-900/20',
-            secondaryBtn: 'bg-white/80 hover:bg-white text-stone-800 border-stone-300/80',
+            accentText: 'text-[#9A7D52]',
+            badgeClass: 'bg-[#9A7D52]/10 text-[#1C1B19] border-[#9A7D52]/25',
+            tagClass: 'bg-[#FAF8F4]/85 text-[#66625B] border-[#E4DFD6]',
+            primaryBtn: 'bg-[#1C1B19] hover:bg-[#33312D] text-[#FAF8F4] shadow-black/15',
+            secondaryBtn: 'bg-[#FAF8F4]/85 hover:bg-white text-[#1C1B19] border-[#E4DFD6]',
         },
         {
             id: 'workspace',
@@ -81,11 +81,11 @@ const Hero = () => {
             isLight: true,
             containerBg: 'bg-[#f5f0e8]',
             scrimClass: 'from-[#f5f0e8] via-[#f5f0e8]/85 via-38% to-transparent',
-            accentText: 'text-emerald-700',
-            badgeClass: 'bg-emerald-700/10 text-emerald-900 border-emerald-700/20',
-            tagClass: 'bg-white/75 text-stone-700 border-stone-300/70',
-            primaryBtn: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-900/20',
-            secondaryBtn: 'bg-white/80 hover:bg-white text-stone-800 border-stone-300/80',
+            accentText: 'text-[#9A7D52]',
+            badgeClass: 'bg-[#9A7D52]/10 text-[#1C1B19] border-[#9A7D52]/25',
+            tagClass: 'bg-[#FAF8F4]/85 text-[#66625B] border-[#E4DFD6]',
+            primaryBtn: 'bg-[#1C1B19] hover:bg-[#9A7D52] text-[#FAF8F4] shadow-black/15',
+            secondaryBtn: 'bg-[#FAF8F4]/85 hover:bg-white text-[#1C1B19] border-[#E4DFD6]',
         },
         {
             id: 'audio',
@@ -103,11 +103,11 @@ const Hero = () => {
             isLight: true,
             containerBg: 'bg-[#e7dfd3]',
             scrimClass: 'from-[#e7dfd3] via-[#e7dfd3]/85 via-38% to-transparent',
-            accentText: 'text-emerald-800',
-            badgeClass: 'bg-stone-900/10 text-stone-900 border-stone-900/15',
-            tagClass: 'bg-white/70 text-stone-800 border-stone-400/40',
-            primaryBtn: 'bg-stone-900 hover:bg-emerald-800 text-white shadow-stone-900/20',
-            secondaryBtn: 'bg-white/75 hover:bg-white text-stone-900 border-stone-400/50',
+            accentText: 'text-[#9A7D52]',
+            badgeClass: 'bg-[#1C1B19]/10 text-[#1C1B19] border-[#1C1B19]/15',
+            tagClass: 'bg-[#FAF8F4]/80 text-[#1C1B19] border-[#E4DFD6]',
+            primaryBtn: 'bg-[#1C1B19] hover:bg-[#9A7D52] text-[#FAF8F4] shadow-black/15',
+            secondaryBtn: 'bg-[#FAF8F4]/80 hover:bg-white text-[#1C1B19] border-[#E4DFD6]',
         },
         {
             id: 'lifestyle',
@@ -125,11 +125,11 @@ const Hero = () => {
             isLight: true,
             containerBg: 'bg-[#f4eee6]',
             scrimClass: 'from-[#f4eee6] via-[#f4eee6]/85 via-38% to-transparent',
-            accentText: 'text-emerald-700',
-            badgeClass: 'bg-emerald-700/10 text-emerald-900 border-emerald-700/20',
-            tagClass: 'bg-white/75 text-stone-700 border-stone-300/70',
-            primaryBtn: 'bg-stone-900 hover:bg-emerald-700 text-white shadow-stone-900/20',
-            secondaryBtn: 'bg-white/80 hover:bg-white text-stone-800 border-stone-300/80',
+            accentText: 'text-[#9A7D52]',
+            badgeClass: 'bg-[#9A7D52]/10 text-[#1C1B19] border-[#9A7D52]/25',
+            tagClass: 'bg-[#FAF8F4]/85 text-[#66625B] border-[#E4DFD6]',
+            primaryBtn: 'bg-[#1C1B19] hover:bg-[#33312D] text-[#FAF8F4] shadow-black/15',
+            secondaryBtn: 'bg-[#FAF8F4]/85 hover:bg-white text-[#1C1B19] border-[#E4DFD6]',
         },
         {
             id: 'watch',
@@ -145,13 +145,13 @@ const Hero = () => {
             alt: 'Woman showcasing minimalist smartwatch',
             priceTag: 'Verified Merchants',
             isLight: false,
-            containerBg: 'bg-[#2a2520]',
-            scrimClass: 'from-[#231f1b] via-[#231f1b]/82 via-38% to-transparent',
-            accentText: 'text-amber-300',
-            badgeClass: 'bg-amber-400/20 text-amber-200 border-amber-400/30',
-            tagClass: 'bg-white/10 text-stone-200 border-white/15',
-            primaryBtn: 'bg-amber-400 hover:bg-amber-300 text-stone-950 shadow-black/30',
-            secondaryBtn: 'bg-white/10 hover:bg-white/20 text-white border-white/20',
+            containerBg: 'bg-[#22211F]',
+            scrimClass: 'from-[#171716] via-[#171716]/82 via-38% to-transparent',
+            accentText: 'text-[#B49A70]',
+            badgeClass: 'bg-[#B49A70]/15 text-[#F0EEE9] border-[#B49A70]/35',
+            tagClass: 'bg-[#2C2A26]/80 text-[#B8B4AB] border-[#393630]',
+            primaryBtn: 'bg-[#B49A70] hover:bg-[#c4aa80] text-[#171716] shadow-black/30',
+            secondaryBtn: 'bg-[#2C2A26]/80 hover:bg-[#2C2A26] text-[#F0EEE9] border-[#393630]',
         },
         {
             id: 'men-tech',
@@ -167,13 +167,13 @@ const Hero = () => {
             alt: 'Man wearing wireless earbuds and smartwatch',
             priceTag: maxDiscount ? `Up to ${maxDiscount}% Off` : 'Fast Shipping',
             isLight: false,
-            containerBg: 'bg-[#1c2522]',
-            scrimClass: 'from-[#18211e] via-[#18211e]/82 via-38% to-transparent',
-            accentText: 'text-emerald-400',
-            badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
-            tagClass: 'bg-white/10 text-slate-200 border-white/15',
-            primaryBtn: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-black/30',
-            secondaryBtn: 'bg-white/10 hover:bg-white/20 text-white border-white/20',
+            containerBg: 'bg-[#22211F]',
+            scrimClass: 'from-[#171716] via-[#171716]/82 via-38% to-transparent',
+            accentText: 'text-[#B49A70]',
+            badgeClass: 'bg-[#B49A70]/15 text-[#F0EEE9] border-[#B49A70]/35',
+            tagClass: 'bg-[#2C2A26]/80 text-[#B8B4AB] border-[#393630]',
+            primaryBtn: 'bg-[#B49A70] hover:bg-[#c4aa80] text-[#171716] shadow-black/30',
+            secondaryBtn: 'bg-[#2C2A26]/80 hover:bg-[#2C2A26] text-[#F0EEE9] border-[#393630]',
         },
     ], [maxDiscount, minPrice, formatPrice])
 
@@ -342,8 +342,8 @@ const Hero = () => {
                             onClick={goPrev}
                             aria-label='Previous slide'
                             className={`size-9 rounded-full border flex items-center justify-center transition cursor-pointer backdrop-blur-md ${currentSlide.isLight
-                                ? 'bg-white/85 hover:bg-white border-stone-300 text-stone-800 shadow-sm'
-                                : 'bg-black/45 hover:bg-black/70 border-white/20 text-white'
+                                ? 'bg-[#FAF8F4]/90 hover:bg-white border-[#E4DFD6] text-[#1C1B19] dark:bg-[#22211F]/90 dark:hover:bg-[#2C2A26] dark:border-[#393630] dark:text-[#F0EEE9] shadow-sm'
+                                : 'bg-[#171716]/75 hover:bg-[#171716] border-[#393630] text-[#F0EEE9]'
                                 }`}
                         >
                             <ChevronLeft size={18} />
@@ -353,8 +353,8 @@ const Hero = () => {
                             onClick={goNext}
                             aria-label='Next slide'
                             className={`size-9 rounded-full border flex items-center justify-center transition cursor-pointer backdrop-blur-md ${currentSlide.isLight
-                                ? 'bg-white/85 hover:bg-white border-stone-300 text-stone-800 shadow-sm'
-                                : 'bg-black/45 hover:bg-black/70 border-white/20 text-white'
+                                ? 'bg-[#FAF8F4]/90 hover:bg-white border-[#E4DFD6] text-[#1C1B19] dark:bg-[#22211F]/90 dark:hover:bg-[#2C2A26] dark:border-[#393630] dark:text-[#F0EEE9] shadow-sm'
+                                : 'bg-[#171716]/75 hover:bg-[#171716] border-[#393630] text-[#F0EEE9]'
                                 }`}
                         >
                             <ChevronRight size={18} />
@@ -370,8 +370,8 @@ const Hero = () => {
                                 onClick={() => setActiveSlide(idx)}
                                 aria-label={`Go to slide ${idx + 1}`}
                                 className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === activeSlide
-                                    ? (currentSlide.isLight ? 'w-8 bg-stone-900' : 'w-8 bg-emerald-400')
-                                    : (currentSlide.isLight ? 'w-2 bg-stone-900/25 hover:bg-stone-900/50' : 'w-2 bg-white/35 hover:bg-white/60')
+                                    ? (currentSlide.isLight ? 'w-8 bg-[#1C1B19]' : 'w-8 bg-[#B49A70]')
+                                    : (currentSlide.isLight ? 'w-2 bg-[#1C1B19]/25 hover:bg-[#1C1B19]/50' : 'w-2 bg-[#F0EEE9]/35 hover:bg-[#F0EEE9]/60')
                                     }`}
                             />
                         ))}

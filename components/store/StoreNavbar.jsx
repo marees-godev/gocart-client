@@ -13,7 +13,9 @@ import {
     Home,
     Settings,
     LayoutList,
-    Package
+    Package,
+    Sun,
+    Moon
 } from "lucide-react"
 import { logout } from "@/lib/features/auth/authSlice"
 import { graphqlRequest, invalidateGraphqlCache } from "@/lib/apiClient"
@@ -21,11 +23,13 @@ import { LOGOUT_MUTATION } from "@/lib/graphql/auth"
 import NotificationBell from "@/components/NotificationBell"
 import toast from "react-hot-toast"
 import { OriginAwareMenu } from "@/components/motion"
+import { useUICustomization } from "@/components/UICustomizationContext"
 
 const StoreNavbar = ({ storeInfo, sidebar }) => {
     const router = useRouter()
     const dispatch = useDispatch()
     const user = useSelector((state) => state.auth.user)
+    const { isDark, toggleTheme } = useUICustomization()
     const [dropdownOpen, setDropdownOpen] = useState(false)
     const [avatarError, setAvatarError] = useState(false)
     const dropdownRef = useRef(null)
@@ -64,16 +68,16 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
     const approvalStatus = storeInfo?.approvalStatus || 'DRAFT'
 
     return (
-        <div className="flex items-center justify-between px-6 sm:px-12 py-3.5 border-b border-slate-200 bg-white transition-all">
+        <div className="flex items-center justify-between px-6 sm:px-12 py-3.5 border-b border-[#E4DFD6] dark:border-[#393630] bg-[#FAF8F4] dark:bg-[#171716] transition-colors">
             <div className="flex items-center gap-3">
-                <Link href="/" className="relative text-3xl sm:text-4xl font-semibold text-slate-800">
-                    <span className="text-green-600">go</span>cart<span className="text-green-600 text-5xl leading-0">.</span>
-                    <span className="ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full text-white bg-green-600 align-middle">
-                        Store
+                <Link href="/" className="relative text-2xl sm:text-3xl font-semibold tracking-tight text-[#1C1B19] dark:text-[#F0EEE9]">
+                    go cart<span className="text-[#9A7D52] dark:text-[#B49A70]">.</span>
+                    <span className="ml-2.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-md text-[#FAF8F4] dark:text-[#171716] bg-[#1C1B19] dark:bg-[#B49A70] align-middle">
+                        Merchant
                     </span>
                 </Link>
 
-                <div className="hidden md:flex items-center gap-2 pl-4 border-l border-slate-200">
+                <div className="hidden md:flex items-center gap-2 pl-4 border-l border-[#E4DFD6] dark:border-[#393630]">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${(approvalStatus === 'APPROVED' || approvalStatus === 'approved')
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : (approvalStatus === 'DRAFT' || approvalStatus === 'draft')
@@ -88,6 +92,19 @@ const StoreNavbar = ({ storeInfo, sidebar }) => {
             </div>
 
             <div className="flex items-center gap-3 sm:gap-4">
+                <button
+                    type="button"
+                    onClick={(e) => toggleTheme(e)}
+                    aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+                    title={isDark ? "Light mode" : "Dark mode"}
+                    className="p-2 rounded-lg border border-[#E4DFD6] dark:border-[#393630] bg-transparent hover:bg-[#F3F0EA] dark:hover:bg-[#22211F] text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] transition-colors cursor-pointer"
+                >
+                    {isDark ? (
+                        <Sun key="store-sun" size={16} className="theme-icon-rotate" />
+                    ) : (
+                        <Moon key="store-moon" size={16} className="theme-icon-rotate" />
+                    )}
+                </button>
                 {storeInfo?.slug && (approvalStatus === 'APPROVED' || approvalStatus === 'approved') && (
                     <Link
                         href={`/shop/${storeInfo.slug}`}

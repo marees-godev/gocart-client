@@ -185,9 +185,9 @@ export function HoldToConfirmButton({
                 done: 'border-emerald-600 bg-emerald-600 text-white',
             }
             : {
-                base: 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100',
-                fill: 'bg-rose-500/25',
-                done: 'border-emerald-300 bg-emerald-50 text-emerald-700',
+                base: 'border-rose-700 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-500 dark:bg-rose-600 dark:hover:bg-rose-500 shadow-xs shadow-rose-900/20',
+                fill: 'bg-rose-950/45',
+                done: 'border-rose-800 bg-rose-800 text-white',
             }
 
     return (
@@ -371,7 +371,13 @@ export function TapPillGlide({
                         {item.icon && <span className="shrink-0">{item.icon}</span>}
                         <span>{item.label}</span>
                         {item.badge !== undefined && item.badge !== null && (
-                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-current' : 'bg-slate-200/80 text-slate-700'}`}>
+                            <span
+                                className={`text-[10px] leading-none font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center ${
+                                    isActive
+                                        ? 'bg-[#1C1B19] text-[#FAF8F4] dark:bg-[#B49A70] dark:text-[#171716]'
+                                        : 'bg-[#E4DFD6] text-[#1C1B19] dark:bg-[#393630] dark:text-[#F0EEE9]'
+                                }`}
+                            >
                                 {item.badge}
                             </span>
                         )}

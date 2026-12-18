@@ -406,7 +406,7 @@ const ProductDescription = ({ product, selectedVariant = null }) => {
                                                                 <p className="font-bold text-slate-900 text-sm truncate">
                                                                     {reviewer.displayName}
                                                                 </p>
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                                                                <span className="verified-spotlight inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
                                                                     <ShieldCheck size={11} /> Verified Purchase
                                                                 </span>
                                                             </div>
@@ -591,7 +591,7 @@ const ProductDescription = ({ product, selectedVariant = null }) => {
                             )}
                         </>
                     ) : (
-                        <div className="p-8 sm:p-10 text-center bg-gradient-to-b from-emerald-50/50 via-white to-slate-50/60 rounded-2xl border border-emerald-100 shadow-2xs">
+                        <div className="p-8 sm:p-10 text-center bg-[#F3F0EA] dark:bg-[#22211F] rounded-2xl border border-[#E4DFD6] dark:border-[#393630] shadow-2xs">
                             <div className="inline-flex items-center justify-center size-12 rounded-full bg-emerald-100/80 text-emerald-700 mb-3">
                                 <Sparkles size={22} />
                             </div>
@@ -759,8 +759,8 @@ const ProductDescription = ({ product, selectedVariant = null }) => {
                                             href={`/product/${p.id}`}
                                             className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition group"
                                         >
-                                            <div className="size-11 rounded-xl bg-slate-50 border border-slate-200/70 p-1 shrink-0 flex items-center justify-center overflow-hidden">
-                                                <Image src={thumb} alt={p.name} width={44} height={44} unoptimized className="w-full h-full object-contain" />
+                                            <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                                                <Image src={thumb} alt={p.name} width={44} height={44} unoptimized className="w-full h-full object-contain mix-blend-multiply" />
                                             </div>
                                             <div className="min-w-0 flex-1">
                                                 <p className="text-xs font-semibold text-slate-800 truncate group-hover:text-emerald-700">{p.name}</p>

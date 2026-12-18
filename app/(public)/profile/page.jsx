@@ -701,25 +701,21 @@ export default function ProfilePage() {
 
 
     return (
-        <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen bg-[#FAF8F4] dark:bg-[#171716] py-10 px-4 sm:px-6 lg:px-8">
             <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
                 
                 {/* 1. Profile Hero Header Banner */}
                 {loadingProfile && !profileData.firstName && !profileData.email ? (
                     <DynamicLoader preset="profile" variant="profile" />
                 ) : (
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-8">
-                        {/* Background Decorative Accent */}
-                        <div className="absolute -top-24 -right-24 w-80 h-80 bg-green-100/50 rounded-full blur-3xl pointer-events-none" />
-                        <div className="absolute -bottom-20 -left-20 w-72 h-72 bg-indigo-100/50 rounded-full blur-3xl pointer-events-none" />
-
+                    <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-6 sm:p-8">
                         <div className="relative flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
                             
                             {/* Avatar & User Info */}
                             <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
                                 <div className="relative group">
-                                    <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-4 ring-green-500/20 bg-gradient-to-tr from-green-500 to-emerald-400 p-1 shadow-md">
-                                        <div className="w-full h-full rounded-full bg-white overflow-hidden flex items-center justify-center text-slate-400 text-3xl font-bold relative">
+                                    <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-2 ring-[#9A7D52]/30 dark:ring-[#B49A70]/40 bg-[#F3F0EA] dark:bg-[#2C2A26] p-1">
+                                        <div className="w-full h-full rounded-full bg-white dark:bg-[#171716] overflow-hidden flex items-center justify-center text-[#66625B] dark:text-[#B8B4AB] text-3xl font-bold relative">
                                             {profileData.avatar ? (
                                                 <Image
                                                     src={profileData.avatar}
@@ -748,7 +744,7 @@ export default function ProfilePage() {
                                     {/* Upload photo overlay / buttons */}
                                     <div className="absolute bottom-1 right-1 flex items-center gap-1.5">
                                         <label
-                                            className={`p-2 bg-slate-900 hover:bg-slate-800 text-white rounded-full cursor-pointer shadow-lg transition-transform hover:scale-110 ${uploadingAvatar ? 'opacity-70 pointer-events-none' : ''}`}
+                                            className={`p-2 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] rounded-full cursor-pointer shadow-md transition-transform hover:scale-105 ${uploadingAvatar ? 'opacity-70 pointer-events-none' : ''}`}
                                             title="Change profile picture"
                                         >
                                             {uploadingAvatar ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
@@ -775,20 +771,20 @@ export default function ProfilePage() {
 
                                 <div className="space-y-1.5">
                                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                                        <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">
+                                        <h1 className="text-2xl sm:text-3xl font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">
                                             {profileData.firstName || profileData.lastName
                                                 ? `${profileData.firstName} ${profileData.lastName}`.trim()
                                                 : reduxUser?.name || 'Customer Profile'}
                                         </h1>
-                                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
-                                            <CheckCircle size={13} /> Verified Buyer
+                                        <span className="verified-spotlight inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide">
+                                            <CheckCircle size={13} className="shrink-0" /> Verified Buyer
                                         </span>
                                     </div>
-                                    <p className="text-sm text-slate-500 flex items-center justify-center sm:justify-start gap-1.5">
-                                        <Mail size={15} className="text-slate-400" />
+                                    <p className="text-sm text-[#66625B] dark:text-[#B8B4AB] flex items-center justify-center sm:justify-start gap-1.5">
+                                        <Mail size={15} className="text-[#9A7D52] dark:text-[#B49A70]" />
                                         {profileData.email || 'No email registered'}
                                     </p>
-                                    <p className="text-xs text-slate-400">
+                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
                                         {profileData.memberSince ? `Member since ${profileData.memberSince}` : 'GoCart Customer'}
                                     </p>
                                 </div>
@@ -798,35 +794,35 @@ export default function ProfilePage() {
                             <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full md:w-auto">
                                 <Link
                                     href="/orders"
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl bg-slate-50 hover:bg-green-50/60 border border-slate-200/80 transition-all hover:border-green-300 group"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group"
                                 >
-                                    <div className="p-2 rounded-xl bg-green-100 text-green-600 mb-1 group-hover:scale-110 transition-transform">
-                                        <Package size={18} />
+                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                        <Package size={17} />
                                     </div>
-                                    <span className="text-lg font-bold text-slate-800">Orders</span>
-                                    <span className="text-xs text-slate-500">View History</span>
+                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Orders</span>
+                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">View History</span>
                                 </Link>
 
                                 <button
                                     onClick={() => setActiveTab('addresses')}
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl bg-slate-50 hover:bg-indigo-50/60 border border-slate-200/80 transition-all hover:border-indigo-300 group cursor-pointer"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group cursor-pointer"
                                 >
-                                    <div className="p-2 rounded-xl bg-indigo-100 text-indigo-600 mb-1 group-hover:scale-110 transition-transform">
-                                        <MapPin size={18} />
+                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                        <MapPin size={17} />
                                     </div>
-                                    <span className="text-lg font-bold text-slate-800">{addresses.length}</span>
-                                    <span className="text-xs text-slate-500">Addresses</span>
+                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">{addresses.length}</span>
+                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Addresses</span>
                                 </button>
 
                                 <Link
                                     href="/cart"
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl bg-slate-50 hover:bg-amber-50/60 border border-slate-200/80 transition-all hover:border-amber-300 group"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group"
                                 >
-                                    <div className="p-2 rounded-xl bg-amber-100 text-amber-600 mb-1 group-hover:scale-110 transition-transform">
-                                        <ShoppingBag size={18} />
+                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                        <ShoppingBag size={17} />
                                     </div>
-                                    <span className="text-lg font-bold text-slate-800">{cartTotal}</span>
-                                    <span className="text-xs text-slate-500">In Cart</span>
+                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">{cartTotal}</span>
+                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">In Bag</span>
                                 </Link>
                             </div>
                         </div>
@@ -838,53 +834,53 @@ export default function ProfilePage() {
                     
                     {/* Navigation Sidebar */}
                     <div className="lg:col-span-1 space-y-2">
-                        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex flex-row lg:flex-col gap-1 overflow-x-auto">
+                        <div className="bg-white dark:bg-[#22211F] rounded-2xl border border-[#E4DFD6] dark:border-[#393630] p-2.5 flex flex-row lg:flex-col gap-1 overflow-x-auto">
                             
                             <button
                                 onClick={() => setActiveTab('profile')}
-                                className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all shrink-0 ${
+                                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'profile'
-                                        ? 'bg-slate-900 text-white shadow-sm'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
+                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
                                 }`}
                             >
-                                <User size={18} />
+                                <User size={17} />
                                 <span>Personal Info</span>
                             </button>
 
                             <button
                                 onClick={() => setActiveTab('addresses')}
-                                className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all shrink-0 ${
+                                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'addresses'
-                                        ? 'bg-slate-900 text-white shadow-sm'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
+                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
                                 }`}
                             >
-                                <MapPin size={18} />
+                                <MapPin size={17} />
                                 <span>Saved Addresses</span>
                             </button>
 
                             <button
                                 onClick={() => setActiveTab('security')}
-                                className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all shrink-0 ${
+                                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'security'
-                                        ? 'bg-slate-900 text-white shadow-sm'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
+                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
                                 }`}
                             >
-                                <Shield size={18} />
+                                <Shield size={17} />
                                 <span>Account Security</span>
                             </button>
 
                             <button
                                 onClick={() => setActiveTab('preferences')}
-                                className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all shrink-0 ${
+                                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'preferences'
-                                        ? 'bg-slate-900 text-white shadow-sm'
-                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
+                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
                                 }`}
                             >
-                                <Bell size={18} />
+                                <Bell size={17} />
                                 <span>Notification Preferences</span>
                             </button>
                         </div>
@@ -896,16 +892,16 @@ export default function ProfilePage() {
                                 const isApproved = storeApproval === 'APPROVED'
                                 const isPending = storeApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-gradient-to-br from-emerald-200 to-green-200 border border-emerald-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
+                                    <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base leading-snug text-slate-900">
+                                            <h3 className="font-semibold text-base leading-snug text-[#1C1B19] dark:text-[#F0EEE9]">
                                                 {isApproved ? 'Your Store is Live' : isPending ? 'Store Under Review' : 'Complete Your Store'}
                                             </h3>
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-600 text-white shrink-0">
+                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shrink-0">
                                                 {storeApproval || 'DRAFT'}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                        <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
                                             {isApproved
                                                 ? `${userStore.name} is active. Manage products, fulfill orders, and view analytics.`
                                                 : isPending
@@ -914,7 +910,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/store"
-                                            className="inline-block w-full text-center py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
+                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
                                         >
                                             {isApproved ? 'Open Seller Portal' : isPending ? 'View Store Status' : 'Continue Store Setup'}
                                         </Link>
@@ -922,9 +918,9 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-gradient-to-br from-emerald-200 to-green-200 border border-emerald-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
-                                    <h3 className="font-semibold text-lg text-slate-900">Become a Seller</h3>
-                                    <p className="text-xs text-slate-600 leading-relaxed">
+                                <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
+                                    <h3 className="font-semibold text-base text-[#1C1B19] dark:text-[#F0EEE9]">Become a Seller</h3>
+                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
                                         Open your own storefront on GoCart and start selling your products today.
                                     </p>
                                     <Link
@@ -945,18 +941,18 @@ export default function ProfilePage() {
                                 const isApproved = delApproval === 'APPROVED'
                                 const isPending = delApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
+                                    <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base leading-snug text-slate-900">
+                                            <h3 className="font-semibold text-base leading-snug text-[#1C1B19] dark:text-[#F0EEE9]">
                                                 {isApproved ? 'Delivery Partner Hub' : isPending ? 'Carrier Under Review' : 'Delivery Portal'}
                                             </h3>
                                             {delApproval && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-600 text-white shrink-0">
+                                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shrink-0">
                                                     {delApproval}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-xs text-slate-600 leading-relaxed">
+                                        <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
                                             {isApproved
                                                 ? `${deliveryPartner?.companyName || 'Your carrier account'} is verified. Manage dispatches, warehouses, and return pickups.`
                                                 : isPending
@@ -965,7 +961,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/delivery"
-                                            className="inline-block w-full text-center py-2 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
+                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
                                         >
                                             Open Delivery Portal
                                         </Link>
@@ -973,14 +969,14 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 p-5 rounded-2xl shadow-2xs space-y-3">
-                                    <h3 className="font-semibold text-lg text-slate-900">Become a Delivery Partner</h3>
-                                    <p className="text-xs text-slate-600 leading-relaxed">
+                                <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
+                                    <h3 className="font-semibold text-base text-[#1C1B19] dark:text-[#F0EEE9]">Become a Delivery Partner</h3>
+                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
                                         Join GoCart Logistics to handle dispatches, manage pickup hubs, and earn per delivery.
                                     </p>
                                     <Link
                                         href="/delivery/login"
-                                        className="inline-block w-full text-center py-2 px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl shadow-xs transition"
+                                        className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
                                     >
                                         Join as Delivery Partner
                                     </Link>
@@ -1163,7 +1159,7 @@ export default function ProfilePage() {
                                             <button
                                                 type="submit"
                                                 disabled={savingProfile}
-                                                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium shadow-sm active:scale-95 transition cursor-pointer disabled:opacity-60"
+                                                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] text-sm font-medium transition cursor-pointer disabled:opacity-60"
                                             >
                                                 {savingProfile ? (
                                                     <>
@@ -1263,8 +1259,8 @@ export default function ProfilePage() {
                                                     key={addr.id}
                                                     className={`relative rounded-2xl p-5 border transition-all ${
                                                         addr.isDefault
-                                                            ? 'border-green-500 bg-green-50/20 shadow-sm ring-1 ring-green-500/20'
-                                                            : 'border-slate-200 hover:border-slate-300 bg-white'
+                                                            ? 'border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26]'
+                                                            : 'border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52]/60 dark:hover:border-[#B49A70]/60 bg-white dark:bg-[#22211F]'
                                                     }`}
                                                 >
                                                     <div className="flex items-start justify-between mb-3">
@@ -1436,7 +1432,7 @@ export default function ProfilePage() {
                                     <button
                                         type="submit"
                                         disabled={savingPassword}
-                                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-medium shadow-sm transition cursor-pointer"
+                                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] disabled:opacity-60 text-[#FAF8F4] dark:text-[#171716] text-sm font-medium transition cursor-pointer"
                                     >
                                         {savingPassword ? (
                                             <>
@@ -1469,7 +1465,7 @@ export default function ProfilePage() {
                                             }))
                                         }
                                         className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                            securityData.twoFactorAuth ? 'bg-green-600' : 'bg-slate-300'
+                                            securityData.twoFactorAuth ? 'bg-[#9A7D52] dark:bg-[#B49A70]' : 'bg-[#E4DFD6] dark:bg-[#393630]'
                                         }`}
                                     >
                                         <div
@@ -1481,9 +1477,9 @@ export default function ProfilePage() {
                                 </div>
 
                                 {/* Account Lifecycle: Deactivate / Delete */}
-                                <div className="pt-6 border-t border-rose-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="pt-6 border-t border-rose-200/60 dark:border-rose-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                     <div className="space-y-1">
-                                        <h4 className="font-semibold text-rose-800 text-sm">Account Lifecycle</h4>
+                                        <h4 className="font-semibold text-rose-700 dark:text-rose-400 text-sm">Account Lifecycle</h4>
                                         <p className="text-xs text-slate-500 max-w-md">
                                             Temporarily deactivate your account or request permanent account deletion.
                                         </p>
@@ -1515,7 +1511,7 @@ export default function ProfilePage() {
                                                     toast.error(err.message || 'Deactivation failed', { id: toastId })
                                                 }
                                             }}
-                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-amber-800 dark:text-[#D48C46] bg-amber-50 dark:bg-[#2C2A26] hover:bg-amber-100 dark:hover:bg-[#393630] border border-amber-200 dark:border-[#393630] cursor-pointer transition-colors"
                                         >
                                             Deactivate Account
                                         </button>
@@ -1544,7 +1540,7 @@ export default function ProfilePage() {
                                                     toast.error(err.message || 'Deletion failed', { id: toastId })
                                                 }
                                             }}
-                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"
+                                            className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 border border-rose-700 dark:border-rose-500 shadow-sm shadow-rose-900/20 cursor-pointer transition-colors"
                                         >
                                             Delete Account
                                         </button>

@@ -327,10 +327,10 @@ const ProductDetails = ({ product, onVariantChange }) => {
                                         setMainLoaded(false)
                                     }
                                 }}
-                                className={`bg-white flex items-center justify-center size-18 sm:size-20 rounded-2xl group cursor-pointer border-2 p-2 transition-all duration-200 overflow-hidden shrink-0 ${
+                                className={`bg-[#F7F5F0] dark:bg-[#EAE5DC] flex items-center justify-center size-18 sm:size-20 rounded-2xl group cursor-pointer border-2 p-2 transition-all duration-200 overflow-hidden shrink-0 ${
                                     mainImage === image
-                                        ? 'border-emerald-600 ring-2 ring-emerald-600/15 shadow-sm'
-                                        : 'border-slate-200/80 hover:border-slate-400'
+                                        ? 'border-[#9A7D52] dark:border-[#B49A70] ring-2 ring-[#B49A70]/25 shadow-sm'
+                                        : 'border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70]'
                                 }`}
                             >
                                 <Image
@@ -393,17 +393,17 @@ const ProductDetails = ({ product, onVariantChange }) => {
                             setImgDragOffset(0)
                         }
                     }}
-                    className={`group/img relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-gradient-to-b from-slate-50/90 via-white to-slate-50/90 rounded-3xl p-6 sm:p-10 border border-slate-200/80 shadow-xs overflow-hidden select-none cursor-zoom-in ${
+                    className={`group/img relative flex-1 flex justify-center items-center w-full aspect-square max-h-[500px] bg-[#F7F5F0] dark:bg-[#EAE5DC] rounded-3xl p-6 sm:p-10 border border-[#E4DFD6] dark:border-[#393630] shadow-[inset_0_0_40px_rgba(28,27,25,0.05)] overflow-hidden select-none cursor-zoom-in ${
                         images.length > 1 ? 'active:cursor-grabbing' : ''
                     }`}
                     title="Click to zoom image"
                 >
-                    <span className="absolute top-4 right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-slate-600 border border-slate-200/80 shadow-2xs opacity-80 group-hover/img:opacity-100 transition pointer-events-none">
-                        <ZoomIn size={12} className="text-emerald-600" />
+                    <span className="absolute top-4 right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-[#22211F]/90 text-[#1C1B19] dark:text-[#F0EEE9] border border-[#E4DFD6] dark:border-[#393630] shadow-2xs opacity-80 group-hover/img:opacity-100 transition pointer-events-none">
+                        <ZoomIn size={12} className="text-[#9A7D52] dark:text-[#B49A70]" />
                         <span className="hidden sm:inline">Click to zoom</span>
                     </span>
                     {/* Ambient studio backdrop */}
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(241,245,249,0.6)_100%)] pointer-events-none" />
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.65)_0%,rgba(224,218,206,0.45)_100%)] pointer-events-none" />
 
                     {discount > 0 && (
                         <span className="absolute top-4 left-4 z-20 inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-rose-600 text-white shadow-sm">
@@ -421,11 +421,11 @@ const ProductDetails = ({ product, onVariantChange }) => {
                                     setMainImage(images[prevIdx])
                                     setMainLoaded(false)
                                 }}
-                                className="size-8 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200/80 shadow-xs flex items-center justify-center motion-press cursor-pointer"
+                                className="size-8 rounded-full bg-white/90 dark:bg-[#22211F]/90 hover:bg-white dark:hover:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] border border-[#E4DFD6] dark:border-[#393630] shadow-xs flex items-center justify-center motion-press cursor-pointer"
                             >
                                 <ChevronLeft size={15} />
                             </button>
-                            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 text-slate-600 border border-slate-200/80 shadow-2xs">
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-[#22211F]/90 text-[#1C1B19] dark:text-[#F0EEE9] border border-[#E4DFD6] dark:border-[#393630] shadow-2xs">
                                 {activeImageIndex + 1} / {images.length}
                             </span>
                             <button
@@ -436,7 +436,7 @@ const ProductDetails = ({ product, onVariantChange }) => {
                                     setMainImage(images[nextIdx])
                                     setMainLoaded(false)
                                 }}
-                                className="size-8 rounded-full bg-white/90 hover:bg-white text-slate-700 border border-slate-200/80 shadow-xs flex items-center justify-center motion-press cursor-pointer"
+                                className="size-8 rounded-full bg-white/90 dark:bg-[#22211F]/90 hover:bg-white dark:hover:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] border border-[#E4DFD6] dark:border-[#393630] shadow-xs flex items-center justify-center motion-press cursor-pointer"
                             >
                                 <ChevronRight size={15} />
                             </button>
@@ -747,9 +747,9 @@ const ProductDetails = ({ product, onVariantChange }) => {
                         <CreditCardIcon size={17} className="text-emerald-600 mx-auto" />
                         <p className="text-[11px] font-semibold text-slate-700 leading-tight">Secured Payment</p>
                     </div>
-                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 text-center space-y-1">
-                        <ShieldCheck size={17} className="text-emerald-600 mx-auto" />
-                        <p className="text-[11px] font-semibold text-slate-700 leading-tight">Verified Seller</p>
+                    <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-500/15 border border-emerald-300/80 dark:border-emerald-500/40 shadow-[0_0_16px_rgba(16,185,129,0.16)] text-center space-y-1">
+                        <ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400 mx-auto drop-shadow-[0_0_6px_rgba(16,185,129,0.5)]" />
+                        <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 leading-tight">Verified Seller</p>
                     </div>
                 </div>
 

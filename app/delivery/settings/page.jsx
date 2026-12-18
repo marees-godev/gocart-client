@@ -205,7 +205,7 @@ export default function DeliverySettingsPage() {
                             <div className="font-semibold text-slate-800 flex items-center gap-2 mt-1">
                                 <span className="font-mono text-xs">{profile?.gstin || 'Not Provided'}</span>
                                 {profile?.isGstinVerified ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
+                                    <span className="verified-spotlight inline-flex items-center gap-1 text-[10px] px-2.5 py-0.5 rounded-full font-bold">
                                         <ShieldCheck size={11} /> Verified
                                     </span>
                                 ) : (
@@ -324,7 +324,7 @@ export default function DeliverySettingsPage() {
                                 toast.error(err.message || 'Deletion failed', { id: toastId })
                             }
                         }}
-                        className="px-4 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                        className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 border border-rose-700 dark:border-rose-500 rounded-xl shadow-xs transition cursor-pointer"
                     >
                         Delete Account
                     </button>

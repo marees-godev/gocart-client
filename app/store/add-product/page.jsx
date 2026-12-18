@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useSelector } from "react-redux"
 import { toast } from "react-hot-toast"
+import { NUMERIC_LIMITS, clampNumericInput, validateNumericRange } from "@/lib/numericLimits"
 import {
     Package,
     Plus,
@@ -452,17 +453,54 @@ export default function StoreAddProduct() {
             toast.error('Product Name is required.')
             return
         }
-        if (!formData.price || isNaN(parseFloat(formData.price))) {
-            toast.error('Valid Offer Price is required.')
+        const priceCheck = validateNumericRange(formData.price, {
+            label: 'Offer Price',
+            min: NUMERIC_LIMITS.PRICE_MIN,
+            max: NUMERIC_LIMITS.PRICE_MAX,
+        })
+        if (!priceCheck.valid) {
+            toast.error(priceCheck.error)
             return
         }
-        if (!formData.mrp || isNaN(parseFloat(formData.mrp))) {
-            toast.error('Valid MRP is required.')
+        const mrpCheck = validateNumericRange(formData.mrp, {
+            label: 'Actual MRP',
+            min: NUMERIC_LIMITS.PRICE_MIN,
+            max: NUMERIC_LIMITS.PRICE_MAX,
+        })
+        if (!mrpCheck.valid) {
+            toast.error(mrpCheck.error)
             return
         }
-        if (!formData.weight || isNaN(parseFloat(formData.weight)) || parseFloat(formData.weight) <= 0) {
-            toast.error('Valid Product Weight in kg is required for shipping calculations.')
+        const taxCheck = validateNumericRange(formData.tax, {
+            label: 'Tax',
+            min: 0,
+            max: NUMERIC_LIMITS.TAX_MAX,
+            required: false,
+        })
+        if (!taxCheck.valid) {
+            toast.error(taxCheck.error)
             return
+        }
+        const weightCheck = validateNumericRange(formData.weight, {
+            label: 'Product Weight (kg)',
+            min: NUMERIC_LIMITS.WEIGHT_KG_MIN,
+            max: NUMERIC_LIMITS.WEIGHT_KG_MAX,
+        })
+        if (!weightCheck.valid) {
+            toast.error(weightCheck.error)
+            return
+        }
+        if (formData.isExchangeEligible) {
+            const exCheck = validateNumericRange(formData.maxExchangeDiscount, {
+                label: 'Max Exchange Discount',
+                min: 0,
+                max: NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX,
+                required: false,
+            })
+            if (!exCheck.valid) {
+                toast.error(exCheck.error)
+                return
+            }
         }
 
         // 2. Build clean images array & pending File uploads (never send blob: URLs to backend)
@@ -879,9 +917,10 @@ export default function StoreAddProduct() {
                                     type="number"
                                     step="0.01"
                                     min="0"
+                                    max={NUMERIC_LIMITS.PRICE_MAX}
                                     required
                                     value={formData.price}
-                                    onChange={e => setFormData({ ...formData, price: e.target.value })}
+                                    onChange={e => setFormData({ ...formData, price: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.PRICE_MAX }) })}
                                     placeholder="24.99"
                                     className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
                                 />
@@ -900,9 +939,10 @@ export default function StoreAddProduct() {
                                     type="number"
                                     step="0.01"
                                     min="0"
+                                    max={NUMERIC_LIMITS.PRICE_MAX}
                                     required
                                     value={formData.mrp}
-                                    onChange={e => setFormData({ ...formData, mrp: e.target.value })}
+                                    onChange={e => setFormData({ ...formData, mrp: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.PRICE_MAX }) })}
                                     placeholder="29.99"
                                     className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
                                 />
@@ -921,8 +961,9 @@ export default function StoreAddProduct() {
                                     type="number"
                                     step="0.01"
                                     min="0"
+                                    max={NUMERIC_LIMITS.TAX_MAX}
                                     value={formData.tax}
-                                    onChange={e => setFormData({ ...formData, tax: e.target.value })}
+                                    onChange={e => setFormData({ ...formData, tax: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.TAX_MAX }) })}
                                     placeholder="1.50"
                                     className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900"
                                 />
@@ -940,10 +981,11 @@ export default function StoreAddProduct() {
                                 <input
                                     type="number"
                                     step="0.01"
-                                    min="0.01"
+                                    min={NUMERIC_LIMITS.WEIGHT_KG_MIN}
+                                    max={NUMERIC_LIMITS.WEIGHT_KG_MAX}
                                     required
                                     value={formData.weight}
-                                    onChange={e => setFormData({ ...formData, weight: e.target.value })}
+                                    onChange={e => setFormData({ ...formData, weight: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.WEIGHT_KG_MAX }) })}
                                     placeholder="0.50"
                                     className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
                                 />
@@ -985,8 +1027,9 @@ export default function StoreAddProduct() {
                                         type="number"
                                         step="0.01"
                                         min="0"
+                                        max={NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX}
                                         value={formData.maxExchangeDiscount}
-                                        onChange={e => setFormData({ ...formData, maxExchangeDiscount: e.target.value })}
+                                        onChange={e => setFormData({ ...formData, maxExchangeDiscount: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX }) })}
                                         placeholder="5.00"
                                         className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition text-sm text-slate-900"
                                     />
@@ -1386,9 +1429,10 @@ export default function StoreAddProduct() {
                                             </label>
                                             <input
                                                 type="number"
-                                                min="0"
+                                                min={NUMERIC_LIMITS.STOCK_MIN}
+                                                max={NUMERIC_LIMITS.STOCK_MAX}
                                                 value={variant.stock}
-                                                onChange={e => handleUpdateVariant(index, 'stock', e.target.value)}
+                                                onChange={e => handleUpdateVariant(index, 'stock', clampNumericInput(e.target.value, { min: NUMERIC_LIMITS.STOCK_MIN, max: NUMERIC_LIMITS.STOCK_MAX, allowDecimal: false }))}
                                                 placeholder="50"
                                                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-purple-500"
                                             />
@@ -1403,8 +1447,9 @@ export default function StoreAddProduct() {
                                                 type="number"
                                                 step="0.01"
                                                 min="0"
+                                                max={NUMERIC_LIMITS.PRICE_MAX}
                                                 value={variant.price}
-                                                onChange={e => handleUpdateVariant(index, 'price', e.target.value)}
+                                                onChange={e => handleUpdateVariant(index, 'price', clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.PRICE_MAX }))}
                                                 placeholder={formData.price || '0.00'}
                                                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-purple-500"
                                             />

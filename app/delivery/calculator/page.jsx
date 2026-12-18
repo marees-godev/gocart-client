@@ -18,6 +18,7 @@ import { CALCULATE_SHIPPING_FEE_QUERY } from '@/lib/graphql/delivery'
 import { GET_LOCATION_BY_PINCODE_QUERY } from '@/lib/graphql/address'
 import toast from 'react-hot-toast'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { NUMERIC_LIMITS, clampNumericInput, validateNumericRange } from '@/lib/numericLimits'
 
 export default function DeliveryCalculatorPage() {
     const { profile, warehouses } = useDelivery()
@@ -74,13 +75,23 @@ export default function DeliveryCalculatorPage() {
             return
         }
 
+        const weightCheck = validateNumericRange(form.weightGrams, {
+            label: 'Package weight (grams)',
+            min: NUMERIC_LIMITS.WEIGHT_GRAMS_MIN,
+            max: NUMERIC_LIMITS.WEIGHT_GRAMS_MAX,
+        })
+        if (!weightCheck.valid) {
+            toast.error(weightCheck.error)
+            return
+        }
+
         setIsCalculating(true)
         setResult(null)
 
         try {
             const input = {
                 deliveryPartnerId: partnerId,
-                weightGrams: parseFloat(form.weightGrams) || 500,
+                weightGrams: weightCheck.value,
                 zone: form.zone,
                 originCity: form.originCity.trim() || undefined,
                 originState: form.originState.trim() || undefined,
@@ -209,9 +220,19 @@ export default function DeliveryCalculatorPage() {
                                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Weight (Grams) *</label>
                                 <input
                                     type="number"
-                                    min="1"
+                                    min={NUMERIC_LIMITS.WEIGHT_GRAMS_MIN}
+                                    max={NUMERIC_LIMITS.WEIGHT_GRAMS_MAX}
                                     value={form.weightGrams}
-                                    onChange={(e) => setForm({ ...form, weightGrams: e.target.value })}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            weightGrams: clampNumericInput(e.target.value, {
+                                                min: NUMERIC_LIMITS.WEIGHT_GRAMS_MIN,
+                                                max: NUMERIC_LIMITS.WEIGHT_GRAMS_MAX,
+                                                allowDecimal: false,
+                                            }),
+                                        })
+                                    }
                                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none focus:border-amber-500 font-mono text-sm font-bold"
                                 />
                             </div>
@@ -250,12 +271,12 @@ export default function DeliveryCalculatorPage() {
                                 </span>
                             </div>
 
-                            <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300 text-slate-900 space-y-1 shadow-2xs">
-                                <p className="text-xs text-slate-600 font-medium">Authoritative Shipping Fee</p>
-                                <p className="text-3xl font-extrabold text-amber-700">
+                            <div className="p-5 rounded-2xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] space-y-1.5 shadow-2xs">
+                                <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] font-semibold uppercase tracking-wider">Authoritative Shipping Fee</p>
+                                <p className="text-3xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9] tracking-tight">
                                     {formatPrice(result.shippingFee || 0)}
                                 </p>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-[#9A7D52] dark:text-[#B49A70] font-medium">
                                     Currency: {code || result.currency || 'INR'} • Model: {result.calculationModel || 'STANDARD_SLAB'}
                                 </p>
                             </div>

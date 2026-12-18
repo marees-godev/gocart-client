@@ -657,17 +657,17 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
     const finalTotal = Math.max(0, Math.round((totalPrice + estimatedTax + (platformFee || 0) - couponDiscount + (shippingFee || 0)) * 100) / 100);
 
     return (
-        <div className='w-full max-w-lg lg:max-w-[380px] bg-white border border-slate-200/80 shadow-sm text-slate-600 text-sm rounded-2xl p-6'>
-            <h2 className='text-lg font-bold text-slate-800 tracking-tight'>Payment & Order Summary</h2>
+        <div className='w-full max-w-lg lg:max-w-[390px] bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] shadow-xs text-[#66625B] dark:text-[#B8B4AB] text-sm rounded-2xl p-6'>
+            <h2 className='text-lg font-bold text-[#1C1B19] dark:text-[#F0EEE9] tracking-tight'>Payment &amp; Order Summary</h2>
             
             {/* Delivery Partner Selection Flow */}
             <div className='mt-4'>
                 <div className='flex items-center justify-between mb-2'>
-                    <p className='text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5'>
-                        <Truck size={14} className='text-slate-500' /> Delivery Speed & Partner
+                    <p className='text-xs font-semibold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB] flex items-center gap-1.5'>
+                        <Truck size={14} className='text-[#9A7D52] dark:text-[#B49A70]' /> Delivery Speed &amp; Partner
                     </p>
                     {isCalculatingShipping && (
-                        <span className='text-[10px] text-slate-400 flex items-center gap-1'>
+                        <span className='text-[10px] text-[#66625B] dark:text-[#B8B4AB] flex items-center gap-1'>
                             <Loader2 size={10} className='animate-spin' /> Calculating...
                         </span>
                     )}
@@ -682,19 +682,19 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                 onClick={() => setSelectedDeliveryPartner(partner.id)}
                                 className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${
                                     isSelected 
-                                        ? 'border-green-500 bg-green-50/50 text-slate-800 font-medium ring-1 ring-green-500/20' 
-                                        : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                                        ? 'border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] font-medium' 
+                                        : 'border-[#E4DFD6] dark:border-[#393630] hover:bg-[#FAF8F4] dark:hover:bg-[#2C2A26] text-[#66625B] dark:text-[#B8B4AB]'
                                 }`}
                             >
-                                <div className='flex items-center justify-between'>
+                                <div className='flex items-center justify-between gap-1'>
                                     <span className='text-xs font-bold'>{partner.name}</span>
                                     <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold ${
-                                        isSelected ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'
+                                        isSelected ? 'bg-[#1C1B19] text-[#FAF8F4] dark:bg-[#B49A70] dark:text-[#171716]' : 'bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#66625B] dark:text-[#B8B4AB]'
                                     }`}>
                                         {partner.badge}
                                     </span>
                                 </div>
-                                <span className='text-[11px] text-slate-500 block mt-1'>{partner.eta}</span>
+                                <span className='text-[11px] text-[#66625B] dark:text-[#B8B4AB] block mt-1'>{partner.eta}</span>
                             </button>
                         );
                     })}
@@ -703,12 +703,12 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
             {/* Payment Method Selector */}
             <div className='mt-5'>
-                <p className='text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2'>Payment Method</p>
+                <p className='text-xs font-semibold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB] mb-2'>Payment Method</p>
                 <div className='space-y-2'>
                     <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
                         paymentMethod === 'RAZORPAY' 
-                            ? 'border-green-500 bg-green-50/50 text-slate-800 font-medium ring-1 ring-green-500/20' 
-                            : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                            ? 'border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] font-medium' 
+                            : 'border-[#E4DFD6] dark:border-[#393630] hover:bg-[#FAF8F4] dark:hover:bg-[#2C2A26] text-[#66625B] dark:text-[#B8B4AB]'
                     }`}>
                         <div className='flex items-center gap-2.5'>
                             <input 
@@ -717,22 +717,22 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                 name="paymentMethod" 
                                 onChange={() => setPaymentMethod('RAZORPAY')} 
                                 checked={paymentMethod === 'RAZORPAY'} 
-                                className='accent-green-600' 
+                                className='accent-[#9A7D52] dark:accent-[#B49A70]' 
                             />
                             <div className='flex items-center gap-2'>
-                                <CreditCard size={15} className='text-green-600' />
+                                <CreditCard size={15} className='text-[#9A7D52] dark:text-[#B49A70]' />
                                 <span className='text-xs font-medium'>Razorpay / Online</span>
                             </div>
                         </div>
-                        <span className='text-[10px] font-semibold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full'>
-                            UPI / Cards / NetBanking
+                        <span className='text-[10px] font-semibold bg-[#FAF8F4] dark:bg-[#171716] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630] px-2 py-0.5 rounded-full'>
+                            UPI / Cards
                         </span>
                     </label>
 
                     <label className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition ${
                         paymentMethod === 'COD' 
-                            ? 'border-green-500 bg-green-50/50 text-slate-800 font-medium ring-1 ring-green-500/20' 
-                            : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                            ? 'border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] font-medium' 
+                            : 'border-[#E4DFD6] dark:border-[#393630] hover:bg-[#FAF8F4] dark:hover:bg-[#2C2A26] text-[#66625B] dark:text-[#B8B4AB]'
                     }`}>
                         <div className='flex items-center gap-2.5'>
                             <input 
@@ -741,30 +741,30 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                 name="paymentMethod" 
                                 onChange={() => setPaymentMethod('COD')} 
                                 checked={paymentMethod === 'COD'} 
-                                className='accent-green-600' 
+                                className='accent-[#9A7D52] dark:accent-[#B49A70]' 
                             />
                             <div className='flex items-center gap-2'>
-                                <Banknote size={15} className='text-amber-600' />
+                                <Banknote size={15} className='text-[#9A7D52] dark:text-[#B49A70]' />
                                 <span className='text-xs font-medium'>Cash On Delivery</span>
                             </div>
                         </div>
-                        <span className='text-[10px] text-slate-400'>Pay at doorstep</span>
+                        <span className='text-[10px] text-[#66625B] dark:text-[#B8B4AB]'>Pay at doorstep</span>
                     </label>
                 </div>
             </div>
 
             {/* Address Selection Card */}
-            <div className='my-5 py-4 border-y border-slate-100'>
+            <div className='my-5 py-4 border-y border-[#E4DFD6] dark:border-[#393630]'>
                 <div className='flex items-center justify-between mb-2.5'>
                     <div className='flex items-center gap-1.5'>
-                        <MapPin size={15} className='text-green-600' />
-                        <span className='text-xs font-semibold uppercase tracking-wider text-slate-400'>Delivery Address</span>
+                        <MapPin size={15} className='text-[#9A7D52] dark:text-[#B49A70]' />
+                        <span className='text-xs font-semibold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]'>Delivery Address</span>
                     </div>
                     {selectedAddress && !isChangingAddress ? (
                         <button 
                             type="button"
                             onClick={() => setIsChangingAddress(true)} 
-                            className='text-xs font-semibold text-green-600 hover:text-green-700 hover:underline cursor-pointer'
+                            className='text-xs font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:underline cursor-pointer'
                         >
                             Change
                         </button>
@@ -772,7 +772,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                         <button
                             type="button"
                             onClick={() => setIsChangingAddress(false)}
-                            className='text-xs font-semibold text-slate-500 hover:text-slate-700 hover:underline cursor-pointer'
+                            className='text-xs font-semibold text-[#66625B] dark:text-[#B8B4AB] hover:underline cursor-pointer'
                         >
                             Cancel
                         </button>
@@ -781,18 +781,18 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
 
                 {
                     selectedAddress && !isChangingAddress ? (
-                        <div className='p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs'>
+                        <div className='p-3 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] space-y-1 text-xs'>
                             <div className='flex items-center justify-between'>
-                                <span className='font-bold text-slate-800 text-sm'>{selectedAddress.name}</span>
+                                <span className='font-bold text-[#1C1B19] dark:text-[#F0EEE9] text-sm'>{selectedAddress.name}</span>
                                 {selectedAddress.title && (
-                                    <span className='px-2 py-0.5 rounded-full text-[10px] font-semibold bg-green-100 text-green-700 border border-green-200'>
+                                    <span className='px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-[#22211F] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630]'>
                                         {selectedAddress.title}
                                     </span>
                                 )}
                             </div>
-                            <p className='text-slate-600'>{selectedAddress.street}</p>
-                            <p className='text-slate-500'>{selectedAddress.city}, {selectedAddress.state} {selectedAddress.zip}</p>
-                            {selectedAddress.phone && <p className='text-slate-400 pt-0.5'>Phone: {selectedAddress.phone}</p>}
+                            <p className='text-[#1C1B19] dark:text-[#F0EEE9]'>{selectedAddress.street}</p>
+                            <p className='text-[#66625B] dark:text-[#B8B4AB]'>{selectedAddress.city}, {selectedAddress.state} {selectedAddress.zip}</p>
+                            {selectedAddress.phone && <p className='text-[#66625B] dark:text-[#B8B4AB] pt-0.5'>Phone: {selectedAddress.phone}</p>}
                         </div>
                     ) : (
                         <div className='space-y-2.5'>
@@ -818,7 +818,7 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                             }
                             <button 
                                 type="button"
-                                className='w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-dashed border-green-500/80 bg-green-50/30 hover:bg-green-50 text-green-700 font-semibold text-xs transition active:scale-98 cursor-pointer' 
+                                className='w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-dashed border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA]/60 dark:bg-[#2C2A26] hover:bg-[#F3F0EA] dark:hover:bg-[#393630] text-[#9A7D52] dark:text-[#B49A70] font-semibold text-xs transition active:scale-98 cursor-pointer' 
                                 onClick={() => {
                                     setIsChangingAddress(false);
                                     setShowAddressModal(true);
@@ -832,32 +832,32 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
             </div>
 
             {/* Price Breakdown */}
-            <div className='pb-4 border-b border-slate-100 space-y-2 text-xs'>
-                <div className='flex justify-between text-slate-500'>
+            <div className='pb-4 border-b border-[#E4DFD6] dark:border-[#393630] space-y-2 text-xs'>
+                <div className='flex justify-between text-[#66625B] dark:text-[#B8B4AB]'>
                     <span>Subtotal:</span>
-                    <span className='font-semibold text-slate-700'>{formatPrice(totalPrice)}</span>
+                    <span className='font-semibold text-[#1C1B19] dark:text-[#F0EEE9]'>{formatPrice(totalPrice)}</span>
                 </div>
                 {estimatedTax > 0 && (
-                    <div className='flex justify-between text-slate-500'>
-                        <span>Estimated Taxes & Fees (GST/VAT):</span>
-                        <span className='font-semibold text-slate-700'>{formatPrice(estimatedTax)}</span>
+                    <div className='flex justify-between text-[#66625B] dark:text-[#B8B4AB]'>
+                        <span>Estimated Taxes &amp; Fees (GST/VAT):</span>
+                        <span className='font-semibold text-[#1C1B19] dark:text-[#F0EEE9]'>{formatPrice(estimatedTax)}</span>
                     </div>
                 )}
-                <div className='flex justify-between text-slate-500'>
+                <div className='flex justify-between text-[#66625B] dark:text-[#B8B4AB]'>
                     <span className='flex items-center gap-1.5'>
                         <span>Platform Fee:</span>
-                        <span className='text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-medium'>Standard</span>
+                        <span className='text-[10px] bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#66625B] dark:text-[#B8B4AB] px-1.5 py-0.5 rounded-full font-medium'>Standard</span>
                     </span>
-                    <span className='font-semibold text-slate-700'>{formatPrice(platformFee || 7.00)}</span>
+                    <span className='font-semibold text-[#1C1B19] dark:text-[#F0EEE9]'>{formatPrice(platformFee || 7.00)}</span>
                 </div>
-                <div className='flex justify-between text-slate-500'>
+                <div className='flex justify-between text-[#66625B] dark:text-[#B8B4AB]'>
                     <span>Shipping Fee:</span>
-                    <span className={`font-medium ${shippingFee === 0 ? 'text-green-600' : 'text-slate-700'}`}>
+                    <span className={`font-medium ${shippingFee === 0 ? 'text-[#9A7D52] dark:text-[#B49A70]' : 'text-[#1C1B19] dark:text-[#F0EEE9]'}`}>
                         {shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}
                     </span>
                 </div>
                 {coupon && (
-                    <div className='flex justify-between text-green-600 font-medium'>
+                    <div className='flex justify-between text-[#9A7D52] dark:text-[#B49A70] font-medium'>
                         <span>Coupon ({coupon.code}):</span>
                         <span>{`-${formatPrice(couponDiscount)}`}</span>
                     </div>
@@ -869,16 +869,16 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                         !coupon ? (
                             <form onSubmit={handleCouponCode} className={`flex gap-2 ${couponShake ? 'motion-shake' : ''}`}>
                                 <div className='relative flex-1'>
-                                    <Tag size={13} className='absolute left-3 top-1/2 -translate-y-1/2 text-slate-400' />
+                                    <Tag size={13} className='absolute left-3 top-1/2 -translate-y-1/2 text-[#66625B] dark:text-[#B8B4AB]' />
                                     <input 
                                         onChange={(e) => setCouponCodeInput(e.target.value)} 
                                         value={couponCodeInput} 
                                         type="text" 
                                         placeholder='Enter store coupon code' 
-                                        className={`border pl-8 pr-3 py-2 rounded-xl w-full text-xs outline-none transition ${
+                                        className={`border pl-8 pr-3 py-2 rounded-xl w-full text-xs bg-[#FAF8F4] dark:bg-[#171716] text-[#1C1B19] dark:text-[#F0EEE9] outline-none transition ${
                                             couponShake
-                                                ? 'border-rose-400 ring-2 ring-rose-500/20 bg-rose-50/40'
-                                                : 'border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15'
+                                                ? 'border-rose-400 ring-2 ring-rose-500/20'
+                                                : 'border-[#E4DFD6] dark:border-[#393630] focus:border-[#9A7D52] dark:focus:border-[#B49A70]'
                                         }`} 
                                     />
                                 </div>
@@ -886,33 +886,33 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                                     type="submit"
                                     loading={validatingCoupon}
                                     loadingLabel="Checking"
-                                    className='bg-slate-900 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 shrink-0'
+                                    className='bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 shrink-0'
                                 >
                                     Apply
                                 </ButtonToProgress>
                             </form>
                         ) : (
                             <PulseConfirm active={couponCelebrate} className='w-full'>
-                                <RevealMask className='w-full flex items-center justify-between gap-2 bg-gradient-to-r from-emerald-50 via-teal-50/80 to-emerald-50 border border-dashed border-emerald-400 text-emerald-900 p-3 rounded-xl text-xs shadow-xs'>
+                                <RevealMask className='w-full flex items-center justify-between gap-2 bg-[#F3F0EA] dark:bg-[#2C2A26] border border-dashed border-[#9A7D52] dark:border-[#B49A70] text-[#1C1B19] dark:text-[#F0EEE9] p-3 rounded-xl text-xs'>
                                     <div className='flex items-center gap-2.5 min-w-0'>
-                                        <div className='size-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs'>
+                                        <div className='size-7 rounded-lg bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] flex items-center justify-center shrink-0'>
                                             <Sparkles size={14} />
                                         </div>
                                         <div className='min-w-0'>
                                             <div className='flex items-center gap-1.5 flex-wrap'>
-                                                <span className='font-extrabold uppercase tracking-wider text-emerald-800'>{coupon.code}</span>
-                                                <span className='px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold'>
+                                                <span className='font-extrabold uppercase tracking-wider text-[#1C1B19] dark:text-[#F0EEE9]'>{coupon.code}</span>
+                                                <span className='px-1.5 py-0.5 rounded-full bg-[#9A7D52] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] text-[10px] font-bold'>
                                                     Saved {formatPrice(couponDiscount)}!
                                                 </span>
                                             </div>
-                                            <span className='text-[11px] text-emerald-700 block truncate mt-0.5'>{coupon.description}</span>
+                                            <span className='text-[11px] text-[#66625B] dark:text-[#B8B4AB] block truncate mt-0.5'>{coupon.description}</span>
                                         </div>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={() => setCoupon('')}
                                         aria-label="Remove coupon"
-                                        className='p-1 rounded-lg text-emerald-700 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0'
+                                        className='p-1 rounded-lg text-[#66625B] dark:text-[#B8B4AB] hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer shrink-0'
                                     >
                                         <XIcon size={15} />
                                     </button>
@@ -924,17 +924,17 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
             </div>
 
             {couponDiscount > 0 && (
-                <RevealMask className='mt-3 px-3 py-2 rounded-xl bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between text-xs'>
-                    <span className='font-semibold text-emerald-800 flex items-center gap-1.5'>
-                        <Sparkles size={13} className='text-emerald-600' /> Total Savings Unlocked
+                <RevealMask className='mt-3 px-3 py-2 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] flex items-center justify-between text-xs'>
+                    <span className='font-semibold text-[#1C1B19] dark:text-[#F0EEE9] flex items-center gap-1.5'>
+                        <Sparkles size={13} className='text-[#9A7D52] dark:text-[#B49A70]' /> Total Savings Unlocked
                     </span>
-                    <span className='font-extrabold text-emerald-700'>{formatPrice(couponDiscount)}</span>
+                    <span className='font-extrabold text-[#9A7D52] dark:text-[#B49A70]'>{formatPrice(couponDiscount)}</span>
                 </RevealMask>
             )}
 
             <div className='flex items-baseline justify-between py-4'>
-                <span className='text-sm font-semibold text-slate-700'>Total Authoritative Amount:</span>
-                <span className='text-xl font-bold text-slate-900'>
+                <span className='text-sm font-semibold text-[#1C1B19] dark:text-[#F0EEE9]'>Total Amount:</span>
+                <span className='text-xl font-bold text-[#1C1B19] dark:text-[#F0EEE9]'>
                     {formatPrice(finalTotal)}
                 </span>
             </div>
@@ -949,11 +949,11 @@ const OrderSummary = ({ totalPrice, items = [], onOrderComplete }) => {
                     idleLabel="Hold to Place Order & Pay"
                     holdingLabel="Keep holding to confirm..."
                     confirmedLabel="Order Confirmed!"
-                    className="w-full py-3.5 rounded-xl text-sm font-bold shadow-md shadow-emerald-600/20 !border-emerald-700 !bg-gradient-to-r !from-green-600 !to-emerald-600 hover:!from-green-700 hover:!to-emerald-700"
+                    className="w-full py-3.5 rounded-xl text-sm font-bold !border-transparent !bg-[#1C1B19] hover:!bg-[#33312D] dark:!bg-[#B49A70] dark:hover:!bg-[#c4aa80] !text-[#FAF8F4] dark:!text-[#171716]"
                 >
                     <CheckCircle2 size={16} /> <span>Hold to Place Order &amp; Pay</span>
                 </HoldToConfirmButton>
-                <p className='text-[11px] text-center text-slate-400 font-medium'>
+                <p className='text-[11px] text-center text-[#66625B] dark:text-[#B8B4AB] font-medium'>
                     Hold briefly to confirm
                 </p>
             </div>

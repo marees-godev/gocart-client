@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "react-hot-toast"
+import { NUMERIC_LIMITS, clampNumericInput, validateNumericRange } from "@/lib/numericLimits"
 import Link from "next/link"
 import {
     Plus,
@@ -160,17 +161,54 @@ export default function StoreManageProducts() {
             toast.error('Product Name is required')
             return
         }
-        if (!editForm.price || isNaN(parseFloat(editForm.price))) {
-            toast.error('Valid Offer Price is required')
+        const priceCheck = validateNumericRange(editForm.price, {
+            label: 'Offer Price',
+            min: NUMERIC_LIMITS.PRICE_MIN,
+            max: NUMERIC_LIMITS.PRICE_MAX,
+        })
+        if (!priceCheck.valid) {
+            toast.error(priceCheck.error)
             return
         }
-        if (!editForm.mrp || isNaN(parseFloat(editForm.mrp))) {
-            toast.error('Valid MRP is required')
+        const mrpCheck = validateNumericRange(editForm.mrp, {
+            label: 'MRP',
+            min: NUMERIC_LIMITS.PRICE_MIN,
+            max: NUMERIC_LIMITS.PRICE_MAX,
+        })
+        if (!mrpCheck.valid) {
+            toast.error(mrpCheck.error)
             return
         }
-        if (!editForm.weight || isNaN(parseFloat(editForm.weight)) || parseFloat(editForm.weight) <= 0) {
-            toast.error('Valid weight in kg is required for shipping calculations')
+        const taxCheck = validateNumericRange(editForm.tax, {
+            label: 'Tax',
+            min: 0,
+            max: NUMERIC_LIMITS.TAX_MAX,
+            required: false,
+        })
+        if (!taxCheck.valid) {
+            toast.error(taxCheck.error)
             return
+        }
+        const weightCheck = validateNumericRange(editForm.weight, {
+            label: 'Weight (kg)',
+            min: NUMERIC_LIMITS.WEIGHT_KG_MIN,
+            max: NUMERIC_LIMITS.WEIGHT_KG_MAX,
+        })
+        if (!weightCheck.valid) {
+            toast.error(weightCheck.error)
+            return
+        }
+        if (editForm.isExchangeEligible) {
+            const exCheck = validateNumericRange(editForm.maxExchangeDiscount, {
+                label: 'Max Exchange Discount',
+                min: 0,
+                max: NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX,
+                required: false,
+            })
+            if (!exCheck.valid) {
+                toast.error(exCheck.error)
+                return
+            }
         }
 
         setIsSavingEdit(true)
@@ -426,16 +464,17 @@ export default function StoreManageProducts() {
                                             <td className="px-4 py-4 hidden sm:table-cell">
                                                 {(() => {
                                                     const statusUpper = String(product.status || (product.inStock ? 'IN_STOCK' : 'OUT_OF_STOCK')).toUpperCase()
-                                                    const badgeClass = statusUpper === 'OUT_OF_STOCK'
-                                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                    const badgeStyle = statusUpper === 'OUT_OF_STOCK'
+                                                        ? { pill: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30', dot: 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]' }
                                                         : statusUpper === 'PUBLISHED' || statusUpper === 'IN_STOCK'
-                                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                        ? { pill: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30', dot: 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]' }
                                                         : statusUpper === 'DRAFT'
-                                                        ? 'bg-slate-100 text-slate-600 border border-slate-200'
-                                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                        ? { pill: 'bg-slate-100 dark:bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-500/30', dot: 'bg-slate-400' }
+                                                        : { pill: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30', dot: 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]' }
                                                     return (
-                                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${badgeClass}`}>
-                                                            {statusUpper}
+                                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${badgeStyle.pill}`}>
+                                                            <span className={`size-1.5 rounded-full ${badgeStyle.dot}`} />
+                                                            {statusUpper.replace(/_/g, ' ')}
                                                         </span>
                                                     )
                                                 })()}
@@ -625,9 +664,10 @@ export default function StoreManageProducts() {
                                         type="number"
                                         step="0.01"
                                         min="0"
+                                        max={NUMERIC_LIMITS.PRICE_MAX}
                                         required
                                         value={editForm.price}
-                                        onChange={(e) => setEditForm({ ...editForm, price: e.target.value })}
+                                        onChange={(e) => setEditForm({ ...editForm, price: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.PRICE_MAX }) })}
                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
                                     />
                                 </div>
@@ -639,9 +679,10 @@ export default function StoreManageProducts() {
                                         type="number"
                                         step="0.01"
                                         min="0"
+                                        max={NUMERIC_LIMITS.PRICE_MAX}
                                         required
                                         value={editForm.mrp}
-                                        onChange={(e) => setEditForm({ ...editForm, mrp: e.target.value })}
+                                        onChange={(e) => setEditForm({ ...editForm, mrp: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.PRICE_MAX }) })}
                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
                                     />
                                 </div>
@@ -653,8 +694,9 @@ export default function StoreManageProducts() {
                                         type="number"
                                         step="0.01"
                                         min="0"
+                                        max={NUMERIC_LIMITS.TAX_MAX}
                                         value={editForm.tax}
-                                        onChange={(e) => setEditForm({ ...editForm, tax: e.target.value })}
+                                        onChange={(e) => setEditForm({ ...editForm, tax: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.TAX_MAX }) })}
                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs text-slate-900"
                                     />
                                 </div>
@@ -665,10 +707,11 @@ export default function StoreManageProducts() {
                                     <input
                                         type="number"
                                         step="0.01"
-                                        min="0.01"
+                                        min={NUMERIC_LIMITS.WEIGHT_KG_MIN}
+                                        max={NUMERIC_LIMITS.WEIGHT_KG_MAX}
                                         required
                                         value={editForm.weight}
-                                        onChange={(e) => setEditForm({ ...editForm, weight: e.target.value })}
+                                        onChange={(e) => setEditForm({ ...editForm, weight: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.WEIGHT_KG_MAX }) })}
                                         className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
                                     />
                                 </div>
@@ -740,8 +783,9 @@ export default function StoreManageProducts() {
                                             type="number"
                                             step="0.01"
                                             min="0"
+                                            max={NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX}
                                             value={editForm.maxExchangeDiscount}
-                                            onChange={(e) => setEditForm({ ...editForm, maxExchangeDiscount: e.target.value })}
+                                            onChange={(e) => setEditForm({ ...editForm, maxExchangeDiscount: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.EXCHANGE_DISCOUNT_MAX }) })}
                                             placeholder="5.00"
                                             className="w-full sm:w-1/2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white focus:border-blue-500 outline-none text-xs font-semibold"
                                         />

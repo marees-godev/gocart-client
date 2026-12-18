@@ -88,10 +88,10 @@ export default function PromoCarouselBanner({
 
     const current = slides[activeIdx] || slides[0]
     const defaultBg = isBriefing
-        ? 'bg-white text-slate-900 border-slate-200/90 shadow-xs'
+        ? 'bg-white dark:bg-[#22211F] text-[#1C1B19] dark:text-[#F0EEE9] border-[#E4DFD6] dark:border-[#393630] shadow-xs'
         : current.isLight
             ? 'bg-[#f4eee6] text-stone-900 border-stone-200/80'
-            : 'bg-gradient-to-r from-[#0f2924] via-[#134e4a] to-[#0f172a] text-white border-teal-500/30'
+            : 'bg-[#1C1B19] text-[#F0EEE9] border-[#393630]'
 
     const baseMinHeight = isBriefing
         ? 'min-h-[175px] sm:min-h-[190px] rounded-2xl'
@@ -206,11 +206,11 @@ export default function PromoCarouselBanner({
                                     </div>
 
                                     <RevealMask key={`pcb-${slide.id || idx}-${isActive ? 'on' : 'off'}`}>
-                                        <h2 className={`${isBriefing ? 'text-lg sm:text-xl' : 'text-2xl sm:text-4xl'} font-extrabold tracking-tight leading-[1.12] ${isLight || isBriefing ? 'text-slate-900' : 'text-white'}`}>
+                                        <h2 className={`${isBriefing ? 'text-lg sm:text-xl' : 'text-2xl sm:text-4xl'} font-extrabold tracking-tight leading-[1.12] ${isBriefing ? 'text-[#1C1B19] dark:text-[#F0EEE9]' : isLight ? 'text-[#1C1B19]' : 'text-[#F0EEE9]'}`}>
                                             {slide.title}
                                         </h2>
                                         {slide.subtitle && (
-                                            <p className={`text-xs sm:text-sm line-clamp-2 max-w-lg mt-1.5 ${isLight || isBriefing ? 'text-slate-600' : 'text-slate-200/90'}`}>
+                                            <p className={`text-xs sm:text-sm line-clamp-2 max-w-lg mt-1.5 ${isBriefing ? 'text-[#66625B] dark:text-[#B8B4AB]' : isLight ? 'text-[#66625B]' : 'text-[#B8B4AB]'}`}>
                                                 {slide.subtitle}
                                             </p>
                                         )}
@@ -221,12 +221,12 @@ export default function PromoCarouselBanner({
                                             <MagneticButton
                                                 as={Link}
                                                 href={slide.ctaHref}
-                                                className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm ${
+                                                className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold shadow-xs ${
                                                     slide.ctaClass || (isBriefing
-                                                        ? 'bg-slate-900 hover:bg-emerald-700 text-white shadow-2xs'
+                                                        ? 'bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716]'
                                                         : isLight
-                                                            ? 'bg-stone-900 hover:bg-emerald-700 text-white'
-                                                            : 'bg-amber-400 hover:bg-amber-300 text-slate-950')
+                                                            ? 'bg-[#1C1B19] hover:bg-[#33312D] text-[#FAF8F4]'
+                                                            : 'bg-[#B49A70] hover:bg-[#c4aa80] text-[#171716]')
                                                 }`}
                                             >
                                                 {slide.ctaLabel} <ArrowRight size={14} />
@@ -237,13 +237,13 @@ export default function PromoCarouselBanner({
 
                                 {/* Optional Middle Data Visualization Panel (briefing variant) */}
                                 {isBriefing && slide.chart && (
-                                    <div className="hidden lg:flex lg:col-span-4 flex-col justify-center rounded-xl bg-slate-50/95 border border-slate-200/80 px-4 py-3">
+                                    <div className="hidden lg:flex lg:col-span-4 flex-col justify-center rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] px-4 py-3">
                                         <div className="flex items-center justify-between mb-2">
-                                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">
                                                 {slide.chart.title}
                                             </span>
                                             {slide.chart.caption && (
-                                                <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                                                <span className="text-[10px] font-semibold text-[#66625B] dark:text-[#B8B4AB] tabular-nums">
                                                     {slide.chart.caption}
                                                 </span>
                                             )}
@@ -256,7 +256,7 @@ export default function PromoCarouselBanner({
                                                         <span className="text-[10px] font-bold text-slate-700 tabular-nums leading-none">
                                                             {bar.displayValue ?? bar.value}
                                                         </span>
-                                                        <div className="w-full h-9 bg-slate-200/70 rounded-md flex items-end overflow-hidden">
+                                                        <div className="w-full h-9 bg-[#E4DFD6] dark:bg-[#2C2A26] rounded-md flex items-end overflow-hidden">
                                                             <div
                                                                 className={`w-full rounded-md transition-all duration-500 ${bar.colorClass || 'bg-emerald-500'}`}
                                                                 style={{ height: `${Math.max(12, Math.min(100, bar.percent || 0))}%` }}
@@ -280,7 +280,7 @@ export default function PromoCarouselBanner({
                                                                 {row.displayValue}
                                                             </span>
                                                         </div>
-                                                        <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                                                        <div className="h-1.5 w-full rounded-full bg-[#E4DFD6] dark:bg-[#2C2A26] overflow-hidden">
                                                             <div
                                                                 className={`h-full rounded-full transition-all duration-500 ${row.colorClass || 'bg-emerald-500'}`}
                                                                 style={{ width: `${Math.max(6, Math.min(100, row.percent || 0))}%` }}
@@ -298,7 +298,7 @@ export default function PromoCarouselBanner({
                                         isBriefing ? 'grid-cols-3 lg:grid-cols-2 xl:grid-cols-3' : 'grid-cols-3'
                                     } gap-2 border rounded-xl p-2.5 shrink-0 ${
                                         isBriefing
-                                            ? 'bg-slate-50/90 border-slate-200/80 text-slate-900'
+                                            ? 'bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]'
                                             : isLight
                                                 ? 'bg-white/80 backdrop-blur-md border-stone-200 text-stone-900'
                                                 : 'bg-white/10 backdrop-blur-md border-white/15 text-white'
@@ -308,7 +308,7 @@ export default function PromoCarouselBanner({
                                                 key={mIdx}
                                                 className={`px-2.5 py-1.5 rounded-lg ${
                                                     isBriefing
-                                                        ? 'bg-white border border-slate-200/70'
+                                                        ? 'bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630]'
                                                         : isLight
                                                             ? 'bg-stone-100/80'
                                                             : 'bg-black/20'
@@ -316,10 +316,10 @@ export default function PromoCarouselBanner({
                                             >
                                                 <p className={`text-[10px] uppercase tracking-wider font-semibold whitespace-nowrap ${
                                                     isBriefing
-                                                        ? 'text-slate-500'
+                                                        ? 'text-[#66625B] dark:text-[#B8B4AB]'
                                                         : isLight
-                                                            ? 'text-emerald-700'
-                                                            : 'text-emerald-200/80'
+                                                            ? 'text-[#9A7D52]'
+                                                            : 'text-[#B49A70]'
                                                 }`}>
                                                     {metric.label}
                                                 </p>
@@ -346,8 +346,8 @@ export default function PromoCarouselBanner({
                             aria-label="Previous slide"
                             className={`size-9 rounded-full border flex items-center justify-center motion-press cursor-pointer backdrop-blur-md ${
                                 current.isLight || isBriefing
-                                    ? 'bg-white/90 hover:bg-white border-stone-300 text-stone-800 shadow-sm'
-                                    : 'bg-black/45 hover:bg-black/70 border-white/25 text-white'
+                                    ? 'bg-[#FAF8F4]/90 hover:bg-white border-[#E4DFD6] text-[#1C1B19] dark:bg-[#22211F]/90 dark:hover:bg-[#2C2A26] dark:border-[#393630] dark:text-[#F0EEE9] shadow-sm'
+                                    : 'bg-[#171716]/75 hover:bg-[#171716] border-[#393630] text-[#F0EEE9]'
                             }`}
                         >
                             <ChevronLeft size={18} />
@@ -358,8 +358,8 @@ export default function PromoCarouselBanner({
                             aria-label="Next slide"
                             className={`size-9 rounded-full border flex items-center justify-center motion-press cursor-pointer backdrop-blur-md ${
                                 current.isLight || isBriefing
-                                    ? 'bg-white/90 hover:bg-white border-stone-300 text-stone-800 shadow-sm'
-                                    : 'bg-black/45 hover:bg-black/70 border-white/25 text-white'
+                                    ? 'bg-[#FAF8F4]/90 hover:bg-white border-[#E4DFD6] text-[#1C1B19] dark:bg-[#22211F]/90 dark:hover:bg-[#2C2A26] dark:border-[#393630] dark:text-[#F0EEE9] shadow-sm'
+                                    : 'bg-[#171716]/75 hover:bg-[#171716] border-[#393630] text-[#F0EEE9]'
                             }`}
                         >
                             <ChevronRight size={18} />

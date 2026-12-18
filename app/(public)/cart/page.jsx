@@ -262,7 +262,7 @@ export default function Cart() {
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <Link
                                                     href={`/product/${item.id}`}
-                                                    className="flex items-center justify-center bg-slate-50 border border-slate-200/80 size-14 rounded-xl p-1 shrink-0 overflow-hidden hover:border-emerald-300 transition"
+                                                    className="flex items-center justify-center bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] size-14 rounded-xl p-1 shrink-0 overflow-hidden hover:border-[#B49A70] transition"
                                                 >
                                                     <Image
                                                         src={item.image || assets.product_img1}
@@ -322,23 +322,23 @@ export default function Cart() {
                     </div>
                 </div>
             ) : (cartArray.length > 0 || loadingMissing) ? (
-                <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 text-slate-800">
+                <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 text-[#1C1B19] dark:text-[#F0EEE9]">
                     <div className="w-full">
                         {/* Guest Notice Banner */}
                         {!isAuthenticated && (
-                            <div className="mt-4 p-3 rounded-2xl bg-gradient-to-r from-emerald-50 via-green-50 to-teal-50 border border-green-200/70 flex items-center justify-between text-xs text-slate-700 shadow-xs">
-                                <div className="flex items-center gap-2">
-                                    <div className="p-1.5 rounded-lg bg-green-100 text-green-700">
+                            <div className="mt-4 p-3.5 rounded-xl bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] flex items-center justify-between text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-1.5 rounded-lg bg-white dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]">
                                         <Sparkles size={14} />
                                     </div>
                                     <span>
-                                        You are currently <strong>browsing as a guest</strong>. Your items are saved in this browser.
+                                        You are currently <strong className="text-[#1C1B19] dark:text-[#F0EEE9]">browsing as a guest</strong>. Your items are saved in this browser.
                                     </span>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => promptLoginModal('Sign in to your account')}
-                                    className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl text-xs transition active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-xs shrink-0 ml-3"
+                                    className="px-3.5 py-1.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold rounded-lg text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 ml-3"
                                 >
                                     <LogIn size={13} /> Sign In
                                 </button>
@@ -346,98 +346,136 @@ export default function Cart() {
                         )}
 
                         {/* Title */}
-                        <PageTitle heading="My Cart" text="items in your cart" linkText="Add more" />
+                        <PageTitle heading="My Bag" text={`${cartArray.length} ${cartArray.length === 1 ? 'item' : 'items'} in your bag`} linkText="Add more" />
 
-                        <div className="flex items-start justify-between gap-5 max-lg:flex-col">
-                            <div className="w-full max-w-4xl">
-                                <table className="w-full text-slate-600 table-auto">
-                                    <thead>
-                                        <tr className="max-sm:text-sm">
-                                            <th className="text-left">Product</th>
-                                            <th>Quantity</th>
-                                            <th>Total Price</th>
-                                            <th className="max-md:hidden">Remove</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {cartArray.map((item, index) => (
-                                            <tr key={index} className="space-x-2">
-                                                <td className="flex gap-3 my-4">
+                        <div className="flex items-start justify-between gap-6 lg:gap-8 max-lg:flex-col">
+                            {/* Structured Cart Items Card */}
+                            <div className="w-full flex-1 bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] rounded-2xl overflow-hidden">
+                                {/* Desktop Table Header */}
+                                <div className="hidden sm:grid sm:grid-cols-12 gap-4 px-5 py-3.5 bg-[#F3F0EA] dark:bg-[#2C2A26] border-b border-[#E4DFD6] dark:border-[#393630] text-[11px] font-semibold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">
+                                    <div className="col-span-6">Product</div>
+                                    <div className="col-span-3 text-center">Quantity</div>
+                                    <div className="col-span-2 text-right">Total</div>
+                                    <div className="col-span-1 text-right">Action</div>
+                                </div>
+
+                                {/* Cart Item Rows */}
+                                <div className="divide-y divide-[#E4DFD6] dark:divide-[#393630]">
+                                    {cartArray.map((item, index) => (
+                                        <div
+                                            key={`${item.id}-${item.variantId || 'base'}-${index}`}
+                                            className="p-4 sm:px-5 sm:py-4 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center"
+                                        >
+                                            {/* Product Info */}
+                                            <div className="sm:col-span-6 flex items-center gap-3.5 min-w-0">
+                                                <Link
+                                                    href={`/product/${item.id}`}
+                                                    className="flex items-center justify-center bg-[#FAF8F4] dark:bg-[#F3F0EA] border border-[#E4DFD6] dark:border-[#393630] size-20 rounded-xl p-2 shrink-0 overflow-hidden hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition"
+                                                >
+                                                    <Image
+                                                        src={(Array.isArray(item.images) && item.images[0]) || item.imageUrl || assets.product_img1}
+                                                        className="w-full h-full object-contain"
+                                                        alt={item.name || ""}
+                                                        width={72}
+                                                        height={72}
+                                                        unoptimized
+                                                    />
+                                                </Link>
+                                                <div className="min-w-0 flex-1 space-y-1">
                                                     <Link
                                                         href={`/product/${item.id}`}
-                                                        className="flex items-center justify-center bg-white border border-slate-200/80 size-18 rounded-xl p-1.5 shadow-2xs shrink-0 overflow-hidden hover:border-emerald-400 transition"
+                                                        className="text-sm font-semibold text-[#1C1B19] dark:text-[#F0EEE9] hover:text-[#9A7D52] dark:hover:text-[#B49A70] transition line-clamp-2 block"
                                                     >
-                                                        <Image 
-                                                            src={(Array.isArray(item.images) && item.images[0]) || item.imageUrl || assets.product_img1} 
-                                                            className="w-full h-full object-contain mix-blend-multiply" 
-                                                            alt={item.name || ""} 
-                                                            width={60} 
-                                                            height={60} 
-                                                            unoptimized 
-                                                        />
+                                                        {item.name}
                                                     </Link>
-                                                    <div>
-                                                        <Link
-                                                            href={`/product/${item.id}`}
-                                                            className="max-sm:text-sm font-medium text-slate-800 hover:text-emerald-700 hover:underline transition block"
-                                                        >
-                                                            {item.name}
-                                                        </Link>
+                                                    <div className="flex items-center gap-2 flex-wrap">
                                                         {item.variantName && (
-                                                            <p className="text-[11px] font-medium text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mt-0.5">
+                                                            <span className="text-[11px] font-medium text-[#9A7D52] dark:text-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] px-2 py-0.5 rounded-md">
                                                                 {item.variantName}
-                                                            </p>
+                                                            </span>
                                                         )}
-                                                        <p className="text-xs text-slate-500">{item.category}</p>
-                                                        <p className="text-slate-700 font-medium">{formatPrice(item.price)}</p>
+                                                        {item.category && (
+                                                            <span className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                                                                {typeof item.category === 'string' ? item.category : item.category?.name}
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                </td>
-                                                <td className="text-center">
-                                                    <Counter productId={item.id} variantId={item.variantId || null} />
-                                                </td>
-                                                <td className="text-center font-medium">{formatPrice(item.price * item.quantity)}</td>
-                                                <td className="text-center max-md:hidden">
-                                                    <button 
-                                                        onClick={() => handleDeleteItemFromCart(item.id, item.variantId || null)} 
-                                                        className="text-red-500 hover:bg-red-50 p-2.5 rounded-full active:scale-95 transition-all cursor-pointer"
+                                                    <p className="text-xs font-medium text-[#66625B] dark:text-[#B8B4AB]">
+                                                        {formatPrice(item.price)} each
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* Quantity & Mobile Total/Remove */}
+                                            <div className="sm:col-span-3 flex items-center justify-between sm:justify-center">
+                                                <Counter productId={item.id} variantId={item.variantId || null} />
+                                                <div className="flex items-center gap-3 sm:hidden">
+                                                    <span className="font-semibold text-sm text-[#1C1B19] dark:text-[#F0EEE9]">
+                                                        {formatPrice(item.price * item.quantity)}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteItemFromCart(item.id, item.variantId || null)}
+                                                        className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 p-2 rounded-lg transition cursor-pointer"
                                                         title="Remove item"
                                                     >
-                                                        <Trash2Icon size={18} />
+                                                        <Trash2Icon size={16} />
                                                     </button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                                <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-100">
-                                    <Link href="/shop" className="text-xs text-indigo-600 hover:text-indigo-700 font-medium inline-flex items-center gap-1">
+                                                </div>
+                                            </div>
+
+                                            {/* Desktop Line Total */}
+                                            <div className="hidden sm:block sm:col-span-2 text-right font-semibold text-sm text-[#1C1B19] dark:text-[#F0EEE9]">
+                                                {formatPrice(item.price * item.quantity)}
+                                            </div>
+
+                                            {/* Desktop Remove */}
+                                            <div className="hidden sm:flex sm:col-span-1 justify-end">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteItemFromCart(item.id, item.variantId || null)}
+                                                    className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 p-2 rounded-lg transition cursor-pointer"
+                                                    title="Remove item"
+                                                >
+                                                    <Trash2Icon size={17} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Card Footer */}
+                                <div className="flex justify-between items-center px-5 py-3.5 bg-[#FAF8F4] dark:bg-[#2C2A26] border-t border-[#E4DFD6] dark:border-[#393630]">
+                                    <Link href="/shop" className="text-xs text-[#9A7D52] dark:text-[#B49A70] hover:underline font-medium inline-flex items-center gap-1">
                                         ← Continue Shopping
                                     </Link>
                                     <button
+                                        type="button"
                                         onClick={handleClearCart}
-                                        className="text-xs text-red-500 hover:text-red-700 font-medium inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                                        className="text-xs text-white bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 border border-rose-700 dark:border-rose-500 font-bold inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl shadow-xs transition cursor-pointer"
                                     >
-                                        <Trash2Icon size={14} /> Clear entire cart
+                                        <Trash2Icon size={14} /> Clear entire bag
                                     </button>
                                 </div>
                             </div>
+
                             <OrderSummary totalPrice={totalPrice} items={cartArray} onOrderComplete={setOrderOutcome} />
                         </div>
                     </div>
                 </div>
             ) : (
                 <div className="min-h-[75vh] mx-6 flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4 text-slate-400">
+                    <div className="w-16 h-16 rounded-full bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] flex items-center justify-center mb-4 text-[#9A7D52] dark:text-[#B49A70]">
                         <ShoppingCart size={28} />
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-700">Your cart is empty</h1>
-                    <p className="text-slate-400 text-sm mt-2 max-w-md">
-                        Looks like you haven't added anything to your cart yet. Explore our marketplace!
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Your bag is empty</h1>
+                    <p className="text-[#66625B] dark:text-[#B8B4AB] text-sm mt-2 max-w-md">
+                        Looks like you haven't added anything to your bag yet. Explore our collection!
                     </p>
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                         <Link
                             href="/shop"
-                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-full text-sm transition cursor-pointer"
+                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-medium rounded-lg text-sm transition cursor-pointer"
                         >
                             Browse Products <ArrowRight size={16} />
                         </Link>
@@ -445,7 +483,7 @@ export default function Cart() {
                             <button
                                 type="button"
                                 onClick={() => promptLoginModal('Sign in to your account')}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-full text-sm transition cursor-pointer"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F0EA] dark:bg-[#22211F] hover:bg-[#E4DFD6] dark:hover:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9] font-medium rounded-lg text-sm transition cursor-pointer"
                             >
                                 <LogIn size={15} /> Sign In
                             </button>
