@@ -54,28 +54,28 @@ const StoreSidebar = ({ storeInfo, sidebar: externalSidebar }) => {
         <aside
             style={{ width: isCollapsed ? '0px' : `${width}px` }}
             aria-hidden={isCollapsed}
-            className={`relative inline-flex h-full flex-col gap-5 bg-white shrink-0 overflow-hidden ${isCollapsed
+            className={`relative inline-flex h-full flex-col gap-5 bg-white dark:bg-[#1C1B19] shrink-0 overflow-hidden ${isCollapsed
                     ? 'border-r-0 max-sm:!w-0 pointer-events-none'
-                    : 'border-r border-slate-200 max-sm:!w-auto'
+                    : 'border-r border-[#E4DFD6] dark:border-[#393630] max-sm:!w-auto'
                 } ${isResizing ? 'transition-none select-none' : 'transition-[width] duration-200 ease-in-out'
                 }`}
         >
             <div className="flex flex-col gap-2.5 justify-center items-center pt-6 px-4 max-sm:hidden text-center">
                 {storeLogo && typeof storeLogo === 'string' && storeLogo.startsWith('http') ? (
                     <img
-                        className="w-14 h-14 rounded-2xl shadow-sm object-cover border border-slate-200"
+                        className="w-14 h-14 rounded-2xl shadow-sm object-cover border border-[#E4DFD6] dark:border-[#393630]"
                         src={storeLogo}
                         alt={storeName}
                         onError={(e) => { e.currentTarget.style.display = 'none' }}
                     />
                 ) : (
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-green-600 to-slate-800 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    <div className="w-14 h-14 rounded-2xl bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] flex items-center justify-center font-bold text-lg shadow-sm">
                         {storeName.charAt(0).toUpperCase()}
                     </div>
                 )}
 
                 <div className="w-full">
-                    <p className="text-slate-800 font-semibold text-sm break-words leading-snug" title={storeName}>
+                    <p className="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold text-sm break-words leading-snug" title={storeName}>
                         {storeName}
                     </p>
                     <div className="mt-1 flex items-center justify-center">
@@ -96,7 +96,7 @@ const StoreSidebar = ({ storeInfo, sidebar: externalSidebar }) => {
                     <Link
                         href={`/shop/${storeInfo.slug}`}
                         target="_blank"
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-green-600 hover:text-green-700 transition"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9A7D52] dark:text-[#B49A70] hover:underline transition"
                     >
                         View Storefront <ExternalLink size={11} />
                     </Link>
@@ -109,9 +109,9 @@ const StoreSidebar = ({ storeInfo, sidebar: externalSidebar }) => {
                     activeId={pathname}
                     onChange={(href) => router.push(href)}
                     className="w-full gap-1"
-                    pillClassName="bg-slate-900 shadow-sm rounded-xl"
-                    activeTextClass="text-white font-semibold"
-                    inactiveTextClass="text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium"
+                    pillClassName="bg-[#9A7D52]/14 dark:bg-[#B49A70]/16 border border-[#9A7D52]/35 dark:border-[#B49A70]/45 rounded-xl"
+                    activeTextClass="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold"
+                    inactiveTextClass="text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] hover:bg-[#F3F0EA]/70 dark:hover:bg-[#22211F] font-medium"
                     itemClassName="w-full !justify-start gap-3 px-3 py-2.5 rounded-xl text-sm cursor-pointer"
                     items={sidebarLinks.map((link) => ({
                         id: link.href,

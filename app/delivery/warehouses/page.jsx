@@ -206,7 +206,7 @@ export default function DeliveryWarehousesPage() {
                                 </div>
                                 <button
                                     onClick={() => handleDeleteWarehouse(wh.id, wh.name)}
-                                    className="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition cursor-pointer"
+                                    className="text-rose-500 hover:text-white hover:bg-rose-600 p-1.5 rounded-lg transition cursor-pointer"
                                     title="Delete Warehouse"
                                 >
                                     <Trash2 size={15} />

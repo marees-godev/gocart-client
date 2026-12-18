@@ -261,10 +261,10 @@ export default function Orders() {
                                 <TapPillGlide
                                     activeId={activeTab}
                                     onChange={(id) => setActiveTab(id)}
-                                    className="bg-slate-100 p-1 rounded-2xl gap-0.5"
-                                    pillClassName="bg-slate-900 shadow-xs rounded-xl"
-                                    activeTextClass="text-white font-bold"
-                                    inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
+                                    className="bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-1 rounded-2xl gap-0.5"
+                                    pillClassName="bg-[#1C1B19] dark:bg-[#B49A70] shadow-xs rounded-xl"
+                                    activeTextClass="text-[#FAF8F4] dark:text-[#171716] font-bold"
+                                    inactiveTextClass="text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] font-semibold"
                                     itemClassName="px-3 py-1.5 rounded-xl text-xs whitespace-nowrap cursor-pointer"
                                     items={[
                                         { id: 'ALL', label: 'All', badge: counts.all },

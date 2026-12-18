@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react"
 import { toast } from "react-hot-toast"
+import { NUMERIC_LIMITS, clampNumericInput, validateNumericRange } from "@/lib/numericLimits"
 import Link from "next/link"
 import Image from "next/image"
 import {
@@ -120,16 +121,26 @@ export default function StoreInventoryPage() {
                 setInventoryMap(prev => ({ ...prev, ...cachedInvMap }))
             }
 
-            // 2. Fetch all inventory records in parallel before revealing final stock statuses
-            const results = await Promise.all(invTasks)
-            const freshInvMap = {}
-            for (const entry of results) {
-                if (entry) {
-                    freshInvMap[entry[0]] = entry[1]
+            // 2. Fetch inventory records in batches with a per-request timeout so rows populate progressively and never hang on Checking...
+            const BATCH_SIZE = 8
+            const withTimeout = (promise, ms = 6000) =>
+                Promise.race([
+                    promise,
+                    new Promise((resolve) => setTimeout(() => resolve(null), ms)),
+                ])
+
+            for (let i = 0; i < invTasks.length; i += BATCH_SIZE) {
+                const batch = invTasks.slice(i, i + BATCH_SIZE).map((t) => withTimeout(t))
+                const results = await Promise.all(batch)
+                const batchMap = {}
+                for (const entry of results) {
+                    if (entry) {
+                        batchMap[entry[0]] = entry[1]
+                    }
                 }
-            }
-            if (Object.keys(freshInvMap).length > 0) {
-                setInventoryMap(prev => ({ ...prev, ...freshInvMap }))
+                if (Object.keys(batchMap).length > 0) {
+                    setInventoryMap(prev => ({ ...prev, ...batchMap }))
+                }
             }
         } catch (err) {
             console.error("Failed to load inventory:", err)
@@ -182,8 +193,13 @@ export default function StoreInventoryPage() {
 
     // Restock Inventory
     const submitRestock = async () => {
-        if (!restockModalItem || restockQuantity <= 0) {
-            toast.error("Please enter a valid restock quantity greater than 0")
+        const restockCheck = validateNumericRange(restockQuantity, {
+            label: "Restock quantity",
+            min: NUMERIC_LIMITS.RESTOCK_MIN,
+            max: NUMERIC_LIMITS.RESTOCK_MAX,
+        })
+        if (!restockModalItem || !restockCheck.valid) {
+            toast.error(restockCheck.error || "Please enter a valid restock quantity")
             return
         }
 
@@ -225,8 +241,13 @@ export default function StoreInventoryPage() {
 
     // Directly Update/Set Stock count
     const submitAdjustStock = async () => {
-        if (!adjustModalItem || adjustQuantity < 0) {
-            toast.error("Stock quantity cannot be negative")
+        const adjustCheck = validateNumericRange(adjustQuantity, {
+            label: "Stock quantity",
+            min: NUMERIC_LIMITS.STOCK_MIN,
+            max: NUMERIC_LIMITS.STOCK_MAX,
+        })
+        if (!adjustModalItem || !adjustCheck.valid) {
+            toast.error(adjustCheck.error || "Please enter a valid stock quantity")
             return
         }
 
@@ -595,13 +616,13 @@ export default function StoreInventoryPage() {
                                             {/* Product Info */}
                                             <td className="px-5 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="size-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                                    <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] overflow-hidden shrink-0 flex items-center justify-center">
                                                         <Image
                                                             src={product.imageUrl || product.images?.[0] || assets.product_img1}
                                                             alt={name}
                                                             width={44}
                                                             height={44}
-                                                            className="object-contain size-full p-1"
+                                                            className="object-contain mix-blend-multiply size-full p-1"
                                                             unoptimized
                                                         />
                                                     </div>
@@ -626,23 +647,28 @@ export default function StoreInventoryPage() {
                                             {/* Status Badge */}
                                             <td className="px-4 py-3.5 text-center">
                                                 {!inv && invLoading ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 animate-pulse">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#2C2A26] text-slate-500 dark:text-[#B8B4AB] border border-slate-200 dark:border-[#393630] animate-pulse">
+                                                        <span className="size-1.5 rounded-full bg-slate-400" />
                                                         Checking...
                                                     </span>
                                                 ) : !inv ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                                                        <span className="size-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]" />
                                                         Not Initialized
                                                     </span>
                                                 ) : isOut ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
+                                                        <span className="size-1.5 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]" />
                                                         Out of Stock
                                                     </span>
                                                 ) : isLow ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">
+                                                        <span className="size-1.5 rounded-full bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]" />
                                                         Low Stock
                                                     </span>
                                                 ) : (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                                                        <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]" />
                                                         In Stock
                                                     </span>
                                                 )}
@@ -651,9 +677,9 @@ export default function StoreInventoryPage() {
                                             {/* Available Quantity */}
                                             <td className="px-4 py-3.5 text-right font-semibold text-slate-800">
                                                 {!inv && invLoading ? (
-                                                    <span className="inline-block h-4 w-10 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                    <span className="inline-block h-4 w-10 rounded-md bg-slate-200 dark:bg-[#393630] animate-pulse align-middle" />
                                                 ) : inv !== null ? (
-                                                    <span className={isOut ? "text-rose-600 font-bold" : isLow ? "text-amber-600 font-bold" : "text-emerald-700"}>
+                                                    <span className={isOut ? "text-rose-600 dark:text-rose-400 font-bold" : isLow ? "text-amber-600 dark:text-amber-400 font-bold" : "text-emerald-700 dark:text-emerald-400"}>
                                                         {available}
                                                     </span>
                                                 ) : (
@@ -664,9 +690,9 @@ export default function StoreInventoryPage() {
                                             {/* Reserved Quantity */}
                                             <td className="px-4 py-3.5 text-right text-slate-600">
                                                 {!inv && invLoading ? (
-                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200 dark:bg-[#393630] animate-pulse align-middle" />
                                                 ) : reserved > 0 ? (
-                                                    <span className="font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">
+                                                    <span className="font-semibold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2 py-0.5 rounded-md">
                                                         {reserved}
                                                     </span>
                                                 ) : (
@@ -677,13 +703,15 @@ export default function StoreInventoryPage() {
                                             {/* Low Stock Threshold */}
                                             <td className="px-4 py-3.5 text-right text-slate-500 font-mono">
                                                 {!inv && invLoading ? (
-                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200/80 animate-pulse align-middle" />
+                                                    <span className="inline-block h-4 w-8 rounded-md bg-slate-200 dark:bg-[#393630] animate-pulse align-middle" />
                                                 ) : inv ? threshold : "5"}
                                             </td>
 
                                             {/* Actions */}
                                             <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                                                {!inv ? (
+                                                {!inv && invLoading ? (
+                                                    <span className="inline-block h-7 w-24 rounded-lg bg-slate-200 dark:bg-[#393630] animate-pulse align-middle" />
+                                                ) : !inv ? (
                                                     <button
                                                         onClick={() => handleInitializeInventory(product, variant)}
                                                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-2xs active:scale-98 transition cursor-pointer"
@@ -760,9 +788,18 @@ export default function StoreInventoryPage() {
                             </label>
                             <input
                                 type="number"
-                                min="1"
+                                min={NUMERIC_LIMITS.RESTOCK_MIN}
+                                max={NUMERIC_LIMITS.RESTOCK_MAX}
                                 value={restockQuantity}
-                                onChange={(e) => setRestockQuantity(e.target.value)}
+                                onChange={(e) =>
+                                    setRestockQuantity(
+                                        clampNumericInput(e.target.value, {
+                                            min: NUMERIC_LIMITS.RESTOCK_MIN,
+                                            max: NUMERIC_LIMITS.RESTOCK_MAX,
+                                            allowDecimal: false,
+                                        })
+                                    )
+                                }
                                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"
                             />
                         </div>
@@ -846,9 +883,18 @@ export default function StoreInventoryPage() {
                             </label>
                             <input
                                 type="number"
-                                min="0"
+                                min={NUMERIC_LIMITS.STOCK_MIN}
+                                max={NUMERIC_LIMITS.STOCK_MAX}
                                 value={adjustQuantity}
-                                onChange={(e) => setAdjustQuantity(e.target.value)}
+                                onChange={(e) =>
+                                    setAdjustQuantity(
+                                        clampNumericInput(e.target.value, {
+                                            min: NUMERIC_LIMITS.STOCK_MIN,
+                                            max: NUMERIC_LIMITS.STOCK_MAX,
+                                            allowDecimal: false,
+                                        })
+                                    )
+                                }
                                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-slate-800 focus:ring-2 focus:ring-slate-800/20 outline-none"
                             />
                             <p className="text-[11px] text-slate-500 mt-1">

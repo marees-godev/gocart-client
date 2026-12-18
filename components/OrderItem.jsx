@@ -460,7 +460,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                             type="button"
                             disabled={cancelling}
                             onClick={handleCancelOrder}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-500 border border-rose-700 dark:border-rose-500 shadow-xs transition cursor-pointer disabled:opacity-50"
                         >
                             <span>{cancelling ? 'Cancelling...' : 'Cancel'}</span>
                         </button>
@@ -508,9 +508,9 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                         {/* Aligned Interactive Stepper */}
                         <div className="relative pt-1 pb-1">
                             {/* Background Track aligned to center of 36px (size-9) nodes */}
-                            <div className="absolute top-[22px] left-6 right-6 h-1.5 bg-slate-200/80 z-0 rounded-full overflow-hidden">
+                            <div className="absolute top-[22px] left-6 right-6 h-1.5 bg-[#E4DFD6] dark:bg-[#2C2A26] z-0 rounded-full overflow-hidden">
                                 <div 
-                                    className="h-full bg-gradient-to-r from-emerald-500 via-emerald-500 to-teal-500 rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] relative"
+                                    className="h-full bg-[#9A7D52] dark:bg-[#B49A70] rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] relative"
                                     style={{
                                         width: currentStepIndex >= 0 
                                             ? `${(currentStepIndex / (LIFECYCLE_STEPS.length - 1)) * 100}%` 
@@ -541,15 +541,15 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                         >
                                             <div className={`relative size-9 rounded-2xl flex items-center justify-center transition-all duration-250 ${
                                                 isCompleted
-                                                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                                                    ? 'bg-[#9A7D52] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shadow-xs'
                                                     : isCurrent
-                                                        ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white ring-4 ring-emerald-500/20 shadow-md shadow-emerald-600/25 scale-105'
-                                                        : 'bg-white border-2 border-slate-200 text-slate-400 group-hover/step:border-emerald-300 group-hover/step:text-emerald-600'
+                                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] ring-4 ring-[#B49A70]/25 scale-105'
+                                                        : 'bg-white dark:bg-[#22211F] border-2 border-[#E4DFD6] dark:border-[#393630] text-[#66625B] dark:text-[#B8B4AB] group-hover/step:border-[#9A7D52] dark:group-hover/step:border-[#B49A70]'
                                             } ${isHovered && !isCurrent ? 'scale-110' : ''}`}>
                                                 {isCurrent && (
                                                     <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
-                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                                                        <span className="relative inline-flex rounded-full size-2.5 bg-white border border-emerald-600" />
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B49A70] opacity-75" />
+                                                        <span className="relative inline-flex rounded-full size-2.5 bg-[#FAF8F4] border border-[#9A7D52]" />
                                                     </span>
                                                 )}
                                                 {isCompleted ? (
@@ -590,10 +590,10 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                             <div className="flex items-center gap-3.5 flex-1 min-w-0">
                                 <Link 
                                     href={item.productId ? `/product/${item.productId}` : '#'} 
-                                    className="size-16 rounded-xl bg-slate-50 border border-slate-200/80 p-1 flex items-center justify-center shrink-0 hover:border-slate-300 transition overflow-hidden group/thumb"
+                                    className="size-16 rounded-xl bg-[#FAF8F4] dark:bg-[#F3F0EA] border border-[#E4DFD6] dark:border-[#393630] p-1 flex items-center justify-center shrink-0 hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition overflow-hidden group/thumb"
                                 >
                                     <Image
-                                        className="w-full h-full object-contain mix-blend-multiply group-hover/thumb:scale-105 transition-transform duration-200"
+                                        className="w-full h-full object-contain group-hover/thumb:scale-105 transition-transform duration-200"
                                         src={item.thumbnail}
                                         alt={item.productName}
                                         width={64}
@@ -803,7 +803,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <div className="flex items-center gap-3 min-w-0">
                                             {matchedItem?.thumbnail && (
-                                                <div className="size-11 rounded-xl bg-slate-50 border border-slate-200 p-1 shrink-0 overflow-hidden flex items-center justify-center">
+                                                <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] p-1 shrink-0 overflow-hidden flex items-center justify-center">
                                                     <Image
                                                         src={matchedItem.thumbnail}
                                                         alt={matchedItem.productName || 'Item'}

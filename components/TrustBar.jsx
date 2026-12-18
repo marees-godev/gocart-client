@@ -13,33 +13,33 @@ export default function TrustBar() {
             title: 'Free Express Shipping',
             description: `On orders above ${formatPrice(499)} with doorstep tracking`,
             badge: 'Fast Dispatch',
-            accent: 'text-emerald-600 bg-emerald-50 border-emerald-200/80',
+            accent: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
         },
         {
             icon: ShieldCheck,
             title: '100% Guaranteed Genuine',
             description: 'Certified merchant quality & verified authenticity',
             badge: 'Verified',
-            accent: 'text-blue-600 bg-blue-50 border-blue-200/80',
+            accent: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
         },
         {
             icon: CreditCard,
             title: 'Secured Checkout',
             description: 'Encrypted payments via UPI, Cards & NetBanking',
             badge: '256-bit SSL',
-            accent: 'text-purple-600 bg-purple-50 border-purple-200/80',
+            accent: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
         },
         {
             icon: RefreshCw,
             title: '7-Day Easy Returns',
             description: 'Zero questions asked with instant refund options',
             badge: 'Hassle-Free',
-            accent: 'text-amber-600 bg-amber-50 border-amber-200/80',
+            accent: 'text-[#9A7D52] dark:text-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630]',
         },
     ]
     return (
         <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50 p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 bg-white dark:bg-[#22211F] p-6 sm:p-8 rounded-3xl border border-[#E4DFD6] dark:border-[#393630] shadow-xs">
                 {PERKS.map((perk, i) => {
                     const Icon = perk.icon
                     return (

@@ -198,31 +198,31 @@ export default function PromoBanner() {
                 handlePointerEnd()
             }}
         >
-            <div className="relative bg-gradient-to-r from-[#0f2924] via-[#134e4a] to-[#0f172a] text-white rounded-3xl p-6 sm:p-8 overflow-hidden shadow-xl border border-teal-500/30">
-                {/* Warm Sunset & Emerald Ambient Glows */}
-                <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-300/25 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-28 right-1/4 w-[460px] h-[460px] bg-amber-300/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="relative bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-3xl p-6 sm:p-8 overflow-hidden shadow-xl border border-[#393630]">
+                {/* Warm Champagne Ambient Glows */}
+                <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#B49A70]/15 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-28 right-1/4 w-[460px] h-[460px] bg-[#B49A70]/10 rounded-full blur-3xl pointer-events-none" />
 
                 <div className="relative z-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6 lg:gap-8">
                     {/* Left: Energetic Deal Copy + Inline Countdown + CTA */}
                     <div className="lg:w-[340px] shrink-0 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold tracking-widest uppercase">
-                            <Flame size={12} className="text-amber-300 fill-amber-300" />
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2C2A26] backdrop-blur-md border border-[#393630] text-[#F0EEE9] text-[11px] font-bold tracking-widest uppercase">
+                            <Flame size={12} className="text-[#B49A70] fill-[#B49A70]" />
                             Flash Deals
                         </div>
 
-                        <h2 className="text-3xl sm:text-4xl font-black tracking-tight leading-[1.06] text-white">
+                        <h2 className="text-3xl sm:text-4xl font-black tracking-tight leading-[1.06] text-[#F0EEE9]">
                             Price Drops. <br />
-                            <span className="text-amber-300">
+                            <span className="text-[#B49A70]">
                                 {maxDiscount ? `Up to ${maxDiscount}% Off.` : 'Ending Tonight.'}
                             </span>
                         </h2>
 
                         {/* Sleek Countdown Pill */}
-                        <div className="inline-flex items-center gap-2.5 bg-black/25 border border-white/20 backdrop-blur-md rounded-xl px-3.5 py-2 text-xs">
-                            <Clock size={14} className="text-amber-300 animate-pulse shrink-0" />
-                            <span className="text-emerald-100 font-medium">Ends in</span>
-                            <span className="font-mono font-bold text-white tabular-nums tracking-wider">
+                        <div className="inline-flex items-center gap-2.5 bg-[#171716]/70 border border-[#393630] backdrop-blur-md rounded-xl px-3.5 py-2 text-xs">
+                            <Clock size={14} className="text-[#B49A70] animate-pulse shrink-0" />
+                            <span className="text-[#B8B4AB] font-medium">Ends in</span>
+                            <span className="font-mono font-bold text-[#F0EEE9] tabular-nums tracking-wider">
                                 {pad(timeLeft.hours)}h : {pad(timeLeft.minutes)}m : {pad(timeLeft.seconds)}s
                             </span>
                         </div>
@@ -230,7 +230,7 @@ export default function PromoBanner() {
                         <div>
                             <Link
                                 href="/shop"
-                                className="inline-flex items-center gap-2 px-6 py-3.5 bg-amber-400 hover:bg-amber-300 active:scale-95 transition-all text-slate-950 font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-950/30"
+                                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#B49A70] hover:bg-[#c4aa80] active:scale-95 transition-all text-[#171716] font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-black/30"
                             >
                                 Shop All Deals <ArrowRight size={15} />
                             </Link>
@@ -246,7 +246,7 @@ export default function PromoBanner() {
                         onPointerCancel={handlePointerEnd}
                     >
                         <div className="flex items-center justify-between mb-3">
-                            <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-300">
+                            <span className="text-[11px] uppercase tracking-wider font-bold text-[#B49A70]">
                                 Featured Flash Picks
                             </span>
                             {totalPages > 1 && (
@@ -267,7 +267,7 @@ export default function PromoBanner() {
                                                 onClick={() => setPageIndex(idx)}
                                                 aria-label={`Deal batch ${idx + 1}`}
                                                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                                    idx === safePage ? 'w-5 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
+                                                    idx === safePage ? 'w-5 bg-[#B49A70]' : 'w-1.5 bg-[#393630] hover:bg-[#66625B]'
                                                 }`}
                                             />
                                         ))}
@@ -296,11 +296,11 @@ export default function PromoBanner() {
                                     <Link
                                         key={item.id}
                                         href={`/product/${item.id}`}
-                                        className="group relative flex flex-col justify-between bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 hover:border-emerald-400/70 rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg cursor-pointer"
+                                        className="group relative flex flex-col justify-between bg-[#2C2A26] hover:bg-[#33312D] border border-[#393630] hover:border-[#B49A70] rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg cursor-pointer"
                                     >
-                                        <div className="relative h-28 sm:h-32 w-full rounded-xl bg-white p-2.5 flex items-center justify-center overflow-hidden">
+                                        <div className="relative h-28 sm:h-32 w-full rounded-xl bg-[#FAF8F4] p-2.5 flex items-center justify-center overflow-hidden">
                                             {item.discount > 0 && (
-                                                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold z-10">
+                                                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#1C1B19] text-[#B49A70] text-[10px] font-extrabold z-10">
                                                     -{item.discount}%
                                                 </span>
                                             )}
@@ -324,15 +324,15 @@ export default function PromoBanner() {
                                         </div>
 
                                         <div className="mt-3 space-y-1">
-                                            <p className="text-xs font-bold text-white line-clamp-1 group-hover:text-emerald-300 transition-colors">
+                                            <p className="text-xs font-bold text-[#F0EEE9] line-clamp-1 group-hover:text-[#B49A70] transition-colors">
                                                 {item.name}
                                             </p>
                                             <div className="flex items-baseline gap-2">
-                                                <span className="text-sm font-extrabold text-emerald-400">
+                                                <span className="text-sm font-extrabold text-[#B49A70]">
                                                     {formatPrice(item.pPrice)}
                                                 </span>
                                                 {item.pMrp > item.pPrice && (
-                                                    <span className="text-[11px] text-slate-400 line-through">
+                                                    <span className="text-[11px] text-[#B8B4AB] line-through">
                                                         {formatPrice(item.pMrp)}
                                                     </span>
                                                 )}

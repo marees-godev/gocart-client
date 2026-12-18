@@ -58,10 +58,28 @@ function getOrderStatusBadge(status) {
 
 function getKycStatusBadge(status) {
     const s = String(status || 'NOT_SUBMITTED').toUpperCase()
-    if (s === 'APPROVED' || s === 'VERIFIED') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-    if (s === 'PENDING' || s === 'IN_REVIEW') return 'bg-amber-50 text-amber-700 border border-amber-200'
-    if (s === 'REJECTED') return 'bg-rose-50 text-rose-700 border border-rose-200'
-    return 'bg-slate-100 text-slate-600 border border-slate-200'
+    if (s === 'APPROVED' || s === 'VERIFIED') {
+        return {
+            pill: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
+            dot: 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]',
+        }
+    }
+    if (s === 'PENDING' || s === 'IN_REVIEW') {
+        return {
+            pill: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
+            dot: 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]',
+        }
+    }
+    if (s === 'REJECTED') {
+        return {
+            pill: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
+            dot: 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]',
+        }
+    }
+    return {
+        pill: 'bg-slate-100 dark:bg-amber-500/10 text-slate-600 dark:text-[#D9C39E] border-slate-200 dark:border-[#B49A70]/35',
+        dot: 'bg-slate-400 dark:bg-[#B49A70]',
+    }
 }
 import Image from "next/image"
 import Link from "next/link"
@@ -330,27 +348,27 @@ export default function Dashboard() {
             value: dashboardData.totalProducts,
             sub: `${products.filter(p => p.status === 'PUBLISHED' || p.status === 'IN_STOCK').length} live in catalog`,
             icon: ShoppingBasketIcon,
-            topBar: 'from-blue-500 to-indigo-400',
-            cardBg: 'from-white to-blue-50/40',
-            iconStyle: 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-blue-500/20 shadow-md',
+            topBar: 'from-[#9A7D52] to-[#B49A70]',
+            cardBg: 'bg-white dark:bg-[#22211F]',
+            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
         },
         {
             title: 'Total Earnings',
             value: formatPrice(dashboardData.totalEarnings),
             sub: dashboardData.totalOrders > 0 ? `${formatPrice(avgOrderValue)} avg order` : 'Ready for first sale',
             icon: CircleDollarSignIcon,
-            topBar: 'from-emerald-500 to-teal-400',
-            cardBg: 'from-white to-emerald-50/40',
-            iconStyle: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-emerald-500/20 shadow-md',
+            topBar: 'from-[#9A7D52] to-[#B49A70]',
+            cardBg: 'bg-white dark:bg-[#22211F]',
+            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
         },
         {
             title: 'Total Orders',
             value: dashboardData.totalOrders,
             sub: `${pendingOrdersCount} awaiting fulfillment`,
             icon: TagsIcon,
-            topBar: 'from-amber-500 to-orange-400',
-            cardBg: 'from-white to-amber-50/40',
-            iconStyle: 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-amber-500/20 shadow-md',
+            topBar: 'from-[#9A7D52] to-[#B49A70]',
+            cardBg: 'bg-white dark:bg-[#22211F]',
+            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
         },
         {
             title: 'Customer Ratings',
@@ -359,9 +377,9 @@ export default function Dashboard() {
                 ? `★ ${dashboardData.liveAvgRating.toFixed(1)} store average`
                 : 'No verified reviews yet',
             icon: StarIcon,
-            topBar: 'from-purple-500 to-fuchsia-400',
-            cardBg: 'from-white to-purple-50/40',
-            iconStyle: 'bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white shadow-purple-500/20 shadow-md',
+            topBar: 'from-[#9A7D52] to-[#B49A70]',
+            cardBg: 'bg-white dark:bg-[#22211F]',
+            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
         },
     ]
 
@@ -439,9 +457,7 @@ export default function Dashboard() {
                             subtitle: `Store revenue stands at ${formatPrice(dashboardData.totalEarnings)} across ${dashboardData.totalOrders} total orders.`,
                             ctaHref: '/store/orders',
                             ctaLabel: 'Review Orders',
-                            containerClass: pendingOrdersCount > 0
-                                ? 'bg-gradient-to-r from-amber-50/55 via-white to-white border-slate-200/90 text-slate-900'
-                                : 'bg-gradient-to-r from-emerald-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: {
                                 type: 'bars',
                                 title: 'Order Pipeline',
@@ -479,9 +495,7 @@ export default function Dashboard() {
                                 : `All ${dashboardData.totalProducts} products in your catalog are stocked and active.`,
                             ctaHref: '/store/inventory',
                             ctaLabel: 'Check Inventory',
-                            containerClass: lowStockProducts.length > 0
-                                ? 'bg-gradient-to-r from-rose-50/45 via-white to-white border-slate-200/90 text-slate-900'
-                                : 'bg-gradient-to-r from-teal-50/45 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: stockPreviewItems.length > 0 ? {
                                 type: 'progress',
                                 title: lowStockProducts.length > 0 ? 'Lowest Stock SKUs' : 'Catalog Stock Levels',
@@ -516,7 +530,7 @@ export default function Dashboard() {
                                 : 'Monitor product demand, customer ratings, and order trends in Analytics.',
                             ctaHref: '/store/analytics',
                             ctaLabel: 'View Analytics',
-                            containerClass: 'bg-gradient-to-r from-sky-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: {
                                 type: 'bars',
                                 title: 'Customer Rating Spread',
@@ -606,15 +620,15 @@ export default function Dashboard() {
                 <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {dashboardCardsData.map((card, index) => (
                         <VelocityTiltCard key={index} maxTilt={5} className="motion-stage-item">
-                            <div className={`relative overflow-hidden flex items-center justify-between border border-slate-200/80 bg-gradient-to-br ${card.cardBg} p-5 rounded-2xl shadow-xs hover:shadow-md transition-all h-full`}>
-                                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${card.topBar}`} />
+                            <div className={`relative overflow-hidden flex items-center justify-between border border-[#E4DFD6] dark:border-[#393630] ${card.cardBg} p-5 rounded-2xl shadow-xs hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-all h-full`}>
+                                <div className={`absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r ${card.topBar}`} />
                                 <div className="flex flex-col gap-1 pt-0.5">
-                                    <p className="text-xs font-semibold text-slate-500">{card.title}</p>
-                                    <b className="text-2xl font-extrabold text-slate-900 tracking-tight">{card.value}</b>
-                                    <span className="text-[11px] text-slate-500 font-medium">{card.sub}</span>
+                                    <p className="text-xs font-semibold text-[#66625B] dark:text-[#B8B4AB]">{card.title}</p>
+                                    <b className="text-2xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9] tracking-tight">{card.value}</b>
+                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB] font-medium">{card.sub}</span>
                                 </div>
-                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
-                                    <card.icon size={22} />
+                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
+                                    <card.icon size={21} />
                                 </div>
                             </div>
                         </VelocityTiltCard>
@@ -623,39 +637,32 @@ export default function Dashboard() {
             </SkeletonHandoff>
 
             {/* Store Banner & Quick Actions */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white rounded-3xl p-6 sm:p-7 shadow-lg border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-                <div
-                    className="absolute inset-0 opacity-20 pointer-events-none"
-                    style={{
-                        backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.2) 1px, transparent 0)',
-                        backgroundSize: '20px 20px',
-                    }}
-                />
+            <div className="relative overflow-hidden bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-2xl p-6 sm:p-7 border border-[#393630] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
                 <div className="relative z-10 flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="w-14 h-14 rounded-xl bg-[#2C2A26] border border-[#393630] flex items-center justify-center overflow-hidden shrink-0">
                         {storeInfo?.logoUrl && !storeInfo.logoUrl.startsWith('blob:') ? (
                             <img src={storeInfo.logoUrl} alt={storeInfo.name} className="w-full h-full object-cover" />
                         ) : (
-                            <StoreIcon size={24} className="text-emerald-300" />
+                            <StoreIcon size={24} className="text-[#B49A70]" />
                         )}
                     </div>
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-bold text-white">{storeInfo?.name || 'Your Store'}</h3>
-                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            <h3 className="text-lg font-bold text-[#F0EEE9]">{storeInfo?.name || 'Your Store'}</h3>
+                            <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                                 storeInfo?.isPublished
-                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                                    : 'bg-white/10 text-slate-300 border border-white/15'
+                                    ? 'bg-[#B49A70]/15 text-[#B49A70] border border-[#B49A70]/35'
+                                    : 'bg-[#2C2A26] text-[#B8B4AB] border border-[#393630]'
                             }`}>
                                 {storeInfo?.isPublished ? 'Live Storefront' : 'Hidden'}
                             </span>
                             {dashboardData.ratings.length > 0 && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 text-[10px] font-bold">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#2C2A26] border border-[#393630] text-[#B49A70] text-[10px] font-bold">
                                     ★ {dashboardData.liveAvgRating.toFixed(1)} ({dashboardData.ratings.length} reviews)
                                 </span>
                             )}
                         </div>
-                        <p className="text-xs text-slate-300">
+                        <p className="text-xs text-[#B8B4AB]">
                             @{storeInfo?.slug || 'store'} • {storeInfo?.address || 'Configure your store address in Settings'}
                         </p>
                     </div>
@@ -665,7 +672,7 @@ export default function Dashboard() {
                     {storeInfo?.slug && (
                         <Link
                             href={`/shop/${storeInfo.slug}`}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold transition shadow-md"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#B49A70] hover:bg-[#c4aa80] text-[#171716] text-xs font-bold transition-colors"
                         >
                             <ExternalLink size={13} /> View Storefront
                         </Link>
@@ -733,33 +740,33 @@ export default function Dashboard() {
                     )}
                 </div>
 
-                <div className="xl:col-span-4 bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs space-y-3">
-                    <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                        <Sparkles size={17} className="text-amber-500" /> Action Center
+                <div className="xl:col-span-4 bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] rounded-2xl p-6 space-y-3">
+                    <h2 className="text-base font-bold text-[#1C1B19] dark:text-[#F0EEE9] flex items-center gap-2">
+                        <Sparkles size={17} className="text-[#9A7D52] dark:text-[#B49A70]" /> Action Center
                     </h2>
                     <div className="space-y-2.5 text-xs">
                         <Link
                             href="/store/orders"
-                            className="flex items-center justify-between p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 hover:bg-indigo-50 transition"
+                            className="flex items-center justify-between p-3 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors"
                         >
                             <div>
-                                <p className="font-bold text-indigo-950">Orders Awaiting Action</p>
-                                <p className="text-[11px] text-indigo-700">Confirm or dispatch pending orders</p>
+                                <p className="font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Orders Awaiting Action</p>
+                                <p className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Confirm or dispatch pending orders</p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full bg-indigo-600 text-white font-extrabold">
+                            <span className="px-2.5 py-1 rounded-full bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] font-bold">
                                 {pendingOrdersCount}
                             </span>
                         </Link>
 
                         <Link
                             href="/store/inventory"
-                            className="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 hover:bg-amber-50 transition"
+                            className="flex items-center justify-between p-3 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors"
                         >
                             <div>
-                                <p className="font-bold text-amber-950">Low / Out-of-Stock Items</p>
-                                <p className="text-[11px] text-amber-700">Restock products before they sell out</p>
+                                <p className="font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Low / Out-of-Stock Items</p>
+                                <p className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Restock products before they sell out</p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white font-extrabold">
+                            <span className="px-2.5 py-1 rounded-full bg-[#9A7D52] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] font-bold">
                                 {lowStockProducts.length}
                             </span>
                         </Link>
@@ -767,16 +774,16 @@ export default function Dashboard() {
                         <div className="grid grid-cols-2 gap-2 pt-1">
                             <Link
                                 href="/store/coupons"
-                                className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 font-semibold text-slate-700 transition"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF8F4] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] font-semibold text-[#1C1B19] dark:text-[#F0EEE9] transition-colors"
                             >
-                                <TicketPercent size={14} className="text-emerald-600" />
+                                <TicketPercent size={14} className="text-[#9A7D52] dark:text-[#B49A70]" />
                                 <span>{analyticsState?.activeCoupons ?? 0} Coupons</span>
                             </Link>
                             <Link
                                 href="/store/warehouses"
-                                className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100 font-semibold text-slate-700 transition"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF8F4] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] font-semibold text-[#1C1B19] dark:text-[#F0EEE9] transition-colors"
                             >
-                                <Warehouse size={14} className="text-sky-600" />
+                                <Warehouse size={14} className="text-[#9A7D52] dark:text-[#B49A70]" />
                                 <span>Warehouses</span>
                             </Link>
                         </div>
@@ -943,34 +950,40 @@ export default function Dashboard() {
                                         : 'No reviews yet'}
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                                <p className="text-[11px] text-slate-400">KYC Status</p>
-                                <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getKycStatusBadge(storeInfo?.kycStatus)}`}>
-                                    {storeInfo?.kycStatus || 'NOT_SUBMITTED'}
-                                </span>
+                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2A26] border border-slate-100 dark:border-[#393630]">
+                                <p className="text-[11px] text-slate-400 dark:text-[#B8B4AB]">KYC Status</p>
+                                {(() => {
+                                    const kycBadge = getKycStatusBadge(storeInfo?.kycStatus)
+                                    return (
+                                        <span className={`inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${kycBadge.pill}`}>
+                                            <span className={`size-1.5 rounded-full ${kycBadge.dot}`} />
+                                            {String(storeInfo?.kycStatus || 'NOT_SUBMITTED').replace(/_/g, ' ')}
+                                        </span>
+                                    )
+                                })()}
                             </div>
                         </div>
 
                         {lowestRatedProduct && (
-                            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+                            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-[#2C2A26] border border-amber-200/80 dark:border-[#B49A70]/35 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800">
-                                        <Lightbulb size={13} className="text-amber-600" /> Opportunity to Improve
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-[#D9C39E]">
+                                        <Lightbulb size={13} className="text-amber-600 dark:text-[#B49A70]" /> Opportunity to Improve
                                     </span>
-                                    <span className="px-2 py-0.5 rounded-full bg-white text-amber-700 border border-amber-200 text-[10px] font-bold">
+                                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#22211F] text-amber-700 dark:text-[#D9C39E] border border-amber-200 dark:border-[#393630] text-[10px] font-bold">
                                         ★ {lowestRatedProduct._liveRating.toFixed(1)} ({lowestRatedProduct._reviewCount})
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-slate-800 truncate">{lowestRatedProduct.name}</p>
-                                        <p className="text-[11px] text-slate-500">
+                                        <p className="text-xs font-semibold text-slate-800 dark:text-[#F0EEE9] truncate">{lowestRatedProduct.name}</p>
+                                        <p className="text-[11px] text-slate-500 dark:text-[#B8B4AB]">
                                             Review buyer feedback to see what can make this item shine.
                                         </p>
                                     </div>
                                     <Link
                                         href="/store/reviews"
-                                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold shrink-0 transition"
+                                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#22211F] hover:bg-amber-100 dark:hover:bg-[#35322D] text-amber-800 dark:text-[#D9C39E] border border-amber-200 dark:border-[#393630] text-[11px] font-semibold shrink-0 transition"
                                     >
                                         Feedback
                                     </Link>

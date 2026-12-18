@@ -42,6 +42,12 @@ import { getFacebookOAuthURL } from '@/lib/facebookAuth'
 import NoAccountPrompt from '@/components/NoAccountPrompt'
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint'
 import { isAccountNotFoundError, getPasswordRequirements, resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers'
+import {
+    useRoleChoreography,
+    getRoleContentMotionClass,
+    getRoleCtaMotionClass,
+    RoleSpotlightTabs,
+} from './motion'
 
 const ROLE_CONFIGS = {
     USER: {
@@ -49,18 +55,18 @@ const ROLE_CONFIGS = {
         label: 'Customer',
         badge: 'Exclusive Shopping Experience',
         badgeIcon: Sparkles,
-        badgeColor: 'bg-green-500/20 text-green-300 border-green-400/30',
-        gradient: 'from-slate-900 via-slate-800 to-green-950',
-        glowColor: 'bg-green-500/20',
+        badgeColor: 'bg-[#2C2A26] text-[#B49A70] border-[#393630]',
+        gradient: 'from-[#1C1B19] via-[#1C1B19] to-[#22211F]',
+        glowColor: 'bg-transparent',
         loginHeading: 'Welcome back to seamless shopping.',
         registerHeading: 'Join thousands of happy shoppers today.',
         verifyHeading: 'Verify your customer email address.',
-        description: 'Discover curated products, lightning-fast delivery, and guaranteed buyer protection.',
+        description: 'Discover curated products, reliable delivery, and guaranteed buyer protection.',
         defaultRedirect: '/',
         features: [
-            { icon: Truck, text: 'Express doorstep delivery nationwide', color: 'bg-green-500/20 text-green-400' },
-            { icon: ShieldCheck, text: '100% secure encrypted checkout', color: 'bg-indigo-500/20 text-indigo-300' },
-            { icon: CheckCircle2, text: 'Verified customer reviews & instant returns', color: 'bg-amber-500/20 text-amber-300' },
+            { icon: Truck, text: 'Express doorstep delivery nationwide', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: ShieldCheck, text: '100% secure encrypted checkout', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: CheckCircle2, text: 'Verified customer reviews & easy returns', color: 'bg-[#2C2A26] text-[#B49A70]' },
         ],
     },
     MERCHANT: {
@@ -68,18 +74,18 @@ const ROLE_CONFIGS = {
         label: 'Merchant',
         badge: 'GoCart Seller Network',
         badgeIcon: Store,
-        badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-400/30',
-        gradient: 'from-slate-950 via-slate-900 to-blue-950',
-        glowColor: 'bg-blue-500/20',
+        badgeColor: 'bg-[#2C2A26] text-[#B49A70] border-[#393630]',
+        gradient: 'from-[#1C1B19] via-[#1C1B19] to-[#22211F]',
+        glowColor: 'bg-transparent',
         loginHeading: 'Power your online storefront.',
         registerHeading: 'Open your merchant account today.',
         verifyHeading: 'Activate your merchant account.',
         description: 'Manage your catalog, fulfill orders smoothly, and scale with real-time revenue analytics.',
         defaultRedirect: '/store',
         features: [
-            { icon: TrendingUp, text: 'Real-time sales & inventory tracking', color: 'bg-blue-500/20 text-blue-400' },
-            { icon: DollarSign, text: 'Direct scheduled bank account payouts', color: 'bg-emerald-500/20 text-emerald-300' },
-            { icon: ShieldCheck, text: 'Seller protection & dispute resolution', color: 'bg-amber-500/20 text-amber-300' },
+            { icon: TrendingUp, text: 'Real-time sales & inventory tracking', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: DollarSign, text: 'Direct scheduled bank account payouts', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: ShieldCheck, text: 'Seller protection & dispute resolution', color: 'bg-[#2C2A26] text-[#B49A70]' },
         ],
     },
     DELIVERY_PARTNER: {
@@ -87,18 +93,18 @@ const ROLE_CONFIGS = {
         label: 'Delivery Partner',
         badge: 'GoCart Courier Fleet',
         badgeIcon: Truck,
-        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
-        gradient: 'from-slate-950 via-slate-900 to-amber-950',
-        glowColor: 'bg-amber-500/20',
+        badgeColor: 'bg-[#2C2A26] text-[#B49A70] border-[#393630]',
+        gradient: 'from-[#1C1B19] via-[#1C1B19] to-[#22211F]',
+        glowColor: 'bg-transparent',
         loginHeading: 'Drive, deliver, and earn on your terms.',
         registerHeading: 'Become a delivery partner today.',
         verifyHeading: 'Activate your courier account.',
         description: 'Pick up customer packages, follow optimized routes, and withdraw earnings on schedule.',
         defaultRedirect: '/orders',
         features: [
-            { icon: DollarSign, text: 'Fast weekly & daily earnings payouts', color: 'bg-amber-500/20 text-amber-400' },
-            { icon: Clock, text: 'Complete schedule flexibility — drive anytime', color: 'bg-blue-500/20 text-blue-300' },
-            { icon: ShieldCheck, text: 'Dedicated 24/7 courier support & insurance', color: 'bg-emerald-500/20 text-emerald-300' },
+            { icon: DollarSign, text: 'Fast weekly & daily earnings payouts', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: Clock, text: 'Complete schedule flexibility — drive anytime', color: 'bg-[#2C2A26] text-[#B49A70]' },
+            { icon: ShieldCheck, text: 'Dedicated 24/7 courier support & insurance', color: 'bg-[#2C2A26] text-[#B49A70]' },
         ],
     },
 }
@@ -116,6 +122,7 @@ function AuthFormInner({
     const [authMode, setAuthMode] = useState('login') // 'login' | 'register' | 'confirm-signup' | 'forgot' | 'reset-password' | 'verify-email'
     const [prefilledFromLogin, setPrefilledFromLogin] = useState(false)
     const [currentRole, setCurrentRole] = useState(role)
+    const { displayedRole, phase: rolePhase } = useRoleChoreography(currentRole)
     const router = useRouter()
     const searchParams = useSearchParams()
     const dispatch = useDispatch()
@@ -150,7 +157,8 @@ function AuthFormInner({
         return () => clearInterval(timer)
     }, [resendCooldown])
 
-    const activeConfig = ROLE_CONFIGS[currentRole] || config
+    const activeConfig = ROLE_CONFIGS[displayedRole] || config
+    const ActiveBadgeIcon = activeConfig.badgeIcon
 
     const [formData, setFormData] = useState({
         firstName: '',
@@ -516,33 +524,29 @@ function AuthFormInner({
     }
 
     return (
-        <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
-            <div className="w-full max-w-5xl bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/40 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
+        <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#FAF8F4] dark:bg-[#171716]">
+            <div className="w-full max-w-5xl bg-white dark:bg-[#22211F] rounded-2xl border border-[#E4DFD6] dark:border-[#393630] shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
 
-                {/* Left Side: Brand Promo / Visual Highlight */}
-                <div className={`lg:col-span-5 bg-gradient-to-br ${activeConfig.gradient} p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden`}>
-                    {/* Decorative background glow */}
-                    <div className={`absolute -top-16 -right-16 w-60 h-60 ${activeConfig.glowColor} rounded-full blur-3xl pointer-events-none`} />
-                    <div className="absolute -bottom-16 -left-16 w-60 h-60 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-
+                {/* Left Side: Editorial Obsidian Showcase */}
+                <div className={`lg:col-span-5 bg-gradient-to-br ${activeConfig.gradient} border-b lg:border-b-0 lg:border-r border-[#393630] p-8 sm:p-10 text-[#F0EEE9] flex flex-col justify-between relative overflow-hidden`}>
                     <div className="relative space-y-6">
                         {/* Logo */}
-                        <Link href="/" className="inline-block text-3xl font-bold tracking-tight">
-                            <span className="text-green-400">go</span>cart<span className="text-green-400 text-4xl leading-none">.</span>
+                        <Link href="/" className="inline-block text-3xl font-semibold tracking-tight text-[#F0EEE9]">
+                            go cart<span className="text-[#B49A70]">.</span>
                         </Link>
 
-                        <div className="space-y-2 pt-4">
-                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${activeConfig.badgeColor}`}>
-                                <BadgeIcon size={13} /> {activeConfig.badge}
+                        <div className={`space-y-3 pt-4 ${getRoleContentMotionClass(rolePhase)}`}>
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-semibold uppercase tracking-wider border ${activeConfig.badgeColor}`}>
+                                <ActiveBadgeIcon size={13} /> {activeConfig.badge}
                             </span>
-                            <h2 className="text-2xl sm:text-3xl font-bold leading-snug">
+                            <h2 className="text-2xl sm:text-3xl font-semibold leading-snug text-[#F0EEE9]">
                                 {authMode === 'login' && activeConfig.loginHeading}
                                 {authMode === 'register' && activeConfig.registerHeading}
                                 {authMode === 'confirm-signup' && `Start your ${activeConfig.label.toLowerCase()} journey with GoCart.`}
                                 {authMode === 'verify-email' && (activeConfig.verifyHeading || 'Verify your email to continue.')}
                                 {authMode === 'forgot' && 'Reset your password in seconds.'}
                             </h2>
-                            <p className="text-sm text-slate-300 leading-relaxed">
+                            <p className="text-sm text-[#B8B4AB] leading-relaxed">
                                 {authMode === 'confirm-signup'
                                     ? "You're one step away from creating your account with the details you entered."
                                     : authMode === 'verify-email'
@@ -553,13 +557,13 @@ function AuthFormInner({
                     </div>
 
                     {/* Features list */}
-                    <div className="relative space-y-3.5 pt-8 border-t border-slate-700/60 my-6 lg:my-0">
+                    <div className={`relative space-y-3.5 pt-8 border-t border-[#393630] my-6 lg:my-0 ${getRoleContentMotionClass(rolePhase)}`}>
                         {activeConfig.features.map((feat, index) => {
                             const IconComponent = feat.icon
                             return (
-                                <div key={index} className="flex items-center gap-3 text-sm text-slate-200">
-                                    <div className={`p-1.5 rounded-lg shrink-0 ${feat.color}`}>
-                                        <IconComponent size={17} />
+                                <div key={index} className="flex items-center gap-3 text-sm text-[#D8D4CC]">
+                                    <div className={`p-1.5 rounded-lg border border-[#393630] shrink-0 ${feat.color}`}>
+                                        <IconComponent size={16} />
                                     </div>
                                     <span>{feat.text}</span>
                                 </div>
@@ -568,8 +572,8 @@ function AuthFormInner({
                     </div>
 
                     {/* Bottom footer quote */}
-                    <div className="relative text-xs text-slate-400">
-                        &copy; {new Date().getFullYear()} GoCart Inc. All rights reserved.
+                    <div className="relative text-xs text-[#B8B4AB]">
+                        &copy; {new Date().getFullYear()} GoCart. All rights reserved.
                     </div>
                 </div>
 
@@ -797,19 +801,19 @@ function AuthFormInner({
                         /* ============================================================== */
                         <>
                             {/* Header */}
-                            <div className="mb-6">
+                            <div className={`mb-6 ${getRoleContentMotionClass(rolePhase)}`}>
                                 {authMode === 'forgot' ? (
                                     <button
                                         type="button"
                                         onClick={() => setAuthMode('login')}
-                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-4 transition"
+                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] mb-4 transition cursor-pointer"
                                     >
                                         <ArrowLeft size={14} /> Back to Sign In
                                     </button>
                                 ) : null}
 
                                 <div className="flex items-center justify-between">
-                                    <h3 className="text-2xl font-bold text-slate-900">
+                                    <h3 className="text-2xl font-bold text-[#1C1B19] dark:text-[#F0EEE9]">
                                         {portalTitle ? portalTitle : (
                                             authMode === 'login'
                                                 ? `Sign in to ${activeConfig.label} Account`
@@ -820,7 +824,7 @@ function AuthFormInner({
                                     </h3>
                                 </div>
 
-                                <p className="text-sm text-slate-500 mt-1">
+                                <p className="text-sm text-[#66625B] dark:text-[#B8B4AB] mt-1">
                                     {portalSubtitle ? portalSubtitle : (
                                         authMode === 'login'
                                             ? `Enter your ${activeConfig.label.toLowerCase()} credentials to continue.`
@@ -831,32 +835,21 @@ function AuthFormInner({
                                 </p>
                             </div>
 
-                            {/* Role Switcher Tabs (if not locked) */}
+                            {/* Sliding Spotlight Role Switcher Tabs (if not locked) */}
                             {!lockRole && authMode !== 'forgot' && (
                                 <div className="mb-6">
-                                    <label className="block text-xs font-semibold text-slate-700 mb-1.5 uppercase tracking-wider">
+                                    <label className="block text-xs font-semibold text-[#66625B] dark:text-[#B8B4AB] mb-1.5 uppercase tracking-wider">
                                         Choose Role
                                     </label>
-                                    <div className="flex flex-wrap sm:flex-nowrap gap-1.5 p-1 bg-slate-100 rounded-xl">
-                                        {Object.values(ROLE_CONFIGS).map((cfg) => {
-                                            const isSelected = currentRole === cfg.id
-                                            const Icon = cfg.badgeIcon
-                                            return (
-                                                <button
-                                                    key={cfg.id}
-                                                    type="button"
-                                                    onClick={() => setCurrentRole(cfg.id)}
-                                                    className={`flex-auto flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${isSelected
-                                                        ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
-                                                        : 'text-slate-500 hover:text-slate-800'
-                                                        }`}
-                                                >
-                                                    <Icon size={14} className={`shrink-0 ${isSelected ? 'text-green-600' : 'text-slate-400'}`} />
-                                                    <span>{cfg.label}</span>
-                                                </button>
-                                            )
-                                        })}
-                                    </div>
+                                    <RoleSpotlightTabs
+                                        activeId={currentRole}
+                                        onChange={(id) => setCurrentRole(id)}
+                                        items={Object.values(ROLE_CONFIGS).map((cfg) => ({
+                                            id: cfg.id,
+                                            label: cfg.label,
+                                            icon: cfg.badgeIcon,
+                                        }))}
+                                    />
                                 </div>
                             )}
 
@@ -867,7 +860,7 @@ function AuthFormInner({
                                         <button
                                             type="button"
                                             onClick={handleGoogleSignIn}
-                                            className="flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition shadow-sm active:scale-98 cursor-pointer"
+                                            className="flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] text-sm font-medium transition cursor-pointer"
                                         >
                                             <svg className="w-4 h-4" viewBox="0 0 24 24">
                                                 <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.9C6.2 7.3 8.9 5 12 5z" />
@@ -881,7 +874,7 @@ function AuthFormInner({
                                         <button
                                             type="button"
                                             onClick={handleFacebookSignIn}
-                                            className="flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200 hover:border-blue-300 bg-white hover:bg-blue-50/50 text-slate-700 text-sm font-medium transition shadow-sm active:scale-98 cursor-pointer"
+                                            className="flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] bg-[#FAF8F4] dark:bg-[#2C2A26] text-[#1C1B19] dark:text-[#F0EEE9] text-sm font-medium transition cursor-pointer"
                                         >
                                             <svg className="w-4 h-4 fill-[#1877F2]" viewBox="0 0 24 24">
                                                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
@@ -991,7 +984,7 @@ function AuthFormInner({
                                                 <button
                                                     type="button"
                                                     onClick={() => setAuthMode('forgot')}
-                                                    className="text-xs font-semibold text-green-600 hover:text-green-700 hover:underline"
+                                                    className="text-xs font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:underline cursor-pointer"
                                                 >
                                                     Forgot password?
                                                 </button>
@@ -1098,7 +1091,7 @@ function AuthFormInner({
                                 {/* Submit Button */}
                                 <button
                                     type="submit"
-                                    className="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-sm shadow-md hover:shadow-lg active:scale-98 transition-all mt-2"
+                                    className={`w-full flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-sm transition-colors mt-2 cursor-pointer disabled:opacity-50 ${getRoleCtaMotionClass(rolePhase)}`}
                                     disabled={loading || (authMode === 'register' && !formData.agreeTerms)}
                                 >
                                     <AuthButtonLabel
@@ -1124,7 +1117,7 @@ function AuthFormInner({
                                         <button
                                             type="button"
                                             onClick={() => setAuthMode('register')}
-                                            className="font-semibold text-green-600 hover:text-green-700 hover:underline"
+                                            className="font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:underline cursor-pointer"
                                         >
                                             Sign up as {activeConfig.label}
                                         </button>
@@ -1140,7 +1133,7 @@ function AuthFormInner({
                                                 setPrefilledFromLogin(false)
                                                 setAuthMode('login')
                                             }}
-                                            className="font-semibold text-green-600 hover:text-green-700 hover:underline"
+                                            className="font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:underline cursor-pointer"
                                         >
                                             Sign in here
                                         </button>

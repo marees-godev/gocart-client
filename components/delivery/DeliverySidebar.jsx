@@ -47,21 +47,21 @@ export default function DeliverySidebar({ profile, sidebar: externalSidebar }) {
         <aside
             style={{ width: isCollapsed ? '0px' : `${width}px` }}
             aria-hidden={isCollapsed}
-            className={`relative inline-flex h-full flex-col gap-5 bg-white shrink-0 overflow-hidden ${
+            className={`relative inline-flex h-full flex-col gap-5 bg-white dark:bg-[#1C1B19] shrink-0 overflow-hidden ${
                 isCollapsed
                     ? 'border-r-0 max-sm:!w-0 pointer-events-none'
-                    : 'border-r border-slate-200 max-sm:!w-auto'
+                    : 'border-r border-[#E4DFD6] dark:border-[#393630] max-sm:!w-auto'
             } ${
                 isResizing ? 'transition-none select-none' : 'transition-[width] duration-200 ease-in-out'
             }`}
         >
             <div className="flex flex-col gap-2.5 justify-center items-center pt-6 px-4 max-sm:hidden text-center">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-600 to-slate-800 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-                    <Truck size={26} />
+                <div className="w-14 h-14 rounded-2xl bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] flex items-center justify-center font-bold text-lg shadow-sm">
+                    <Truck size={25} />
                 </div>
 
                 <div className="w-full">
-                    <p className="text-slate-800 font-semibold text-sm break-words leading-snug" title={partnerName}>
+                    <p className="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold text-sm break-words leading-snug" title={partnerName}>
                         {partnerName}
                     </p>
                     <div className="mt-1 flex items-center justify-center gap-1.5">
@@ -94,9 +94,9 @@ export default function DeliverySidebar({ profile, sidebar: externalSidebar }) {
                     activeId={pathname}
                     onChange={(href) => router.push(href)}
                     className="w-full gap-1"
-                    pillClassName="bg-slate-900 shadow-sm rounded-xl"
-                    activeTextClass="text-white font-semibold"
-                    inactiveTextClass="text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium"
+                    pillClassName="bg-[#9A7D52]/14 dark:bg-[#B49A70]/16 border border-[#9A7D52]/35 dark:border-[#B49A70]/45 rounded-xl"
+                    activeTextClass="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold"
+                    inactiveTextClass="text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] hover:bg-[#F3F0EA]/70 dark:hover:bg-[#22211F] font-medium"
                     itemClassName="w-full !justify-start gap-3 px-3 py-2.5 rounded-xl text-sm cursor-pointer"
                     items={sidebarLinks.map((link) => ({
                         id: link.href,
@@ -107,12 +107,12 @@ export default function DeliverySidebar({ profile, sidebar: externalSidebar }) {
             </div>
 
             <div className="mt-auto p-4 max-sm:hidden">
-                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 space-y-1.5">
-                    <p className="font-bold flex items-center gap-1.5">
-                        <ShieldCheck size={14} className="text-amber-700" /> Doorstep SLA Target
+                <div className="p-3.5 rounded-xl bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-xs text-[#1C1B19] dark:text-[#F0EEE9] space-y-1.5">
+                    <p className="font-semibold flex items-center gap-1.5">
+                        <ShieldCheck size={14} className="text-[#9A7D52] dark:text-[#B49A70]" /> Doorstep SLA Target
                     </p>
-                    <p className="text-[11px] text-amber-800/90 leading-relaxed">
-                        Prompt status sync automatically updates buyers & merchant orders in real-time.
+                    <p className="text-[11px] text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
+                        Prompt status sync automatically updates buyers &amp; merchant orders in real-time.
                     </p>
                 </div>
             </div>

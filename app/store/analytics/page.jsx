@@ -1384,15 +1384,18 @@ export default function MerchantAnalytics() {
 
                             <div className="space-y-2.5">
                                 <div className="flex justify-between text-xs font-bold">
-                                    <span className="text-emerald-700 flex items-center gap-1.5">
-                                        <CreditCard size={13} /> Online ({onlinePct}%) • {formatPrice(paymentComparison.onlineRev)}
+                                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                                        <span className="size-2 rounded-full bg-emerald-500 inline-block" />
+                                        Online ({onlinePct}%) • {formatPrice(paymentComparison.onlineRev)}
                                     </span>
-                                    <span className="text-amber-700 flex items-center gap-1.5">
-                                        <Banknote size={13} /> COD ({codPct}%) • {formatPrice(paymentComparison.codRev)}
+                                    <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                                        <span className="size-2 rounded-full bg-amber-500 inline-block" />
+                                        COD ({codPct}%) • {formatPrice(paymentComparison.codRev)}
                                     </span>
                                 </div>
-                                <div className="h-3.5 w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 overflow-hidden flex p-0.5 shadow-inner">
-                                    <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500" style={{ width: `${onlinePct}%` }} />
+                                <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-[#2C2A26] overflow-hidden flex gap-0.5">
+                                    <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${onlinePct}%` }} />
+                                    <div className="h-full bg-amber-500 transition-all duration-500 flex-1" />
                                 </div>
                             </div>
 

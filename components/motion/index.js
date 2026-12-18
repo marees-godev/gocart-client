@@ -16,3 +16,9 @@ export {
     StageFocusItem,
     ConfettiBurst,
 } from './MotionPrimitives'
+export {
+    useRoleChoreography,
+    getRoleContentMotionClass,
+    getRoleCtaMotionClass,
+    RoleSpotlightTabs,
+} from './RoleSwitcher'

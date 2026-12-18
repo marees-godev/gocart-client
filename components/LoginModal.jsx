@@ -36,7 +36,14 @@ import NoAccountPrompt from '@/components/NoAccountPrompt';
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint';
 import { isAccountNotFoundError, getPasswordRequirements, resolveHydratedUser, getWelcomeDisplayName } from '@/lib/authHelpers';
 import toast from 'react-hot-toast';
-import { TapPillGlide, CrossfadeIcon } from '@/components/motion';
+import {
+    TapPillGlide,
+    CrossfadeIcon,
+    useRoleChoreography,
+    getRoleContentMotionClass,
+    getRoleCtaMotionClass,
+    RoleSpotlightTabs,
+} from '@/components/motion';
 
 const ROLE_OPTIONS = [
     { 
@@ -75,6 +82,7 @@ export default function LoginModal({
     const [mode, setMode] = useState('login'); // 'login' | 'register' | 'confirm-signup' | 'verify'
     const [prefilledFromLogin, setPrefilledFromLogin] = useState(false);
     const [selectedRole, setSelectedRole] = useState(initialRole || 'USER');
+    const { displayedRole, phase: rolePhase } = useRoleChoreography(selectedRole);
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
@@ -393,7 +401,7 @@ export default function LoginModal({
         }
     };
 
-    const activeRoleConfig = ROLE_OPTIONS.find(r => r.id === selectedRole) || ROLE_OPTIONS[0];
+    const activeRoleConfig = ROLE_OPTIONS.find(r => r.id === displayedRole) || ROLE_OPTIONS[0];
 
     return createPortal(
         <div 
@@ -407,19 +415,19 @@ export default function LoginModal({
             >
                 {/* Header with Close Button */}
                 <div className="relative px-6 pt-5 pb-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-2">
-                        <div className="p-2 rounded-xl bg-green-50 text-green-600 border border-green-200/50">
-                            <Sparkles size={18} />
+                    <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630]">
+                            <Sparkles size={17} />
                         </div>
-                        <div>
-                            <h3 className="text-base font-bold text-slate-800">
+                        <div className={`min-w-0 ${getRoleContentMotionClass(rolePhase)}`}>
+                            <h3 className="text-base font-bold text-[#1C1B19] dark:text-[#F0EEE9]">
                                 {mode === 'verify'
                                     ? 'Verify Email'
                                     : mode === 'confirm-signup'
                                     ? 'Create New Account?'
                                     : title}
                             </h3>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
                                 {mode === 'verify'
                                     ? `Enter the code sent to ${formData.email}`
                                     : mode === 'confirm-signup'
@@ -478,42 +486,34 @@ export default function LoginModal({
                         </div>
                     )}
 
-                    {/* Role Chooser Tabs (Customer / Merchant / Delivery Partner) */}
+                    {/* Sliding Spotlight Role Chooser Tabs (Customer / Merchant / Delivery Partner) */}
                     {mode !== 'verify' && mode !== 'confirm-signup' && (
                         <div className="px-6 pt-4 pb-1">
-                            <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                            <label className="block text-[11px] font-semibold text-[#66625B] dark:text-[#B8B4AB] uppercase tracking-wider mb-1.5">
                                 Choose Role
                             </label>
-                            <TapPillGlide
+                            <RoleSpotlightTabs
                                 activeId={selectedRole}
                                 onChange={(id) => handleRoleChange(id)}
-                                className="w-full p-1 bg-slate-100/80 rounded-2xl border border-slate-200/60 gap-1"
-                                pillClassName="bg-white shadow-sm border border-slate-200/80 rounded-xl"
-                                activeTextClass="text-emerald-700 font-bold"
-                                inactiveTextClass="text-slate-500 hover:text-slate-800 font-semibold"
-                                itemClassName="flex-1 py-2 px-2.5 rounded-xl text-xs whitespace-nowrap cursor-pointer"
-                                items={ROLE_OPTIONS.map((r) => {
-                                    const Icon = r.icon
-                                    return {
-                                        id: r.id,
-                                        label: r.label,
-                                        icon: <Icon size={14} />,
-                                    }
-                                })}
+                                items={ROLE_OPTIONS.map((r) => ({
+                                    id: r.id,
+                                    label: r.label,
+                                    icon: r.icon,
+                                }))}
                             />
                         </div>
                     )}
 
                     {/* Mode Selector Tabs (only shown if not in OTP verification or confirm-signup) */}
                     {mode !== 'verify' && mode !== 'confirm-signup' && (
-                        <div className="px-6 pt-3 pb-2 border-b border-slate-100 bg-slate-50/50">
+                        <div className="px-6 pt-3 pb-2.5 border-b border-[#E4DFD6] dark:border-[#393630] bg-[#FAF8F4] dark:bg-[#171716]/40">
                             <TapPillGlide
                                 activeId={mode}
                                 onChange={(id) => handleModeChange(id)}
-                                className="w-full p-1 bg-slate-200/60 rounded-xl gap-1"
-                                pillClassName="bg-white shadow-xs rounded-lg"
-                                activeTextClass="text-emerald-700 font-bold"
-                                inactiveTextClass="text-slate-500 hover:text-slate-700 font-semibold"
+                                className="w-full p-1 bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] rounded-xl gap-1"
+                                pillClassName="bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] shadow-xs rounded-lg"
+                                activeTextClass="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold"
+                                inactiveTextClass="text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] font-medium"
                                 itemClassName="flex-1 py-1.5 text-xs rounded-lg cursor-pointer"
                                 items={[
                                     { id: 'login', label: 'Sign In' },
@@ -700,7 +700,7 @@ export default function LoginModal({
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-semibold text-xs shadow-md shadow-green-600/20 active:scale-98 transition disabled:opacity-70 cursor-pointer"
+                            className={`w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs transition-colors disabled:opacity-70 cursor-pointer ${getRoleCtaMotionClass(rolePhase)}`}
                         >
                             <AuthButtonLabel
                                 active={loading}

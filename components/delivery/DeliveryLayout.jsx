@@ -181,7 +181,7 @@ export default function DeliveryLayout({ children }) {
                 sidebar,
             }}
         >
-            <div className="flex flex-col h-screen bg-slate-50">
+            <div className="flex flex-col h-screen bg-[#FAF8F4] dark:bg-[#171716]">
                 <DeliveryNavbar
                     profile={profile}
                     onToggleActive={toggleActiveStatus}
@@ -195,7 +195,7 @@ export default function DeliveryLayout({ children }) {
                         <button
                             type="button"
                             onClick={sidebar.toggleCollapse}
-                            className={`absolute top-5 z-40 flex items-center justify-center bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition cursor-pointer ${
+                            className={`absolute top-5 z-40 flex items-center justify-center bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition cursor-pointer ${
                                 sidebar.isCollapsed
                                     ? 'left-0 rounded-r-xl border-l-0 shadow-md px-2 py-2.5'
                                     : '-right-3.5 size-7 rounded-full shadow-sm hover:shadow-md'

@@ -38,19 +38,19 @@ import {
 } from 'lucide-react'
 
 const ORDER_STATUS_OPTIONS = [
-    { value: 'CREATED', label: 'Order Placed', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-    { value: 'PENDING_PAYMENT', label: 'Pending Payment', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-    { value: 'PAID', label: 'Paid', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    { value: 'CONFIRMED', label: 'Confirmed', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-    { value: 'PROCESSING', label: 'Processing', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-    { value: 'SHIPPED', label: 'Shipped', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-    { value: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', color: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
-    { value: 'DELIVERED', label: 'Delivered', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    { value: 'CANCELLED', label: 'Cancelled', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-    { value: 'PAYMENT_FAILED', label: 'Payment Failed', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-    { value: 'RETURN_REQUESTED', label: 'Return Requested', color: 'bg-orange-50 text-orange-700 border-orange-200' },
-    { value: 'RETURNED', label: 'Returned', color: 'bg-slate-100 text-slate-700 border-slate-200' },
-    { value: 'REFUNDED', label: 'Refunded', color: 'bg-teal-50 text-teal-700 border-teal-200' },
+    { value: 'CREATED', label: 'Order Placed', color: 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30', dot: 'bg-blue-500' },
+    { value: 'PENDING_PAYMENT', label: 'Pending Payment', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30', dot: 'bg-amber-500' },
+    { value: 'PAID', label: 'Paid', color: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30', dot: 'bg-emerald-500' },
+    { value: 'CONFIRMED', label: 'Confirmed', color: 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30', dot: 'bg-amber-500' },
+    { value: 'PROCESSING', label: 'Processing', color: 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30', dot: 'bg-indigo-500' },
+    { value: 'SHIPPED', label: 'Shipped', color: 'bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/30', dot: 'bg-purple-500' },
+    { value: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', color: 'bg-cyan-50 dark:bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-500/30', dot: 'bg-cyan-500' },
+    { value: 'DELIVERED', label: 'Delivered', color: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30', dot: 'bg-emerald-500' },
+    { value: 'CANCELLED', label: 'Cancelled', color: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30', dot: 'bg-rose-500' },
+    { value: 'PAYMENT_FAILED', label: 'Payment Failed', color: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30', dot: 'bg-rose-500' },
+    { value: 'RETURN_REQUESTED', label: 'Return Requested', color: 'bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-500/30', dot: 'bg-orange-500' },
+    { value: 'RETURNED', label: 'Returned', color: 'bg-slate-100 dark:bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-500/30', dot: 'bg-slate-400' },
+    { value: 'REFUNDED', label: 'Refunded', color: 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30', dot: 'bg-teal-500' },
 ]
 
 function parseAddress(shippingAddress) {
@@ -709,13 +709,13 @@ function StoreOrdersContent() {
 
                                                             return (
                                                                 <div key={item.id || i} className="flex items-center gap-2">
-                                                                    <div className="size-6 rounded-md bg-slate-100 border border-slate-200/80 p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                                                                    <div className="size-6 rounded-md bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
                                                                         <Image
                                                                             src={thumb}
                                                                             alt={item.productName || 'Product'}
                                                                             width={24}
                                                                             height={24}
-                                                                            className="object-contain"
+                                                                            className="object-contain mix-blend-multiply"
                                                                             unoptimized
                                                                         />
                                                                     </div>
@@ -753,31 +753,38 @@ function StoreOrdersContent() {
 
                                             {/* 5. Payment Status */}
                                             <td className="px-4 py-4 align-top text-center">
-                                                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                                <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border ${
                                                     (order.paymentStatus || '').toUpperCase() === 'PAID' || (order.paymentStatus || '').toUpperCase() === 'COMPLETED'
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
                                                         : (order.paymentStatus || '').toUpperCase() === 'PENDING'
-                                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                            ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                                                            : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30'
                                                 }`}>
-                                                    <span className="size-1.5 rounded-full bg-current" />
+                                                    <span className={`size-1.5 rounded-full ${
+                                                        (order.paymentStatus || '').toUpperCase() === 'PAID' || (order.paymentStatus || '').toUpperCase() === 'COMPLETED'
+                                                            ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]'
+                                                            : (order.paymentStatus || '').toUpperCase() === 'PENDING'
+                                                                ? 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.75)]'
+                                                                : 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.75)]'
+                                                    }`} />
                                                     {order.paymentStatus || 'Pending'}
                                                 </span>
                                             </td>
 
                                             {/* 6. Fulfillment Status Dropdown */}
                                             <td className="px-4 py-4 align-top" onClick={(e) => e.stopPropagation()}>
-                                                <div className="flex items-center gap-1.5">
+                                                <div className={`inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-xl border transition ${currentStatusOption.color}`}>
+                                                    <span className={`size-1.5 rounded-full shrink-0 ${currentStatusOption.dot || 'bg-current'}`} />
                                                     <select
                                                         value={rawStatus}
                                                         disabled={updatingId === order.id}
                                                         onChange={(e) => handleUpdateStatus(order.id, e.target.value)}
-                                                        className={`text-xs font-bold px-2.5 py-1 rounded-xl border transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${currentStatusOption.color} ${
+                                                        className={`text-xs font-bold bg-transparent pr-1.5 py-0.5 cursor-pointer focus:outline-none ${
                                                             updatingId === order.id ? 'opacity-50' : ''
                                                         }`}
                                                     >
                                                         {ORDER_STATUS_OPTIONS.map(opt => (
-                                                            <option key={opt.value} value={opt.value} className="text-slate-800 bg-white">
+                                                            <option key={opt.value} value={opt.value} className="text-slate-800 dark:text-[#F0EEE9] bg-white dark:bg-[#22211F]">
                                                                 {opt.label}
                                                             </option>
                                                         ))}

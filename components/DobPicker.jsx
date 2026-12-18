@@ -172,29 +172,29 @@ export default function DobPicker({ value, onChange, minYear = 1920 }) {
                         toggleOpen()
                     }
                 }}
-                className={`w-full min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl border bg-white transition cursor-pointer select-none ${open
-                        ? 'border-emerald-600 ring-2 ring-emerald-500/20 shadow-sm'
-                        : 'border-slate-300 hover:border-slate-400'
+                className={`w-full min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-xl border bg-white dark:bg-[#22211F] transition cursor-pointer select-none ${open
+                        ? 'border-[#9A7D52] dark:border-[#B49A70] ring-2 ring-[#B49A70]/20'
+                        : 'border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52]/60 dark:hover:border-[#B49A70]/60'
                     }`}
             >
                 {/* Calendar Icon */}
-                <span className={`size-7 rounded-xl flex items-center justify-center shrink-0 ${parsed
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                <span className={`size-7 rounded-lg flex items-center justify-center shrink-0 ${parsed
+                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
+                        : 'bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630]'
                     }`}>
-                    <Calendar size={17} />
+                    <Calendar size={16} />
                 </span>
 
                 {/* DOB Content */}
                 <div className="flex items-center flex-1 min-w-0">
                     {parsed ? (
                         <>
-                            <span className="text-sm font-semibold tracking-wide text-slate-800 whitespace-nowrap">
+                            <span className="text-sm font-semibold tracking-wide text-[#1C1B19] dark:text-[#F0EEE9] whitespace-nowrap">
                                 {`${String(parsed.day).padStart(2, '0')} ${MONTHS[parsed.month]} ${parsed.year}`}
                             </span>
 
                             {age !== null && (
-                                <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                <span className="ml-auto px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630] shrink-0">
                                     {age} yrs
                                 </span>
                             )}

@@ -254,11 +254,11 @@ export default function DeliveryDashboardPage() {
             {/* Header / Overview */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2.5">
-                        <Truck className="text-amber-600 size-7" /> Logistics Command Dashboard
+                    <h1 className="text-2xl font-bold text-[#1C1B19] dark:text-[#F0EEE9] flex items-center gap-2.5">
+                        <Truck className="text-[#9A7D52] dark:text-[#B49A70] size-7" /> Logistics Command Dashboard
                     </h1>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Welcome back, <span className="font-semibold text-slate-700">{partnerName}</span>. Real-time fulfillment tracking, hub management & reverse logistics.
+                    <p className="text-sm text-[#66625B] dark:text-[#B8B4AB] mt-1">
+                        Welcome back, <span className="font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">{partnerName}</span>. Real-time fulfillment tracking, hub management &amp; reverse logistics.
                     </p>
                 </div>
 
@@ -266,14 +266,14 @@ export default function DeliveryDashboardPage() {
                     <button
                         onClick={handleRefresh}
                         disabled={refreshing}
-                        className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 active:scale-98 transition disabled:opacity-50 cursor-pointer shadow-2xs"
+                        className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1C1B19] dark:text-[#F0EEE9] bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] rounded-xl hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition disabled:opacity-50 cursor-pointer"
                     >
-                        <RefreshCw size={14} className={refreshing ? 'animate-spin text-amber-600' : ''} />
+                        <RefreshCw size={14} className={refreshing ? 'animate-spin text-[#9A7D52] dark:text-[#B49A70]' : ''} />
                         Sync Data
                     </button>
                     <Link
                         href="/delivery/dispatch"
-                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 rounded-xl hover:bg-slate-800 active:scale-98 transition shadow-xs cursor-pointer"
+                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-[#FAF8F4] dark:text-[#171716] bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] rounded-xl transition-colors cursor-pointer"
                     >
                         <Plus size={14} /> New Dispatch
                     </Link>
@@ -314,7 +314,7 @@ export default function DeliveryDashboardPage() {
                             subtitle: 'Track pickup checkpoints, out-for-delivery milestones, and proof of delivery in real time.',
                             ctaHref: '/delivery/dispatch',
                             ctaLabel: 'Open Dispatch Console',
-                            containerClass: 'bg-gradient-to-r from-emerald-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: {
                                 type: 'bars',
                                 title: 'Dispatch Pipeline',
@@ -346,9 +346,7 @@ export default function DeliveryDashboardPage() {
                             subtitle: 'Coordinate doorstep return inspections and warehouse drop-offs across your assigned routes.',
                             ctaHref: '/delivery/returns',
                             ctaLabel: 'View Return Pickups',
-                            containerClass: returnsCount > 0
-                                ? 'bg-gradient-to-r from-amber-50/55 via-white to-white border-slate-200/90 text-slate-900'
-                                : 'bg-gradient-to-r from-teal-50/50 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: {
                                 type: 'progress',
                                 title: 'Workload Breakdown',
@@ -393,7 +391,7 @@ export default function DeliveryDashboardPage() {
                             subtitle: 'Estimate zone-based shipping fees and inspect active fulfillment hub coverage.',
                             ctaHref: '/delivery/calculator',
                             ctaLabel: 'Open Rate Calculator',
-                            containerClass: 'bg-gradient-to-r from-sky-50/55 via-white to-white border-slate-200/90 text-slate-900',
+                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
                             chart: hubItems.length > 0 ? {
                                 type: 'progress',
                                 title: 'Fulfillment Hubs',
@@ -425,7 +423,7 @@ export default function DeliveryDashboardPage() {
                     <button
                         type="button"
                         onClick={() => setGstinModalOpen(true)}
-                        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl transition cursor-pointer self-start sm:self-auto shrink-0 shadow-xs flex items-center gap-1.5"
+                        className="px-4 py-2 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold rounded-xl transition cursor-pointer self-start sm:self-auto shrink-0 flex items-center gap-1.5"
                     >
                         <ShieldCheck size={14} /> Enter GST Number
                     </button>
@@ -435,70 +433,74 @@ export default function DeliveryDashboardPage() {
             {/* Metrics Grid */}
             <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <VelocityTiltCard maxTilt={5} className="motion-stage-item">
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
-                    <div className="flex items-center justify-between text-slate-500">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Active Warehouses</span>
-                        <div className="p-2.5 rounded-2xl bg-amber-50 text-amber-600">
-                            <Warehouse size={20} />
+                <div className="relative overflow-hidden bg-white dark:bg-[#22211F] p-6 rounded-2xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors space-y-2 h-full">
+                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#9A7D52] to-[#B49A70]" />
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">Active Warehouses</span>
+                        <div className="p-2.5 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]">
+                            <Warehouse size={19} />
                         </div>
                     </div>
-                    <p className="text-3xl font-extrabold text-slate-900">
+                    <p className="text-3xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9]">
                         {warehouses.length}
                     </p>
-                    <p className="text-xs text-slate-500 font-medium">Fulfillment pickup hubs</p>
+                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] font-medium">Fulfillment pickup hubs</p>
                 </div>
                 </VelocityTiltCard>
 
                 <VelocityTiltCard maxTilt={5} className="motion-stage-item">
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
-                    <div className="flex items-center justify-between text-slate-500">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Return Pickups</span>
-                        <div className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-600">
-                            <RotateCcw size={20} />
+                <div className="relative overflow-hidden bg-white dark:bg-[#22211F] p-6 rounded-2xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors space-y-2 h-full">
+                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#9A7D52] to-[#B49A70]" />
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">Return Pickups</span>
+                        <div className="p-2.5 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]">
+                            <RotateCcw size={19} />
                         </div>
                     </div>
-                    <p className="text-3xl font-extrabold text-slate-900">
+                    <p className="text-3xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9]">
                         {returnsCount}
                     </p>
-                    <p className="text-xs text-indigo-600 font-semibold">Pending inspection</p>
+                    <p className="text-xs text-[#9A7D52] dark:text-[#B49A70] font-semibold">Pending inspection</p>
                 </div>
                 </VelocityTiltCard>
 
                 <VelocityTiltCard maxTilt={5} className="motion-stage-item">
-                <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs space-y-2 h-full">
-                    <div className="flex items-center justify-between text-slate-500">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Carrier Status</span>
-                        <div className={`p-2.5 rounded-2xl ${profile?.isActive ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
-                            <Activity size={20} />
+                <div className="relative overflow-hidden bg-white dark:bg-[#22211F] p-6 rounded-2xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors space-y-2 h-full">
+                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#9A7D52] to-[#B49A70]" />
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">Carrier Status</span>
+                        <div className="p-2.5 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]">
+                            <Activity size={19} />
                         </div>
                     </div>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                    <p className="text-xl sm:text-2xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9] leading-tight">
                         {profile?.isActive ? 'Active Dispatch' : 'Paused (Offline)'}
                     </p>
-                    <p className="text-xs text-slate-500 font-medium">Network receiving status</p>
+                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] font-medium">Network receiving status</p>
                 </div>
                 </VelocityTiltCard>
 
                 <VelocityTiltCard maxTilt={5} className="motion-stage-item">
                 <div
                     onClick={() => setGstinModalOpen(true)}
-                    className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-2xs hover:border-amber-300 hover:shadow-xs transition cursor-pointer group space-y-2 h-full"
+                    className="relative overflow-hidden bg-white dark:bg-[#22211F] p-6 rounded-2xl border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors cursor-pointer group space-y-2 h-full"
                     title="Click to register or update GSTIN"
                 >
-                    <div className="flex items-center justify-between text-slate-500">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">GSTIN Verification</span>
-                        <div className={`p-2.5 rounded-2xl transition ${profile?.isGstinVerified ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600 group-hover:bg-amber-100'}`}>
-                            <ShieldCheck size={20} />
+                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#9A7D52] to-[#B49A70]" />
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">GSTIN Verification</span>
+                        <div className={`p-2.5 rounded-xl border ${profile?.isGstinVerified ? 'verified-spotlight' : 'bg-[#F3F0EA] dark:bg-[#2C2A26] border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]'}`}>
+                            <ShieldCheck size={19} />
                         </div>
                     </div>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
+                    <p className={`text-xl sm:text-2xl font-extrabold leading-tight ${profile?.isGstinVerified ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#1C1B19] dark:text-[#F0EEE9]'}`}>
                         {profile?.isGstinVerified ? 'Tax Verified' : 'Pending Verification'}
                     </p>
                     <div className="flex items-center justify-between text-xs">
-                        <span className="font-mono text-slate-600 font-semibold truncate">
+                        <span className="font-mono text-[#66625B] dark:text-[#B8B4AB] font-semibold truncate">
                             {profile?.gstin ? profile.gstin : 'No GSTIN registered'}
                         </span>
-                        <span className="text-amber-600 font-bold text-xs group-hover:underline shrink-0 ml-1">
+                        <span className="text-[#9A7D52] dark:text-[#B49A70] font-bold text-xs group-hover:underline shrink-0 ml-1">
                             {profile?.gstin ? 'Edit →' : '+ Register →'}
                         </span>
                     </div>
@@ -507,11 +509,11 @@ export default function DeliveryDashboardPage() {
             </StageFocusGroup>
 
             {/* Quick Shipment Lookup & Dispatch Manager */}
-            <div className="bg-white p-7 rounded-3xl border border-slate-200/90 shadow-2xs space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="bg-white dark:bg-[#22211F] p-7 rounded-2xl border border-[#E4DFD6] dark:border-[#393630] space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E4DFD6] dark:border-[#393630] pb-4">
                     <div>
-                        <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                            <Search size={19} className="text-amber-600" /> Quick Dispatch & Shipment Finder
+                        <h2 className="text-lg font-bold text-[#1C1B19] dark:text-[#F0EEE9] flex items-center gap-2">
+                            <Search size={19} className="text-[#9A7D52] dark:text-[#B49A70]" /> Quick Dispatch &amp; Shipment Finder
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
                             Quickly lookup and advance a customer package checkpoint.
@@ -553,7 +555,7 @@ export default function DeliveryDashboardPage() {
                     <button
                         type="submit"
                         disabled={isSearching}
-                        className="px-6 py-3 bg-slate-900 text-white font-bold text-sm rounded-xl hover:bg-slate-800 active:scale-98 transition disabled:opacity-50 cursor-pointer shadow-xs"
+                        className="px-6 py-3 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold text-sm rounded-xl transition disabled:opacity-50 cursor-pointer"
                     >
                         {isSearching ? 'Locating...' : 'Lookup Shipment'}
                     </button>
@@ -581,7 +583,7 @@ export default function DeliveryDashboardPage() {
                             {activeDelivery.status === 'CREATED' && (
                                 <button
                                     onClick={() => handleQuickAdvance('PICKED_UP')}
-                                    className="px-3.5 py-1.5 bg-blue-600 text-white font-bold text-xs rounded-lg hover:bg-blue-700 transition cursor-pointer"
+                                    className="px-3.5 py-1.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold text-xs rounded-lg transition cursor-pointer"
                                 >
                                     Mark Picked Up
                                 </button>
@@ -589,7 +591,7 @@ export default function DeliveryDashboardPage() {
                             {activeDelivery.status === 'PICKED_UP' && (
                                 <button
                                     onClick={() => handleQuickAdvance('IN_TRANSIT')}
-                                    className="px-3.5 py-1.5 bg-amber-600 text-white font-bold text-xs rounded-lg hover:bg-amber-700 transition cursor-pointer"
+                                    className="px-3.5 py-1.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold text-xs rounded-lg transition cursor-pointer"
                                 >
                                     Mark In Transit
                                 </button>
@@ -597,7 +599,7 @@ export default function DeliveryDashboardPage() {
                             {activeDelivery.status === 'IN_TRANSIT' && (
                                 <button
                                     onClick={() => handleQuickAdvance('OUT_FOR_DELIVERY')}
-                                    className="px-3.5 py-1.5 bg-indigo-600 text-white font-bold text-xs rounded-lg hover:bg-indigo-700 transition cursor-pointer"
+                                    className="px-3.5 py-1.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold text-xs rounded-lg transition cursor-pointer"
                                 >
                                     Mark Out for Delivery
                                 </button>
@@ -605,7 +607,7 @@ export default function DeliveryDashboardPage() {
                             {activeDelivery.status === 'OUT_FOR_DELIVERY' && (
                                 <button
                                     onClick={() => handleQuickAdvance('DELIVERED')}
-                                    className="px-4 py-1.5 bg-emerald-600 text-white font-bold text-xs rounded-lg hover:bg-emerald-700 transition cursor-pointer"
+                                    className="px-4 py-1.5 bg-[#9A7D52] hover:bg-[#856a44] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-bold text-xs rounded-lg transition cursor-pointer"
                                 >
                                     Confirm Delivered
                                 </button>

@@ -83,11 +83,11 @@ const CategoriesMarquee = () => {
     return (
         <div className="w-full select-none my-8 sm:my-10">
             <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Popular Categories</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">Popular Categories</span>
                 <button 
                     type="button" 
                     onClick={() => router.push('/shop')} 
-                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition cursor-pointer"
+                    className="text-xs font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] transition cursor-pointer"
                 >
                     View All Categories →
                 </button>
@@ -102,7 +102,7 @@ const CategoriesMarquee = () => {
                 className="relative overflow-hidden group cursor-grab active:cursor-grabbing"
             >
                 {/* Left fade gradient mask */}
-                <div className="absolute left-0 top-0 bottom-0 w-12 z-10 pointer-events-none bg-gradient-to-r from-white to-transparent" />
+                <div className="absolute left-0 top-0 bottom-0 w-12 z-10 pointer-events-none bg-gradient-to-r from-[#FAF8F4] dark:from-[#171716] to-transparent" />
 
                 <div
                     className="flex min-w-[200%] animate-[marqueeScroll_10s_linear_infinite] sm:animate-[marqueeScroll_40s_linear_infinite] group-hover:[animation-play-state:paused] gap-3 py-1"
@@ -121,7 +121,7 @@ const CategoriesMarquee = () => {
                                     if (dragRef.current.moved) return
                                     handleCategoryClick(item)
                                 }}
-                                className="px-5 py-2.5 bg-slate-50 hover:bg-slate-900 border border-slate-200/80 hover:border-slate-900 rounded-2xl text-slate-700 hover:text-white text-xs sm:text-sm active:scale-95 transition-all duration-300 cursor-pointer shrink-0 font-semibold shadow-2xs hover:shadow-md flex items-center gap-2"
+                                className="px-5 py-2.5 bg-[#F3F0EA] dark:bg-[#22211F] hover:bg-[#1C1B19] dark:hover:bg-[#B49A70] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#1C1B19] dark:hover:border-[#B49A70] rounded-2xl text-[#1C1B19] dark:text-[#F0EEE9] hover:text-[#FAF8F4] dark:hover:text-[#171716] text-xs sm:text-sm active:scale-95 transition-all duration-300 cursor-pointer shrink-0 font-semibold shadow-2xs hover:shadow-md flex items-center gap-2"
                                 title={`Browse ${itemName} products`}
                             >
                                 <span>{itemName}</span>
@@ -131,7 +131,7 @@ const CategoriesMarquee = () => {
                 </div>
 
                 {/* Right fade gradient mask */}
-                <div className="absolute right-0 top-0 bottom-0 w-12 md:w-20 z-10 pointer-events-none bg-gradient-to-l from-white to-transparent" />
+                <div className="absolute right-0 top-0 bottom-0 w-12 md:w-20 z-10 pointer-events-none bg-gradient-to-l from-[#FAF8F4] dark:from-[#171716] to-transparent" />
             </div>
         </div>
     )

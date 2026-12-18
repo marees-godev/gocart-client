@@ -20,6 +20,7 @@ import {
 import { useStore } from '@/components/store/StoreLayout'
 import DynamicLoader from '@/components/DynamicLoader'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
+import { NUMERIC_LIMITS, clampNumericInput, validateNumericRange } from '@/lib/numericLimits'
 import { useDialog } from '@/components/DialogProvider'
 import toast from 'react-hot-toast'
 import { HoldToConfirmButton } from '@/components/motion'
@@ -82,6 +83,39 @@ export default function MerchantCoupons() {
         }
         if (!newCoupon.expiresAt) {
             toast.error('Please select an expiration date')
+            return
+        }
+        const maxDiscountAllowed =
+            newCoupon.discountType === 'PERCENTAGE'
+                ? NUMERIC_LIMITS.COUPON_PERCENT_MAX
+                : NUMERIC_LIMITS.COUPON_FIXED_MAX
+        const discountCheck = validateNumericRange(newCoupon.discountValue, {
+            label: newCoupon.discountType === 'PERCENTAGE' ? 'Discount percentage' : 'Discount amount',
+            min: 1,
+            max: maxDiscountAllowed,
+        })
+        if (!discountCheck.valid) {
+            toast.error(discountCheck.error)
+            return
+        }
+        const minOrderCheck = validateNumericRange(newCoupon.minOrderAmount, {
+            label: 'Minimum order amount',
+            min: 0,
+            max: NUMERIC_LIMITS.COUPON_MIN_ORDER_MAX,
+            required: false,
+        })
+        if (!minOrderCheck.valid) {
+            toast.error(minOrderCheck.error)
+            return
+        }
+        const usageCheck = validateNumericRange(newCoupon.usageLimit, {
+            label: 'Usage limit',
+            min: 1,
+            max: NUMERIC_LIMITS.COUPON_USAGE_LIMIT_MAX,
+            required: false,
+        })
+        if (!usageCheck.valid) {
+            toast.error(usageCheck.error)
             return
         }
         setSaving(true)
@@ -381,10 +415,21 @@ export default function MerchantCoupons() {
                                         type="number"
                                         required
                                         min="1"
+                                        max={newCoupon.discountType === 'PERCENTAGE' ? NUMERIC_LIMITS.COUPON_PERCENT_MAX : NUMERIC_LIMITS.COUPON_FIXED_MAX}
                                         step="0.01"
                                         placeholder="e.g. 20"
                                         value={newCoupon.discountValue}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, discountValue: e.target.value })}
+                                        onChange={(e) =>
+                                            setNewCoupon({
+                                                ...newCoupon,
+                                                discountValue: clampNumericInput(e.target.value, {
+                                                    min: 1,
+                                                    max: newCoupon.discountType === 'PERCENTAGE'
+                                                        ? NUMERIC_LIMITS.COUPON_PERCENT_MAX
+                                                        : NUMERIC_LIMITS.COUPON_FIXED_MAX,
+                                                }),
+                                            })
+                                        }
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
                                     />
                                 </div>
@@ -398,10 +443,19 @@ export default function MerchantCoupons() {
                                     <input
                                         type="number"
                                         min="0"
+                                        max={NUMERIC_LIMITS.COUPON_MIN_ORDER_MAX}
                                         step="0.01"
                                         placeholder="e.g. 50"
                                         value={newCoupon.minOrderAmount}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, minOrderAmount: e.target.value })}
+                                        onChange={(e) =>
+                                            setNewCoupon({
+                                                ...newCoupon,
+                                                minOrderAmount: clampNumericInput(e.target.value, {
+                                                    min: 0,
+                                                    max: NUMERIC_LIMITS.COUPON_MIN_ORDER_MAX,
+                                                }),
+                                            })
+                                        }
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
                                     />
                                 </div>
@@ -412,9 +466,19 @@ export default function MerchantCoupons() {
                                     <input
                                         type="number"
                                         min="1"
+                                        max={NUMERIC_LIMITS.COUPON_USAGE_LIMIT_MAX}
                                         placeholder="e.g. 250"
                                         value={newCoupon.usageLimit}
-                                        onChange={(e) => setNewCoupon({ ...newCoupon, usageLimit: e.target.value })}
+                                        onChange={(e) =>
+                                            setNewCoupon({
+                                                ...newCoupon,
+                                                usageLimit: clampNumericInput(e.target.value, {
+                                                    min: 1,
+                                                    max: NUMERIC_LIMITS.COUPON_USAGE_LIMIT_MAX,
+                                                    allowDecimal: false,
+                                                }),
+                                            })
+                                        }
                                         className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-800 outline-none text-slate-800 text-sm"
                                     />
                                 </div>

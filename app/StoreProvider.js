@@ -14,6 +14,7 @@ import { setProduct, setStores, setCategories, setLoading as setProductLoading }
 import { detectCurrencyCodeFromEnv, setCurrency, CURRENCIES, COUNTRY_TO_CURRENCY } from '@/lib/features/currency/currencySlice'
 import { prefetchBatchStock } from '@/lib/stockCache'
 import { DialogProvider } from '@/components/DialogProvider'
+import { UICustomizationProvider } from '@/components/UICustomizationContext'
 
 function AuthInitializer() {
   const dispatch = useDispatch()
@@ -478,9 +479,11 @@ export default function StoreProvider({ children }) {
       <ProductInitializer />
       <CurrencyInitializer />
       <CartInitializer />
-      <DialogProvider>
-        {children}
-      </DialogProvider>
+      <UICustomizationProvider>
+        <DialogProvider>
+          {children}
+        </DialogProvider>
+      </UICustomizationProvider>
     </Provider>
   )
 }
