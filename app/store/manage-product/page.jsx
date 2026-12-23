@@ -70,6 +70,7 @@ export default function StoreManageProducts() {
         mrp: '',
         tax: '',
         weight: '',
+        weightUnit: 'KG',
         status: 'PUBLISHED',
         imageUrl: '',
         isExchangeEligible: false,
@@ -135,6 +136,10 @@ export default function StoreManageProducts() {
     }
 
     const openEditModal = (product) => {
+        if (String(product?.status || '').toUpperCase() === 'SUSPENDED') {
+            toast.error('Suspended products cannot be updated or modified.')
+            return
+        }
         setEditingProduct(product)
         setEditImageFile(null)
         setEditForm({
@@ -145,6 +150,7 @@ export default function StoreManageProducts() {
             mrp: product.mrp?.toString() || '',
             tax: (product.tax ?? '0.00').toString(),
             weight: (product.weight ?? '0.50').toString(),
+            weightUnit: String(product.weightUnit || 'KG').toUpperCase() === 'GRAM' ? 'GRAM' : 'KG',
             status: product.status || 'PUBLISHED',
             imageUrl: product.imageUrl || (Array.isArray(product.images) && product.images[0]) || '',
             isExchangeEligible: Boolean(product.isExchangeEligible),
@@ -189,10 +195,11 @@ export default function StoreManageProducts() {
             toast.error(taxCheck.error)
             return
         }
+        const isGram = editForm.weightUnit === 'GRAM'
         const weightCheck = validateNumericRange(editForm.weight, {
-            label: 'Weight (kg)',
-            min: NUMERIC_LIMITS.WEIGHT_KG_MIN,
-            max: NUMERIC_LIMITS.WEIGHT_KG_MAX,
+            label: isGram ? 'Weight (g)' : 'Weight (kg)',
+            min: isGram ? NUMERIC_LIMITS.WEIGHT_GRAMS_MIN : NUMERIC_LIMITS.WEIGHT_KG_MIN,
+            max: isGram ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX,
         })
         if (!weightCheck.valid) {
             toast.error(weightCheck.error)
@@ -220,7 +227,8 @@ export default function StoreManageProducts() {
             price: parseFloat(editForm.price),
             mrp: parseFloat(editForm.mrp),
             tax: editForm.tax ? parseFloat(editForm.tax) : 0,
-            weight: parseFloat(editForm.weight) || 0.5,
+            weight: parseFloat(editForm.weight) || (editForm.weightUnit === 'GRAM' ? 500 : 0.5),
+            weightUnit: editForm.weightUnit || 'KG',
             status: editForm.status,
             isExchangeEligible: Boolean(editForm.isExchangeEligible),
             maxExchangeDiscount: editForm.isExchangeEligible ? (parseFloat(editForm.maxExchangeDiscount) || 0) : 0,
@@ -268,6 +276,10 @@ export default function StoreManageProducts() {
         if (!product) return
 
         const statusUpper = String(product.status || '').toUpperCase()
+        if (statusUpper === 'SUSPENDED') {
+            toast.error('Suspended products cannot be updated or modified.')
+            return
+        }
         const currentInStock = statusUpper === 'OUT_OF_STOCK'
             ? false
             : statusUpper
@@ -455,7 +467,7 @@ export default function StoreManageProducts() {
                                             <td className="px-4 py-4 text-xs space-y-0.5">
                                                 <div className="font-medium text-slate-700 flex items-center gap-1">
                                                     <Scale size={13} className="text-slate-400" />
-                                                    {product.weight ? `${product.weight} kg` : '0.50 kg'}
+                                                    {product.weight ? `${product.weight} ${String(product.weightUnit || 'KG').toUpperCase() === 'GRAM' ? 'g' : 'kg'}` : '0.50 kg'}
                                                 </div>
                                                 <div className="text-[11px] text-slate-400">
                                                     Tax: {formatPrice(product.tax || 0)}
@@ -497,10 +509,11 @@ export default function StoreManageProducts() {
                                                 )}
                                             </td>
                                             <td className="px-4 py-4 text-center">
-                                                <label className="relative inline-flex items-center cursor-pointer text-gray-900">
+                                                <label className={`relative inline-flex items-center text-gray-900 ${String(product.status || '').toUpperCase() === 'SUSPENDED' ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}>
                                                     <input
                                                         type="checkbox"
                                                         className="sr-only peer"
+                                                        disabled={String(product.status || '').toUpperCase() === 'SUSPENDED'}
                                                         onChange={() => toggleStock(product.id)}
                                                         checked={(() => {
                                                             const statusUpper = String(product.status || '').toUpperCase()
@@ -517,8 +530,9 @@ export default function StoreManageProducts() {
                                                 <div className="flex items-center justify-center gap-1.5">
                                                     <button
                                                         onClick={() => openEditModal(product)}
-                                                        className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                                                        title="Edit product details, pricing, weight & policy"
+                                                        disabled={String(product.status || '').toUpperCase() === 'SUSPENDED'}
+                                                        className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                                        title={String(product.status || '').toUpperCase() === 'SUSPENDED' ? 'Suspended products cannot be edited' : 'Edit product details, pricing, weight & policy'}
                                                     >
                                                         <Edit3 size={15} />
                                                     </button>
@@ -702,18 +716,36 @@ export default function StoreManageProducts() {
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 mb-1">
-                                        Weight (kg) *
+                                        Weight *
                                     </label>
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        min={NUMERIC_LIMITS.WEIGHT_KG_MIN}
-                                        max={NUMERIC_LIMITS.WEIGHT_KG_MAX}
-                                        required
-                                        value={editForm.weight}
-                                        onChange={(e) => setEditForm({ ...editForm, weight: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.WEIGHT_KG_MAX }) })}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
-                                    />
+                                    <div className="flex gap-1.5">
+                                        <input
+                                            type="number"
+                                            step={editForm.weightUnit === 'GRAM' ? '1' : '0.01'}
+                                            min={editForm.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MIN : NUMERIC_LIMITS.WEIGHT_KG_MIN}
+                                            max={editForm.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX}
+                                            required
+                                            value={editForm.weight}
+                                            onChange={(e) => setEditForm({
+                                                ...editForm,
+                                                weight: clampNumericInput(e.target.value, {
+                                                    min: 0,
+                                                    max: editForm.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX,
+                                                    allowDecimal: editForm.weightUnit !== 'GRAM',
+                                                })
+                                            })}
+                                            className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
+                                        />
+                                        <select
+                                            aria-label="Weight unit"
+                                            value={editForm.weightUnit}
+                                            onChange={(e) => setEditForm({ ...editForm, weightUnit: e.target.value })}
+                                            className="px-2 py-2 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 outline-none text-xs font-bold text-slate-900"
+                                        >
+                                            <option value="KG">KG</option>
+                                            <option value="GRAM">GRAM</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
 

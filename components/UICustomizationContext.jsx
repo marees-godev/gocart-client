@@ -12,6 +12,7 @@ export const DEFAULT_HOME_SECTIONS = [
     { id: 'spotlight', label: 'Spotlight Banners', description: 'Curated promotional collections', visible: true },
     { id: 'promo', label: 'Promo Carousel', description: 'Seasonal offers & limited-time deals', visible: true },
     { id: 'bestSelling', label: 'Best Selling', description: 'Top-rated and most popular picks', visible: true },
+    { id: 'recommendedForYou', label: 'Recommended For You', description: 'Personalized product recommendations', visible: true },
     { id: 'recentlyViewed', label: 'Recently Viewed', description: 'Products you browsed recently', visible: true },
     { id: 'specs', label: 'Our Specs', description: 'Why shoppers choose GoCart', visible: true },
     { id: 'newsletter', label: 'Newsletter', description: 'Email updates and exclusive offers', visible: true },

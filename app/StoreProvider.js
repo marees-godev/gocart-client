@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { makeStore } from '../lib/store'
 import { setAuth, logout, setLoading } from '@/lib/features/auth/authSlice'
@@ -190,9 +191,32 @@ function AuthInitializer() {
   return null
 }
 
+function isCatalogRoute(pathname) {
+  if (!pathname) return true
+  return (
+    pathname === '/' ||
+    pathname.startsWith('/shop') ||
+    pathname.startsWith('/product') ||
+    pathname.startsWith('/best-selling') ||
+    pathname.startsWith('/cart')
+  )
+}
+
+function isNonShopperPortal(pathname) {
+  if (!pathname) return false
+  return (
+    pathname.startsWith('/delivery') ||
+    pathname.startsWith('/store') ||
+    pathname.startsWith('/merchant') ||
+    pathname.startsWith('/login')
+  )
+}
+
 function ProductInitializer() {
   const dispatch = useDispatch()
+  const pathname = usePathname()
   const hasFetchedRef = useRef(false)
+  const needsCatalog = isCatalogRoute(pathname)
 
   useEffect(() => {
     // 1. Try restoring previously cached backend products/stores/categories for instant display
@@ -211,7 +235,7 @@ function ProductInitializer() {
           if (Array.isArray(parsed) && parsed.length > 0) {
             dispatch(setProduct(parsed))
             hasProds = true
-            if (!isFresh) prefetchBatchStock(parsed.map(p => p.id))
+            if (needsCatalog && !isFresh) prefetchBatchStock(parsed.map(p => p.id))
           }
         } catch {}
       }
@@ -238,7 +262,10 @@ function ProductInitializer() {
       hydratedAllFresh = isFresh && hasProds && hasStores && hasCats
     }
 
-    if (hasFetchedRef.current || hydratedAllFresh) return
+    if (!needsCatalog || hasFetchedRef.current || hydratedAllFresh) {
+      if (!needsCatalog) dispatch(setProductLoading(false))
+      return
+    }
     hasFetchedRef.current = true
 
     const loadProducts = async () => {
@@ -301,7 +328,7 @@ function ProductInitializer() {
     }
 
     loadProducts()
-  }, [dispatch])
+  }, [dispatch, needsCatalog])
 
   return null
 }
@@ -368,10 +395,12 @@ function CurrencyInitializer() {
  */
 function CartInitializer() {
   const dispatch = useDispatch()
+  const pathname = usePathname()
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
   const authLoading = useSelector((state) => state.auth.loading)
   const cartSynced = useSelector((state) => state.cart.synced)
   const hasSyncedRef = useRef(false)
+  const skipCartSync = isNonShopperPortal(pathname)
 
   // On mount (before auth resolved): seed Redux with the guest localStorage cart
   useEffect(() => {
@@ -402,6 +431,7 @@ function CartInitializer() {
 
   // When authentication resolves: sync local → backend then fetch authoritative cart
   useEffect(() => {
+    if (skipCartSync) return
     if (authLoading) return               // wait until auth is resolved
     if (!isAuthenticated) {
       hasSyncedRef.current = false        // reset so next login triggers sync
@@ -461,7 +491,7 @@ function CartInitializer() {
     }
 
     syncCart()
-  }, [isAuthenticated, authLoading, dispatch])
+  }, [isAuthenticated, authLoading, dispatch, skipCartSync])
 
   return null
 }

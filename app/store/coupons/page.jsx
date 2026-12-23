@@ -85,6 +85,11 @@ export default function MerchantCoupons() {
             toast.error('Please select an expiration date')
             return
         }
+        const todayStr = new Date().toISOString().slice(0, 10)
+        if (newCoupon.expiresAt < todayStr) {
+            toast.error('Expiration date cannot be in the past')
+            return
+        }
         const maxDiscountAllowed =
             newCoupon.discountType === 'PERCENTAGE'
                 ? NUMERIC_LIMITS.COUPON_PERCENT_MAX

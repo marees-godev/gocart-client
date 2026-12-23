@@ -136,10 +136,13 @@ const Navbar = () => {
 
     const wasAuthenticatedRef = useRef(false)
     const guestSearchesRef = useRef([])
+    const loadedSearchKeyRef = useRef(null)
 
-    // Load recent search history directly from backend (user-scoped or anonymous session-scoped)
+    // Lazy-load recent search history only when the user focuses the search bar
     useEffect(() => {
-        if (typeof window === 'undefined') return
+        if (typeof window === 'undefined' || !searchFocused) return
+        const loadKey = isAuthenticated ? `auth:${user?.id || '1'}` : 'guest'
+        if (loadedSearchKeyRef.current === loadKey) return
         let cancelled = false
 
         const loadHistory = async () => {
@@ -156,7 +159,10 @@ const Navbar = () => {
                         clearSearchSessionId()
                     }
                     const list = await fetchRecentSearches({ isAuthenticated: true, limit: DEFAULT_RECENT_SEARCH_LIMIT })
-                    if (!cancelled) setRecentSearches(list)
+                    if (!cancelled) {
+                        loadedSearchKeyRef.current = loadKey
+                        setRecentSearches(list)
+                    }
                 } else {
                     if (wasAuthenticatedRef.current) {
                         wasAuthenticatedRef.current = false
@@ -166,11 +172,13 @@ const Navbar = () => {
                     const existingGuestSid = localStorage.getItem('gocart_search_session_id')
                     if (!existingGuestSid) {
                         guestSearchesRef.current = []
+                        loadedSearchKeyRef.current = loadKey
                         if (!cancelled) setRecentSearches([])
                         return
                     }
                     const list = await fetchRecentSearches({ isAuthenticated: false, limit: DEFAULT_RECENT_SEARCH_LIMIT })
                     if (!cancelled) {
+                        loadedSearchKeyRef.current = loadKey
                         guestSearchesRef.current = list
                         setRecentSearches(list)
                     }
@@ -182,7 +190,7 @@ const Navbar = () => {
 
         loadHistory()
         return () => { cancelled = true }
-    }, [isAuthenticated, user?.id])
+    }, [searchFocused, isAuthenticated, user?.id])
 
     // Live backend search autofill (debounced + cached)
     useEffect(() => {

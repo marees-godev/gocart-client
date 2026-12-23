@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useDispatch, useSelector } from 'react-redux'
@@ -12,8 +12,10 @@ import { enqueueCartSync } from '@/lib/features/cart/cartSync'
 import { triggerCartPopup } from './CartAddedPopup'
 import { graphqlRequest } from '@/lib/apiClient'
 import { ADD_TO_CART_MUTATION } from '@/lib/graphql/cart'
-import { CANCEL_ORDER_MUTATION } from '@/lib/graphql/order'
+import { CANCEL_ORDER_MUTATION, GET_INVOICE_BY_ORDER_QUERY, DOWNLOAD_INVOICE_QUERY } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY } from '@/lib/graphql/delivery'
+import { connectDeliveryTrackingSocket } from '@/lib/deliveryTrackingWs'
+import DeliveryTrackingTimeline from './DeliveryTrackingTimeline'
 import { RETURN_ORDERS_BY_ORDER_QUERY, REQUEST_RETURN_MUTATION, REQUEST_REPLACEMENT_MUTATION } from '@/lib/graphql/return'
 import { useDialog } from './DialogProvider'
 import { SectionLoader } from './DynamicLoader'
@@ -33,6 +35,7 @@ import {
     ArrowRight,
     X,
     Printer,
+    Download,
     AlertCircle,
     RotateCcw,
     RefreshCw,
@@ -170,11 +173,15 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
     const [ratingModal, setRatingModal] = useState(null)
     const [showInvoice, setShowInvoice] = useState(false)
+    const [invoiceData, setInvoiceData] = useState(null)
+    const [loadingInvoice, setLoadingInvoice] = useState(false)
+    const [downloadingInvoice, setDownloadingInvoice] = useState(false)
     const [copied, setCopied] = useState(false)
     const [addingItemId, setAddingItemId] = useState(null)
     const [deliveryInfo, setDeliveryInfo] = useState(null)
     const [loadingTracking, setLoadingTracking] = useState(false)
     const [showTracking, setShowTracking] = useState(false)
+    const [wsStatus, setWsStatus] = useState('disconnected')
     const [orderReturns, setOrderReturns] = useState(Array.isArray(initialReturns) ? initialReturns : [])
     const [loadingReturns, setLoadingReturns] = useState(false)
     const [returnModal, setReturnModal] = useState(null) // { mode: 'RETURN' | 'REPLACEMENT', item }
@@ -229,6 +236,118 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
             // silent fallback
         } finally {
             setLoadingTracking(false)
+        }
+    }
+
+    const effectiveOrderStatus = String(localStatus || order.orderStatus || order.status || '').toUpperCase()
+    const isTerminalOrder = ['DELIVERED', 'CANCELLED', 'REFUNDED', 'RETURNED', 'PAYMENT_FAILED'].includes(effectiveOrderStatus)
+
+    useEffect(() => {
+        if (!order?.id) return
+        if (!showTracking && isTerminalOrder) return
+        return connectDeliveryTrackingSocket({
+            orderId: String(order.id),
+            onStatusChange: setWsStatus,
+            onEvent: (evt) => {
+                setDeliveryInfo((prev) => ({
+                    ...(prev || {}),
+                    id: evt.deliveryId || prev?.id,
+                    orderId: evt.orderId || prev?.orderId || String(order.id),
+                    trackingNumber: evt.trackingNumber || prev?.trackingNumber,
+                    deliveryPartner: evt.deliveryPartner || prev?.deliveryPartner,
+                    status: evt.status || prev?.status,
+                    estimatedDeliveryAt: evt.estimatedDeliveryAt || prev?.estimatedDeliveryAt,
+                    deliveredAt: evt.deliveredAt || prev?.deliveredAt,
+                    trackingUpdates: Array.isArray(evt.trackingUpdates) && evt.trackingUpdates.length > 0
+                        ? evt.trackingUpdates
+                        : prev?.trackingUpdates || [],
+                }))
+                const nextDelStatus = String(evt.status || '').toUpperCase()
+                if (nextDelStatus === 'DELIVERED') {
+                    setLocalStatus('DELIVERED')
+                } else if (nextDelStatus === 'OUT_FOR_DELIVERY') {
+                    setLocalStatus('OUT_FOR_DELIVERY')
+                } else if (nextDelStatus === 'IN_TRANSIT' || nextDelStatus === 'PICKED_UP') {
+                    setLocalStatus('SHIPPED')
+                } else if (nextDelStatus === 'CANCELLED') {
+                    setLocalStatus('CANCELLED')
+                }
+            },
+        })
+    }, [showTracking, isTerminalOrder, order?.id])
+
+    // Fallback refresh when tracking drawer is open and WebSocket is unavailable (e.g. single-port host)
+    useEffect(() => {
+        if (!showTracking || !order?.id || wsStatus === 'connected' || isTerminalOrder) return
+        const refreshDelivery = async () => {
+            try {
+                const res = await graphqlRequest(
+                    GET_DELIVERY_BY_ORDER_QUERY,
+                    { orderId: String(order.id) },
+                    { fresh: true }
+                )
+                const latest = res?.deliveryByOrder
+                if (!latest) return
+                setDeliveryInfo(latest)
+                const nextDelStatus = String(latest.status || '').toUpperCase()
+                if (nextDelStatus === 'DELIVERED') {
+                    setLocalStatus('DELIVERED')
+                } else if (nextDelStatus === 'OUT_FOR_DELIVERY') {
+                    setLocalStatus('OUT_FOR_DELIVERY')
+                } else if (nextDelStatus === 'IN_TRANSIT' || nextDelStatus === 'PICKED_UP') {
+                    setLocalStatus('SHIPPED')
+                } else if (nextDelStatus === 'CANCELLED') {
+                    setLocalStatus('CANCELLED')
+                }
+            } catch {
+                // silent fallback
+            }
+        }
+
+        const intervalId = setInterval(refreshDelivery, 15000)
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') refreshDelivery()
+        }
+        document.addEventListener('visibilitychange', handleVisibility)
+        return () => {
+            clearInterval(intervalId)
+            document.removeEventListener('visibilitychange', handleVisibility)
+        }
+    }, [showTracking, order?.id, wsStatus, isTerminalOrder])
+
+    const handleOpenInvoice = async () => {
+        setShowInvoice(true)
+        if (invoiceData !== null) return
+        setLoadingInvoice(true)
+        try {
+            const res = await graphqlRequest(GET_INVOICE_BY_ORDER_QUERY, { orderId: String(order.id) })
+            if (res?.invoiceByOrder) {
+                setInvoiceData(res.invoiceByOrder)
+            }
+        } catch {
+            // Official invoice may not be generated yet; fallback to order receipt view
+        } finally {
+            setLoadingInvoice(false)
+        }
+    }
+
+    const handleDownloadInvoicePdf = async () => {
+        if (!order?.id) return
+        setDownloadingInvoice(true)
+        const toastId = toast.loading('Preparing official invoice PDF...')
+        try {
+            const res = await graphqlRequest(DOWNLOAD_INVOICE_QUERY, { orderId: String(order.id) })
+            const pdfUrl = res?.downloadInvoice?.pdfUrl
+            if (!pdfUrl) {
+                toast.error('Invoice PDF is not available yet for this order.', { id: toastId })
+                return
+            }
+            window.open(pdfUrl, '_blank', 'noopener,noreferrer')
+            toast.success('Invoice PDF opened!', { id: toastId })
+        } catch (err) {
+            toast.error(err.message || 'Official invoice is not available yet for this order.', { id: toastId })
+        } finally {
+            setDownloadingInvoice(false)
         }
     }
 
@@ -468,7 +587,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
                     <button
                         type="button"
-                        onClick={() => setShowInvoice(true)}
+                        onClick={handleOpenInvoice}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 shadow-2xs transition cursor-pointer"
                     >
                         <FileText size={13} className="text-slate-500" />
@@ -934,38 +1053,43 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
             {/* Live Delivery Tracking Drawer */}
             {showTracking && (
-                <div className="px-5 py-3.5 bg-emerald-50/40 border-t border-emerald-100 space-y-2.5 text-xs">
+                <div className="px-5 py-3.5 bg-emerald-50/40 border-t border-emerald-100 space-y-3 text-xs">
                     {loadingTracking ? (
                         <SectionLoader label="Syncing live delivery tracking..." variant="inline" />
                     ) : deliveryInfo ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-xl border border-emerald-200/70">
-                            <div>
-                                <span className="text-[10px] text-slate-400 block">Delivery Partner</span>
-                                <span className="font-bold text-slate-800">{deliveryInfo.deliveryPartner || 'Assigned Carrier'}</span>
+                        <>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-xl border border-emerald-200/70">
+                                <div>
+                                    <span className="text-[10px] text-slate-400 block">Delivery Partner</span>
+                                    <span className="font-bold text-slate-800">{deliveryInfo.deliveryPartner || 'Assigned Carrier'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-slate-400 block">Tracking #</span>
+                                    <span className="font-mono font-bold text-slate-800">{deliveryInfo.trackingNumber || 'Pending'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-slate-400 block">Shipment Status</span>
+                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                        {deliveryInfo.status}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-slate-400 block">
+                                        {deliveryInfo.deliveredAt ? 'Delivered On' : 'Est. Delivery'}
+                                    </span>
+                                    <span className="font-semibold text-slate-700">
+                                        {deliveryInfo.deliveredAt
+                                            ? new Date(deliveryInfo.deliveredAt).toLocaleDateString()
+                                            : deliveryInfo.estimatedDeliveryAt
+                                                ? new Date(deliveryInfo.estimatedDeliveryAt).toLocaleDateString()
+                                                : 'In Progress'}
+                                    </span>
+                                </div>
                             </div>
-                            <div>
-                                <span className="text-[10px] text-slate-400 block">Tracking #</span>
-                                <span className="font-mono font-bold text-slate-800">{deliveryInfo.trackingNumber || 'Pending'}</span>
+                            <div className="bg-white p-3 rounded-xl border border-emerald-200/70">
+                                <DeliveryTrackingTimeline delivery={deliveryInfo} wsStatus={wsStatus} />
                             </div>
-                            <div>
-                                <span className="text-[10px] text-slate-400 block">Shipment Status</span>
-                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                    {deliveryInfo.status}
-                                </span>
-                            </div>
-                            <div>
-                                <span className="text-[10px] text-slate-400 block">
-                                    {deliveryInfo.deliveredAt ? 'Delivered On' : 'Est. Delivery'}
-                                </span>
-                                <span className="font-semibold text-slate-700">
-                                    {deliveryInfo.deliveredAt
-                                        ? new Date(deliveryInfo.deliveredAt).toLocaleDateString()
-                                        : deliveryInfo.estimatedDeliveryAt
-                                            ? new Date(deliveryInfo.estimatedDeliveryAt).toLocaleDateString()
-                                            : 'In Progress'}
-                                </span>
-                            </div>
-                        </div>
+                        </>
                     ) : (
                         <p className="text-slate-500 italic">Shipment dispatch details are not yet generated for this order.</p>
                     )}
@@ -1054,11 +1178,24 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                         <div className="flex items-start justify-between pb-5 border-b border-slate-200">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                                    <span className="text-emerald-600">gocart.</span> Receipt
+                                    <span className="text-emerald-600">gocart.</span> {invoiceData?.invoiceNumber ? 'Tax Invoice' : 'Receipt'}
                                 </h3>
-                                <p className="text-xs text-slate-500 mt-0.5">Order ID: {displayOrderNumber}</p>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {invoiceData?.invoiceNumber ? `Invoice #${invoiceData.invoiceNumber} • ` : ''}
+                                    Order ID: {displayOrderNumber}
+                                </p>
                             </div>
                             <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleDownloadInvoicePdf}
+                                    disabled={downloadingInvoice}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer disabled:opacity-50"
+                                    title="Download Official Invoice PDF"
+                                >
+                                    <Download size={14} />
+                                    <span>{downloadingInvoice ? 'Preparing...' : 'Download PDF'}</span>
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => window.print()}
@@ -1076,6 +1213,30 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                 </button>
                             </div>
                         </div>
+
+                        {loadingInvoice && (
+                            <p className="text-[11px] text-slate-400 pt-3">Checking official invoice record...</p>
+                        )}
+                        {invoiceData && (
+                            <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                                <div>
+                                    <span className="text-slate-400 block">Seller</span>
+                                    <span className="font-semibold text-slate-800">{invoiceData.sellerName || 'GoCart Merchant'}</span>
+                                </div>
+                                {invoiceData.sellerGstin && (
+                                    <div>
+                                        <span className="text-slate-400 block">Seller GSTIN</span>
+                                        <span className="font-mono font-semibold text-slate-800">{invoiceData.sellerGstin}</span>
+                                    </div>
+                                )}
+                                {invoiceData.issuedAt && (
+                                    <div>
+                                        <span className="text-slate-400 block">Issued At</span>
+                                        <span className="font-semibold text-slate-800">{new Date(invoiceData.issuedAt).toLocaleDateString()}</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         <div className="py-5 space-y-4">
                             <div className="grid grid-cols-2 gap-4 text-xs">

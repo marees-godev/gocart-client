@@ -11,6 +11,7 @@ import ProductDetails from "@/components/ProductDetails"
 import ProductCard from "@/components/ProductCard"
 import { graphqlRequest } from "@/lib/apiClient"
 import { GET_PRODUCT_QUERY } from "@/lib/graphql/product"
+import { GET_SIMILAR_PRODUCTS_QUERY, GET_FREQUENTLY_BOUGHT_TOGETHER_QUERY } from "@/lib/graphql/personalization"
 import { GET_ALL_STORES_QUERY } from "@/lib/graphql/store"
 import { normalizeProduct } from "@/lib/features/product/productSlice"
 
@@ -20,6 +21,9 @@ export default function Product() {
     const [selectedVariant, setSelectedVariant] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
+    const [similarProducts, setSimilarProducts] = useState([])
+    const [frequentlyBoughtTogether, setFrequentlyBoughtTogether] = useState([])
+    const [loadingRecs, setLoadingRecs] = useState(false)
 
     const reduxProducts = useSelector((state) => state.product?.list || [])
     const reduxStores = useSelector((state) => state.product?.stores || [])
@@ -77,6 +81,43 @@ export default function Product() {
         fetchProductFromBackend()
         if (typeof window !== "undefined") {
             window.scrollTo(0, 0)
+        }
+    }, [productId])
+
+    useEffect(() => {
+        if (!productId) return
+        let cancelled = false
+        setLoadingRecs(true)
+        Promise.allSettled([
+            graphqlRequest(GET_SIMILAR_PRODUCTS_QUERY, { productId, limit: 8 }),
+            graphqlRequest(GET_FREQUENTLY_BOUGHT_TOGETHER_QUERY, { productId, limit: 8 }),
+        ])
+            .then(([simRes, fbtRes]) => {
+                if (cancelled) return
+                if (simRes.status === 'fulfilled' && Array.isArray(simRes.value?.similarProducts)) {
+                    setSimilarProducts(
+                        simRes.value.similarProducts
+                            .filter((p) => p && !p.deletedAt && String(p.id) !== String(productId))
+                            .map(normalizeProduct)
+                    )
+                } else {
+                    setSimilarProducts([])
+                }
+                if (fbtRes.status === 'fulfilled' && Array.isArray(fbtRes.value?.frequentlyBoughtTogether)) {
+                    setFrequentlyBoughtTogether(
+                        fbtRes.value.frequentlyBoughtTogether
+                            .filter((p) => p && !p.deletedAt && String(p.id) !== String(productId))
+                            .map(normalizeProduct)
+                    )
+                } else {
+                    setFrequentlyBoughtTogether([])
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingRecs(false)
+            })
+        return () => {
+            cancelled = true
         }
     }, [productId])
 
@@ -166,12 +207,33 @@ export default function Product() {
                 {/* Description, Specs, Store & Reviews Component */}
                 {product && <ProductDescription product={product} selectedVariant={selectedVariant} />}
 
-                {/* Related Products */}
-                {relatedProducts.length > 0 && (
+                {/* Frequently Bought Together */}
+                {frequentlyBoughtTogether.length > 0 && (
+                    <section className="mt-10 pt-10 border-t border-slate-200/80">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h2 className="text-xl font-bold text-slate-900">Frequently Bought Together</h2>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Customers often pair this item with these products
+                                </p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                            {frequentlyBoughtTogether.slice(0, 4).map((item) => (
+                                <ProductCard key={`fbt-${item.id}`} product={item} />
+                            ))}
+                        </div>
+                    </section>
+                )}
+
+                {/* Similar / Related Products */}
+                {(similarProducts.length > 0 || relatedProducts.length > 0) && (
                     <section className="mt-10 pt-10 border-t border-slate-200/80 mb-12">
                         <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">You Might Also Like</h2>
+                                <h2 className="text-xl font-bold text-slate-900">
+                                    {similarProducts.length > 0 ? 'Similar Products' : 'You Might Also Like'}
+                                </h2>
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     More products from {product?.category || 'our catalog'}
                                 </p>
@@ -183,11 +245,15 @@ export default function Product() {
                                 View All →
                             </Link>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                            {relatedProducts.map((item) => (
-                                <ProductCard key={item.id} product={item} />
-                            ))}
-                        </div>
+                        {loadingRecs && similarProducts.length === 0 && relatedProducts.length === 0 ? (
+                            <DynamicLoader preset="cards" variant="cards" />
+                        ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                                {(similarProducts.length > 0 ? similarProducts : relatedProducts).slice(0, 4).map((item) => (
+                                    <ProductCard key={`sim-${item.id}`} product={item} />
+                                ))}
+                            </div>
+                        )}
                     </section>
                 )}
             </div>

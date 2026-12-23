@@ -224,7 +224,9 @@ const ProductDescription = ({ product, selectedVariant = null }) => {
                             {product?.weight > 0 && (
                                 <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/60">
                                     <dt className="text-slate-500">Weight</dt>
-                                    <dd className="font-semibold text-slate-800">{product.weight}g</dd>
+                                    <dd className="font-semibold text-slate-800">
+                                        {product.weight} {String(product.weightUnit || 'KG').toUpperCase() === 'GRAM' ? 'g' : 'kg'}
+                                    </dd>
                                 </div>
                             )}
                             {(() => {
