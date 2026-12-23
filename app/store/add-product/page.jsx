@@ -88,6 +88,7 @@ export default function StoreAddProduct() {
         mrp: '',
         tax: '0.00',
         weight: '0.50',
+        weightUnit: 'KG',
         isExchangeEligible: false,
         maxExchangeDiscount: '0.00',
         status: 'DRAFT',
@@ -481,10 +482,11 @@ export default function StoreAddProduct() {
             toast.error(taxCheck.error)
             return
         }
+        const isGram = formData.weightUnit === 'GRAM'
         const weightCheck = validateNumericRange(formData.weight, {
-            label: 'Product Weight (kg)',
-            min: NUMERIC_LIMITS.WEIGHT_KG_MIN,
-            max: NUMERIC_LIMITS.WEIGHT_KG_MAX,
+            label: isGram ? 'Product Weight (g)' : 'Product Weight (kg)',
+            min: isGram ? NUMERIC_LIMITS.WEIGHT_GRAMS_MIN : NUMERIC_LIMITS.WEIGHT_KG_MIN,
+            max: isGram ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX,
         })
         if (!weightCheck.valid) {
             toast.error(weightCheck.error)
@@ -563,7 +565,8 @@ export default function StoreAddProduct() {
             price: parseFloat(formData.price),
             mrp: parseFloat(formData.mrp),
             tax: formData.tax ? parseFloat(formData.tax) : 0,
-            weight: parseFloat(formData.weight) || 0.5,
+            weight: parseFloat(formData.weight) || (formData.weightUnit === 'GRAM' ? 500 : 0.5),
+            weightUnit: formData.weightUnit || 'KG',
             status: formData.status,
             imageUrl: primaryImageUrl,
             isExchangeEligible: Boolean(formData.isExchangeEligible),
@@ -971,24 +974,44 @@ export default function StoreAddProduct() {
                             <p className="text-xs text-slate-400 mt-1">Tax included or surcharge</p>
                         </div>
 
-                        {/* Weight (kg) */}
+                        {/* Weight & Unit */}
                         <div>
                             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                                Weight (kg) <span className="text-rose-500">*</span>
+                                Weight <span className="text-rose-500">*</span>
                             </label>
-                            <div className="relative">
-                                <span className="absolute left-3.5 top-3 text-slate-400 font-semibold">kg</span>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min={NUMERIC_LIMITS.WEIGHT_KG_MIN}
-                                    max={NUMERIC_LIMITS.WEIGHT_KG_MAX}
-                                    required
-                                    value={formData.weight}
-                                    onChange={e => setFormData({ ...formData, weight: clampNumericInput(e.target.value, { min: 0, max: NUMERIC_LIMITS.WEIGHT_KG_MAX }) })}
-                                    placeholder="0.50"
-                                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
-                                />
+                            <div className="flex gap-2">
+                                <div className="relative flex-1">
+                                    <span className="absolute left-3.5 top-3 text-slate-400 font-semibold text-sm">
+                                        {formData.weightUnit === 'GRAM' ? 'g' : 'kg'}
+                                    </span>
+                                    <input
+                                        type="number"
+                                        step={formData.weightUnit === 'GRAM' ? '1' : '0.01'}
+                                        min={formData.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MIN : NUMERIC_LIMITS.WEIGHT_KG_MIN}
+                                        max={formData.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX}
+                                        required
+                                        value={formData.weight}
+                                        onChange={e => setFormData({
+                                            ...formData,
+                                            weight: clampNumericInput(e.target.value, {
+                                                min: 0,
+                                                max: formData.weightUnit === 'GRAM' ? NUMERIC_LIMITS.WEIGHT_GRAMS_MAX : NUMERIC_LIMITS.WEIGHT_KG_MAX,
+                                                allowDecimal: formData.weightUnit !== 'GRAM',
+                                            })
+                                        })}
+                                        placeholder={formData.weightUnit === 'GRAM' ? '500' : '0.50'}
+                                        className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
+                                    />
+                                </div>
+                                <select
+                                    aria-label="Weight unit"
+                                    value={formData.weightUnit}
+                                    onChange={e => setFormData({ ...formData, weightUnit: e.target.value })}
+                                    className="px-3 py-3 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm text-slate-900 font-semibold"
+                                >
+                                    <option value="KG">KG</option>
+                                    <option value="GRAM">GRAM</option>
+                                </select>
                             </div>
                             <p className="text-xs text-slate-400 mt-1">Required for carrier shipping rates</p>
                         </div>

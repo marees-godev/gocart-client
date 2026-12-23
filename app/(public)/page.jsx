@@ -6,6 +6,7 @@ import LatestProducts from "@/components/LatestProducts"
 import SpotlightBanners from "@/components/SpotlightBanners"
 import PromoBanner from "@/components/PromoBanner"
 import BestSelling from "@/components/BestSelling"
+import RecommendedForYou from "@/components/RecommendedForYou"
 import RecentlyViewed from "@/components/RecentlyViewed"
 import OurSpecs from "@/components/OurSpec"
 import Newsletter from "@/components/Newsletter"
@@ -19,6 +20,7 @@ const SECTION_COMPONENTS = {
     spotlight: SpotlightBanners,
     promo: PromoBanner,
     bestSelling: BestSelling,
+    recommendedForYou: RecommendedForYou,
     recentlyViewed: RecentlyViewed,
     specs: OurSpecs,
     newsletter: Newsletter,

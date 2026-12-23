@@ -163,8 +163,8 @@ const ProductDetails = ({ product, onVariantChange }) => {
     }, [productId, selectedVariant?.id])
 
     // Determine stock availability
-    const availableStock = liveStock?.availableQuantity ?? selectedVariant?.stock ?? product?.stock ?? null
-    const lowStockThreshold = typeof liveStock?.lowStockThreshold === 'number' ? liveStock.lowStockThreshold : 5
+    const availableStock = liveStock?.availableQuantity ?? selectedVariant?.availableQuantity ?? selectedVariant?.stock ?? product?.availableQuantity ?? product?.stock ?? null
+    const lowStockThreshold = typeof liveStock?.lowStockThreshold === 'number' ? liveStock.lowStockThreshold : (typeof selectedVariant?.lowStockThreshold === 'number' ? selectedVariant.lowStockThreshold : 5)
     const statusUpper = String(product?.status || '').toUpperCase()
     const isOutOfStock = statusUpper === 'OUT_OF_STOCK' ||
         product?.inStock === false ||

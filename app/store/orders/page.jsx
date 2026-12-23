@@ -9,6 +9,8 @@ import DynamicLoader from '@/components/DynamicLoader'
 import { graphqlRequest, invalidateGraphqlCache } from '@/lib/apiClient'
 import { GET_STORE_ORDERS_QUERY, GET_ORDER_QUERY, UPDATE_ORDER_STATUS_MUTATION, CANCEL_ORDER_MUTATION, CONFIRM_ORDER_MUTATION } from '@/lib/graphql/order'
 import { GET_DELIVERY_BY_ORDER_QUERY, CANCEL_DELIVERY_MUTATION } from '@/lib/graphql/delivery'
+import { connectDeliveryTrackingSocket } from '@/lib/deliveryTrackingWs'
+import DeliveryTrackingTimeline from '@/components/DeliveryTrackingTimeline'
 import { GET_PAYMENT_BY_ORDER_QUERY, CREATE_REFUND_MUTATION } from '@/lib/graphql/payment'
 import { useStore } from '@/components/store/StoreLayout'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
@@ -194,6 +196,27 @@ function StoreOrdersContent() {
             setLoadingDelivery(false)
         }
     }
+
+    useEffect(() => {
+        if (!isModalOpen || !selectedOrder?.id || !orderDelivery?.id) return
+        return connectDeliveryTrackingSocket({
+            orderId: String(selectedOrder.id),
+            onEvent: (evt) => {
+                setOrderDelivery((prev) => {
+                    if (!prev) return prev
+                    return {
+                        ...prev,
+                        status: evt.status || prev.status,
+                        estimatedDeliveryAt: evt.estimatedDeliveryAt || prev.estimatedDeliveryAt,
+                        deliveredAt: evt.deliveredAt || prev.deliveredAt,
+                        trackingUpdates: Array.isArray(evt.trackingUpdates) && evt.trackingUpdates.length > 0
+                            ? evt.trackingUpdates
+                            : prev.trackingUpdates,
+                    }
+                })
+            },
+        })
+    }, [isModalOpen, selectedOrder?.id, orderDelivery?.id])
 
     const handleCancelDelivery = async (deliveryId) => {
         const reason = await promptDialog({
@@ -1055,32 +1078,37 @@ function StoreOrdersContent() {
                             {loadingDelivery ? (
                                 <p className="text-xs text-slate-400">Checking delivery assignment...</p>
                             ) : orderDelivery ? (
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white p-3 rounded-xl border border-slate-200/70">
-                                    <div>
-                                        <span className="text-[10px] text-slate-400 block">Assigned Partner</span>
-                                        <span className="font-bold text-slate-800">{orderDelivery.deliveryPartner || 'Carrier'}</span>
+                                <div className="space-y-2.5">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white p-3 rounded-xl border border-slate-200/70">
+                                        <div>
+                                            <span className="text-[10px] text-slate-400 block">Assigned Partner</span>
+                                            <span className="font-bold text-slate-800">{orderDelivery.deliveryPartner || 'Carrier'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] text-slate-400 block">Tracking Number</span>
+                                            <span className="font-mono font-bold text-slate-800">{orderDelivery.trackingNumber || 'Pending'}</span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] text-slate-400 block">Delivery Status</span>
+                                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                {orderDelivery.status}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[10px] text-slate-400 block">
+                                                {orderDelivery.deliveredAt ? 'Delivered At' : 'Est. Delivery'}
+                                            </span>
+                                            <span className="font-medium text-slate-700">
+                                                {orderDelivery.deliveredAt
+                                                    ? new Date(orderDelivery.deliveredAt).toLocaleDateString()
+                                                    : orderDelivery.estimatedDeliveryAt
+                                                        ? new Date(orderDelivery.estimatedDeliveryAt).toLocaleDateString()
+                                                        : 'Scheduled'}
+                                            </span>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <span className="text-[10px] text-slate-400 block">Tracking Number</span>
-                                        <span className="font-mono font-bold text-slate-800">{orderDelivery.trackingNumber || 'Pending'}</span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] text-slate-400 block">Delivery Status</span>
-                                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                            {orderDelivery.status}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <span className="text-[10px] text-slate-400 block">
-                                            {orderDelivery.deliveredAt ? 'Delivered At' : 'Est. Delivery'}
-                                        </span>
-                                        <span className="font-medium text-slate-700">
-                                            {orderDelivery.deliveredAt
-                                                ? new Date(orderDelivery.deliveredAt).toLocaleDateString()
-                                                : orderDelivery.estimatedDeliveryAt
-                                                    ? new Date(orderDelivery.estimatedDeliveryAt).toLocaleDateString()
-                                                    : 'Scheduled'}
-                                        </span>
+                                    <div className="bg-white p-3 rounded-xl border border-slate-200/70">
+                                        <DeliveryTrackingTimeline delivery={orderDelivery} />
                                     </div>
                                 </div>
                             ) : (

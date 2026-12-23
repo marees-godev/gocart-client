@@ -237,6 +237,7 @@ function ShopContent() {
                     rating_desc: 'RATING_DESC',
                     newest: 'NEWEST',
                     bestselling: 'BESTSELLING',
+                    popularity: 'POPULARITY',
                 }
                 const filter = {
                     limit: 100,
@@ -545,7 +546,13 @@ function ShopContent() {
                                             }`}
                                         >
                                             <span className="leading-snug flex items-center gap-2 truncate">
-                                                <span className={`size-1.5 rounded-full shrink-0 ${isParentSelected || hasSelectedChild ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                {parent.icon && /^(https?:\/\/|\/|data:)/i.test(parent.icon) ? (
+                                                    <img src={parent.icon} alt="" className="size-4 rounded object-cover shrink-0" />
+                                                ) : parent.icon ? (
+                                                    <Tag size={12} className={`shrink-0 ${isParentSelected || hasSelectedChild ? 'text-emerald-600' : 'text-slate-400'}`} />
+                                                ) : (
+                                                    <span className={`size-1.5 rounded-full shrink-0 ${isParentSelected || hasSelectedChild ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                )}
                                                 <span className="truncate">{parent.name}</span>
                                                 {hasChildren && (
                                                     <span className="text-[10px] font-semibold text-slate-400">({parent.children.length})</span>
@@ -1028,6 +1035,8 @@ function ShopContent() {
                                 onChange={(val) => setSortBy(val)}
                                 options={[
                                     { value: 'featured', label: 'Featured' },
+                                    { value: 'popularity', label: 'Most Popular' },
+                                    { value: 'bestselling', label: 'Best Selling' },
                                     { value: 'price_asc', label: 'Price: Low to High' },
                                     { value: 'price_desc', label: 'Price: High to Low' },
                                     { value: 'rating_desc', label: 'Avg. Customer Review' },

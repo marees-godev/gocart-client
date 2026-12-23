@@ -28,6 +28,8 @@ import {
     CANCEL_DELIVERY_MUTATION
 } from '@/lib/graphql/delivery'
 import { GET_ORDER_QUERY } from '@/lib/graphql/order'
+import { connectDeliveryTrackingSocket } from '@/lib/deliveryTrackingWs'
+import DeliveryTrackingTimeline from '@/components/DeliveryTrackingTimeline'
 import { useDialog } from '@/components/DialogProvider'
 import { parseShippingAddress } from '@/lib/formatAddress'
 import toast from 'react-hot-toast'
@@ -49,6 +51,9 @@ export default function DeliveryDispatchPage() {
     const [activeDelivery, setActiveDelivery] = useState(null)
     const [isSearching, setIsSearching] = useState(false)
     const [locationInput, setLocationInput] = useState('')
+    const [notesInput, setNotesInput] = useState('')
+    const [estimatedDeliveryInput, setEstimatedDeliveryInput] = useState('')
+    const [wsStatus, setWsStatus] = useState('disconnected')
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
     // Create Dispatch Modal State
@@ -86,6 +91,29 @@ export default function DeliveryDispatchPage() {
     React.useEffect(() => {
         fetchDeliveriesQueue()
     }, [profile?.partnerId, profile?.id])
+
+    React.useEffect(() => {
+        if (!activeDelivery?.id && !activeDelivery?.orderId) return
+        return connectDeliveryTrackingSocket({
+            orderId: activeDelivery.orderId || undefined,
+            deliveryId: activeDelivery.id || undefined,
+            onStatusChange: setWsStatus,
+            onEvent: (evt) => {
+                setActiveDelivery((prev) => {
+                    if (!prev) return prev
+                    return {
+                        ...prev,
+                        status: evt.status || prev.status,
+                        estimatedDeliveryAt: evt.estimatedDeliveryAt || prev.estimatedDeliveryAt,
+                        deliveredAt: evt.deliveredAt || prev.deliveredAt,
+                        trackingUpdates: Array.isArray(evt.trackingUpdates) && evt.trackingUpdates.length > 0
+                            ? evt.trackingUpdates
+                            : prev.trackingUpdates,
+                    }
+                })
+            },
+        })
+    }, [activeDelivery?.id, activeDelivery?.orderId])
 
     const handleLookupOrderForDispatch = async () => {
         const oid = createForm.orderId.trim()
@@ -150,6 +178,16 @@ export default function DeliveryDispatchPage() {
     const handleUpdateStatus = async (nextStatus) => {
         if (!activeDelivery?.id) return
 
+        let estimatedDeliveryAtRfc3339
+        if (estimatedDeliveryInput) {
+            const parsedDate = new Date(estimatedDeliveryInput)
+            if (Number.isNaN(parsedDate.getTime())) {
+                toast.error('Invalid estimated delivery date/time')
+                return
+            }
+            estimatedDeliveryAtRfc3339 = parsedDate.toISOString()
+        }
+
         setIsUpdatingStatus(true)
         const toastId = toast.loading(`Updating status to ${nextStatus.replace('_', ' ')}...`)
 
@@ -157,13 +195,17 @@ export default function DeliveryDispatchPage() {
             const res = await graphqlRequest(UPDATE_DELIVERY_STATUS_MUTATION, {
                 id: activeDelivery.id,
                 status: nextStatus,
-                location: locationInput.trim() || undefined
+                location: locationInput.trim() || undefined,
+                notes: notesInput.trim() || undefined,
+                estimatedDeliveryAt: estimatedDeliveryAtRfc3339,
             })
 
             if (res?.updateDeliveryStatus) {
                 setActiveDelivery(res.updateDeliveryStatus)
                 toast.success(`Shipment stage updated to ${nextStatus.replace('_', ' ')}!`, { id: toastId })
                 setLocationInput('')
+                setNotesInput('')
+                setEstimatedDeliveryInput('')
             }
         } catch (err) {
             toast.error(err.message || 'Failed to update status', { id: toastId })
@@ -427,19 +469,47 @@ export default function DeliveryDispatchPage() {
                     </div>
 
                     {/* Checkpoint & Actions */}
-                    <div className="pt-4 border-t border-slate-100 space-y-3">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex-1 max-w-sm">
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                    Location Checkpoint Note:
-                                </label>
-                                <input
-                                    type="text"
-                                    value={locationInput}
-                                    onChange={(e) => setLocationInput(e.target.value)}
-                                    placeholder="e.g. Sorting Center - Sector 12"
-                                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:border-amber-500 outline-none"
-                                />
+                    <div className="pt-4 border-t border-slate-100 space-y-4">
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                            <DeliveryTrackingTimeline delivery={activeDelivery} wsStatus={wsStatus} />
+                        </div>
+                        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                        Location Checkpoint:
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={locationInput}
+                                        onChange={(e) => setLocationInput(e.target.value)}
+                                        placeholder="e.g. Sorting Center - Sector 12"
+                                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:border-amber-500 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                        Status Notes:
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={notesInput}
+                                        onChange={(e) => setNotesInput(e.target.value)}
+                                        placeholder="e.g. Left with security"
+                                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:border-amber-500 outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                        Est. Delivery (optional):
+                                    </label>
+                                    <input
+                                        type="datetime-local"
+                                        value={estimatedDeliveryInput}
+                                        onChange={(e) => setEstimatedDeliveryInput(e.target.value)}
+                                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:border-amber-500 outline-none"
+                                    />
+                                </div>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 pt-4 sm:pt-0">
