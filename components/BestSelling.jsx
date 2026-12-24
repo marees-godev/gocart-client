@@ -44,11 +44,13 @@ const BestSelling = () => {
             .slice(0, displayQuantity)
     }, [products, popularEntries])
 
+    if (products.length > 0 && bestSellingProducts.length === 0) return null
+
     return (
-        <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none'>
+        <section className='gc-container select-none'>
             <Title 
-                title='Most Popular & Best Sellers' 
-                description='Top-ordered products chosen by thousands of satisfied customers across our marketplace.' 
+                title='Popular Picks' 
+                description='Most-ordered items across our verified store catalog.' 
                 href='/best-selling' 
             />
             <SkeletonHandoff
@@ -68,7 +70,7 @@ const BestSelling = () => {
                     ))}
                 </StageFocusGroup>
             </SkeletonHandoff>
-        </div>
+        </section>
     )
 }
 

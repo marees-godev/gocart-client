@@ -1,14 +1,14 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Mail, CheckCircle2, ArrowRight, ShieldCheck, Sparkles, Gift, Zap, Truck } from 'lucide-react'
+import { Mail, CheckCircle2, ArrowRight, ShieldCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { graphqlRequest } from '@/lib/apiClient'
 import { SUBSCRIBE_NEWSLETTER_MUTATION } from '@/lib/graphql/notification'
 
 export default function Newsletter() {
     const [email, setEmail] = useState('')
-    const [subscriptionResult, setSubscriptionResult] = useState(null) // { message, alreadySubscribed }
+    const [subscriptionResult, setSubscriptionResult] = useState(null)
     const [submitting, setSubmitting] = useState(false)
 
     const handleSubmit = async (e) => {
@@ -50,109 +50,61 @@ export default function Newsletter() {
     }
 
     return (
-        <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none'>
-            <div className="relative bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-3xl border border-[#393630] shadow-xl overflow-hidden">
-                {/* Balanced Ambient Glows & Subtle Watermark */}
-                <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#B49A70]/15 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-24 -right-20 w-96 h-96 bg-[#B49A70]/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="hidden lg:block absolute right-10 -bottom-8 text-[180px] font-black leading-none text-[#F0EEE9]/[0.04] tracking-tighter pointer-events-none">
-                    10%
-                </div>
-
-                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10 p-6 sm:p-9 lg:p-10">
-                    {/* Left: Balanced Editorial Copy & Form */}
-                    <div className="lg:col-span-7 min-w-0 space-y-4">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2C2A26] border border-[#393630] text-[#F0EEE9] text-[11px] font-bold tracking-widest uppercase">
-                            <Sparkles size={12} className="text-[#B49A70]" />
-                            Member Access
-                        </span>
-
-                        <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight text-[#F0EEE9] leading-[1.08]">
-                            10% Off Your Next Order. <br />
-                            <span className="text-[#B49A70]">
-                                New Arrivals &amp; Restocks, First.
-                            </span>
+        <section className='gc-container select-none'>
+            <div className="rounded-3xl bg-[#1E2939] text-white border border-slate-700/60 shadow-[var(--gc-shadow-md)] p-6 sm:p-10 lg:p-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
+                    <div className="lg:col-span-7 space-y-3">
+                        <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#22C55E]">
+                            <span className="size-2 rounded-full bg-[#00A63E]" aria-hidden="true" />
+                            Restock &amp; Drop Notes
+                        </div>
+                        <h2 className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+                            Hear when good gear lands back in stock.
                         </h2>
-
-                        <p className="text-sm sm:text-base text-[#B8B4AB] leading-relaxed max-w-2xl">
-                            Private member codes and restock alerts—only when it matters.
+                        <p className="text-sm text-slate-300 max-w-xl leading-relaxed">
+                            Occasional notes on new arrivals, restocks, and a 10% welcome code for your first newsletter sign-up.
                         </p>
+                    </div>
 
+                    <div className="lg:col-span-5 space-y-3">
                         {subscriptionResult ? (
-                            <div className={`inline-flex items-center gap-2.5 px-5 py-3.5 rounded-2xl border font-semibold text-sm ${
-                                subscriptionResult.alreadySubscribed
-                                    ? 'bg-[#2C2A26] border-[#B49A70]/40 text-[#B49A70]'
-                                    : 'bg-[#2C2A26] border-[#B49A70]/40 text-[#F0EEE9]'
-                            }`}>
-                                <CheckCircle2 size={18} className="shrink-0" />
+                            <div className="inline-flex items-center gap-2.5 px-5 py-3.5 rounded-2xl bg-[#00A63E]/15 border border-[#00A63E]/40 text-white font-medium text-sm">
+                                <CheckCircle2 size={18} className="text-[#22C55E] shrink-0" />
                                 <span>{subscriptionResult.message}</span>
                             </div>
                         ) : (
                             <form
                                 onSubmit={handleSubmit}
-                                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-[#FAF8F4] p-1.5 rounded-2xl shadow-lg w-full max-w-2xl"
+                                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white p-1.5 rounded-2xl shadow-md"
                             >
                                 <div className="relative flex-1 flex items-center">
-                                    <Mail size={16} className="ml-3.5 text-[#66625B] shrink-0" />
+                                    <Mail size={16} className="ml-3.5 text-slate-400 shrink-0" />
                                     <input
                                         type="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="Enter your email"
-                                        className="w-full px-3 py-2.5 bg-transparent text-[#1C1B19] placeholder-[#66625B] text-sm font-medium focus:outline-none"
+                                        placeholder="you@example.com"
+                                        aria-label="Email address"
+                                        className="w-full px-3 py-2.5 bg-transparent text-[#1E2939] placeholder-slate-400 text-sm font-medium focus:outline-none"
                                         required
                                     />
                                 </div>
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="px-6 py-3 bg-[#B49A70] hover:bg-[#c4aa80] active:scale-95 transition text-[#171716] font-extrabold text-sm rounded-xl shrink-0 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 shadow-sm"
+                                    className="px-5 py-2.5 bg-[#008236] hover:bg-[#00A63E] active:scale-[0.98] transition text-white font-semibold text-sm rounded-xl shrink-0 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                                 >
-                                    {submitting ? 'Joining...' : <>Join Free <ArrowRight size={15} /></>}
+                                    {submitting ? 'Joining...' : <>Subscribe <ArrowRight size={15} /></>}
                                 </button>
                             </form>
                         )}
-
-                        <p className="flex items-center gap-2 text-xs text-[#B8B4AB]">
-                            <ShieldCheck size={14} className="text-[#B49A70] shrink-0" />
-                            Unsubscribe anytime in one click.
+                        <p className="flex items-center gap-2 text-xs text-slate-400">
+                            <ShieldCheck size={14} className="text-[#22C55E] shrink-0" />
+                            No spam. Unsubscribe anytime in one click.
                         </p>
-                    </div>
-
-                    {/* Right: Glassmorphic Member Perk Cards */}
-                    <div className="lg:col-span-5 w-full space-y-2.5">
-                        <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#2C2A26] border border-[#393630]">
-                            <div className="w-10 h-10 rounded-xl bg-[#B49A70]/15 border border-[#B49A70]/30 text-[#B49A70] flex items-center justify-center shrink-0">
-                                <Gift size={18} />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-[#F0EEE9]">10% Welcome Code</p>
-                                <p className="text-xs text-[#B8B4AB]">Sent immediately after sign-up.</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#2C2A26] border border-[#393630]">
-                            <div className="w-10 h-10 rounded-xl bg-[#B49A70]/15 border border-[#B49A70]/30 text-[#B49A70] flex items-center justify-center shrink-0">
-                                <Zap size={18} />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-[#F0EEE9]">Early Access</p>
-                                <p className="text-xs text-[#B8B4AB]">Limited drops before public release.</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#2C2A26] border border-[#393630]">
-                            <div className="w-10 h-10 rounded-xl bg-[#B49A70]/15 border border-[#B49A70]/30 text-[#B49A70] flex items-center justify-center shrink-0">
-                                <Truck size={18} />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold text-[#F0EEE9]">Restock Alerts</p>
-                                <p className="text-xs text-[#B8B4AB]">Know the moment sold-out gear returns.</p>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
     )
 }

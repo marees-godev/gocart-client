@@ -248,7 +248,7 @@ const AddressModal = ({ setShowAddressModal, editAddress = null, userId = null, 
                 className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[92vh] flex flex-col transform transition-all animate-in zoom-in-95 duration-200"
             >
                 {/* Header Section */}
-                <div className="relative px-6 sm:px-8 pt-6 pb-5 bg-gradient-to-b from-[#F3F0EA] to-white dark:from-[#2C2A26] dark:to-[#22211F] border-b border-slate-100 dark:border-[#393630]">
+                <div className="relative px-6 sm:px-8 pt-6 pb-5 bg-gradient-to-b from-[#F3F0EA] to-white dark:from-[#2C2A26] dark:to-[#22211F] border-b border-slate-100 dark:border-[var(--gc-border)]">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                             <div className="size-11 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white shadow-md shadow-green-500/20">

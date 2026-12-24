@@ -616,7 +616,7 @@ export default function StoreInventoryPage() {
                                             {/* Product Info */}
                                             <td className="px-5 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] overflow-hidden shrink-0 flex items-center justify-center">
+                                                    <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[var(--gc-border)] overflow-hidden shrink-0 flex items-center justify-center">
                                                         <Image
                                                             src={product.imageUrl || product.images?.[0] || assets.product_img1}
                                                             alt={name}
@@ -647,7 +647,7 @@ export default function StoreInventoryPage() {
                                             {/* Status Badge */}
                                             <td className="px-4 py-3.5 text-center">
                                                 {!inv && invLoading ? (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#2C2A26] text-slate-500 dark:text-[#B8B4AB] border border-slate-200 dark:border-[#393630] animate-pulse">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[var(--gc-surface)] text-slate-500 dark:text-[var(--gc-muted)] border border-slate-200 dark:border-[var(--gc-border)] animate-pulse">
                                                         <span className="size-1.5 rounded-full bg-slate-400" />
                                                         Checking...
                                                     </span>

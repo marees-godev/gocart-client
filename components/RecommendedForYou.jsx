@@ -45,7 +45,7 @@ export default function RecommendedForYou() {
 
     if (loading && recommended.length === 0) {
         return (
-            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="gc-container py-4">
                 <SectionLoader label="Curating recommendations for you..." variant="cards" rows={5} />
             </div>
         )
@@ -54,17 +54,17 @@ export default function RecommendedForYou() {
     if (recommended.length === 0) return null
 
     return (
-        <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
+        <section className="gc-container select-none">
             <Title
                 title="Recommended For You"
-                description="Personalized picks based on your browsing and trending favorites"
+                description="Picks based on your recent browsing and popular items."
                 href="/shop?sort=popularity"
             />
-            <div className="mt-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+            <div className="mt-7 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
                 {recommended.slice(0, 10).map((product) => (
                     <ProductCard key={`rec-${product.id}`} product={product} />
                 ))}
             </div>
-        </div>
+        </section>
     )
 }

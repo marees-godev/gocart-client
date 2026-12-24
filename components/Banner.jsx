@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
-import { RevealMask, MagneticButton, PulseConfirm, usePulseConfirm } from './motion'
+import { X } from 'lucide-react'
+import { PulseConfirm, usePulseConfirm } from './motion'
 
 const DISMISS_KEY = 'gocart_top_banner_dismissed'
 
@@ -46,50 +47,52 @@ export default function Banner() {
     const bannerMessage = hasPromoCoupon
         ? (PROMO_COUPON_TEXT
             ? `${PROMO_COUPON_TEXT} — use code ${PROMO_COUPON_CODE} at checkout`
-            : `Unlock special savings — use code ${PROMO_COUPON_CODE} at checkout`)
-        : 'Free delivery on orders over ₹500 — apply verified store coupons at checkout'
+            : `Apply code ${PROMO_COUPON_CODE} at checkout`)
+        : 'Free delivery on orders above ₹499 · 7-day easy returns'
 
     return (
-        <div className="w-full py-1.5 text-xs sm:text-sm text-[#F0EEE9] bg-[#1C1B19] dark:bg-[#22211F] border-b border-[#393630]">
-            <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3'>
+        <div className="w-full py-2 text-xs sm:text-[13px] text-white bg-[#1E2939] dark:bg-[#0B1120] border-b border-white/10">
+            <div className="gc-container flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#B49A70] text-[#171716] text-[10px] font-bold uppercase tracking-wider shrink-0">
-                        {hasPromoCoupon ? PROMO_COUPON_CODE : 'FREE SHIPPING'}
-                    </span>
-                    <p className="font-medium text-[#F0EEE9] truncate">
+                    <span
+                        className="inline-block size-2 rounded-full bg-[#00A63E] shrink-0"
+                        aria-hidden="true"
+                    />
+                    {hasPromoCoupon && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#F59E0B] text-[#1E2939] text-[10px] font-bold uppercase tracking-wider shrink-0">
+                            {PROMO_COUPON_CODE}
+                        </span>
+                    )}
+                    <p className="font-medium text-slate-100 truncate">
                         {bannerMessage}
                     </p>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0">
                     {hasPromoCoupon ? (
                         <PulseConfirm active={pulsing}>
-                            <MagneticButton
+                            <button
                                 onClick={handleClaim}
                                 type="button"
-                                className="font-bold text-xs text-[#171716] bg-[#B49A70] hover:bg-[#c4aa80] px-4 py-1.5 rounded-full shadow-xs cursor-pointer max-sm:hidden"
+                                className="font-semibold text-xs text-white bg-[#008236] hover:bg-[#00A63E] px-3.5 py-1 rounded-lg transition cursor-pointer max-sm:hidden"
                             >
-                                Claim Offer
-                            </MagneticButton>
+                                Copy Code
+                            </button>
                         </PulseConfirm>
                     ) : (
-                        <MagneticButton
-                            as={Link}
+                        <Link
                             href="/shop"
-                            className="font-bold text-xs text-[#171716] bg-[#B49A70] hover:bg-[#c4aa80] px-4 py-1.5 rounded-full shadow-xs max-sm:hidden"
+                            className="font-semibold text-xs text-slate-100 hover:text-white underline underline-offset-4 decoration-[#00A63E] transition max-sm:hidden"
                         >
-                            Shop Now
-                        </MagneticButton>
+                            Browse Shop
+                        </Link>
                     )}
                     <button
                         onClick={handleDismiss}
                         type="button"
                         aria-label="Dismiss announcement banner"
-                        className="p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-white/15 transition cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
                     >
-                        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect y="12.532" width="17.498" height="2.1" rx="1.05" transform="rotate(-45.74 0 12.532)" fill="currentColor" />
-                            <rect x="12.533" y="13.915" width="17.498" height="2.1" rx="1.05" transform="rotate(-135.74 12.533 13.915)" fill="currentColor" />
-                        </svg>
+                        <X size={14} />
                     </button>
                 </div>
             </div>

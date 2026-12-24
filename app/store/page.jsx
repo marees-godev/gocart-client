@@ -77,8 +77,8 @@ function getKycStatusBadge(status) {
         }
     }
     return {
-        pill: 'bg-slate-100 dark:bg-amber-500/10 text-slate-600 dark:text-[#D9C39E] border-slate-200 dark:border-[#B49A70]/35',
-        dot: 'bg-slate-400 dark:bg-[#B49A70]',
+        pill: 'bg-slate-100 dark:bg-amber-500/10 text-slate-600 dark:text-[#D9C39E] border-slate-200 dark:border-[#00A63E]/30',
+        dot: 'bg-slate-400 dark:bg-[#00A63E]',
     }
 }
 import Image from "next/image"
@@ -349,8 +349,8 @@ export default function Dashboard() {
             sub: `${products.filter(p => p.status === 'PUBLISHED' || p.status === 'IN_STOCK').length} live in catalog`,
             icon: ShoppingBasketIcon,
             topBar: 'from-[#9A7D52] to-[#B49A70]',
-            cardBg: 'bg-white dark:bg-[#22211F]',
-            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
+            cardBg: 'bg-[var(--gc-white)]',
+            iconStyle: 'bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E]',
         },
         {
             title: 'Total Earnings',
@@ -358,8 +358,8 @@ export default function Dashboard() {
             sub: dashboardData.totalOrders > 0 ? `${formatPrice(avgOrderValue)} avg order` : 'Ready for first sale',
             icon: CircleDollarSignIcon,
             topBar: 'from-[#9A7D52] to-[#B49A70]',
-            cardBg: 'bg-white dark:bg-[#22211F]',
-            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
+            cardBg: 'bg-[var(--gc-white)]',
+            iconStyle: 'bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E]',
         },
         {
             title: 'Total Orders',
@@ -367,8 +367,8 @@ export default function Dashboard() {
             sub: `${pendingOrdersCount} awaiting fulfillment`,
             icon: TagsIcon,
             topBar: 'from-[#9A7D52] to-[#B49A70]',
-            cardBg: 'bg-white dark:bg-[#22211F]',
-            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
+            cardBg: 'bg-[var(--gc-white)]',
+            iconStyle: 'bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E]',
         },
         {
             title: 'Customer Ratings',
@@ -378,8 +378,8 @@ export default function Dashboard() {
                 : 'No verified reviews yet',
             icon: StarIcon,
             topBar: 'from-[#9A7D52] to-[#B49A70]',
-            cardBg: 'bg-white dark:bg-[#22211F]',
-            iconStyle: 'bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]',
+            cardBg: 'bg-[var(--gc-white)]',
+            iconStyle: 'bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E]',
         },
     ]
 
@@ -457,7 +457,7 @@ export default function Dashboard() {
                             subtitle: `Store revenue stands at ${formatPrice(dashboardData.totalEarnings)} across ${dashboardData.totalOrders} total orders.`,
                             ctaHref: '/store/orders',
                             ctaLabel: 'Review Orders',
-                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
+                            containerClass: 'bg-[var(--gc-white)] border-[var(--gc-border)] text-[var(--gc-ink)]',
                             chart: {
                                 type: 'bars',
                                 title: 'Order Pipeline',
@@ -495,7 +495,7 @@ export default function Dashboard() {
                                 : `All ${dashboardData.totalProducts} products in your catalog are stocked and active.`,
                             ctaHref: '/store/inventory',
                             ctaLabel: 'Check Inventory',
-                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
+                            containerClass: 'bg-[var(--gc-white)] border-[var(--gc-border)] text-[var(--gc-ink)]',
                             chart: stockPreviewItems.length > 0 ? {
                                 type: 'progress',
                                 title: lowStockProducts.length > 0 ? 'Lowest Stock SKUs' : 'Catalog Stock Levels',
@@ -530,7 +530,7 @@ export default function Dashboard() {
                                 : 'Monitor product demand, customer ratings, and order trends in Analytics.',
                             ctaHref: '/store/analytics',
                             ctaLabel: 'View Analytics',
-                            containerClass: 'bg-white dark:bg-[#22211F] border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9]',
+                            containerClass: 'bg-[var(--gc-white)] border-[var(--gc-border)] text-[var(--gc-ink)]',
                             chart: {
                                 type: 'bars',
                                 title: 'Customer Rating Spread',
@@ -620,12 +620,12 @@ export default function Dashboard() {
                 <StageFocusGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {dashboardCardsData.map((card, index) => (
                         <VelocityTiltCard key={index} maxTilt={5} className="motion-stage-item">
-                            <div className={`relative overflow-hidden flex items-center justify-between border border-[#E4DFD6] dark:border-[#393630] ${card.cardBg} p-5 rounded-2xl shadow-xs hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-all h-full`}>
+                            <div className={`relative overflow-hidden flex items-center justify-between border border-[var(--gc-border)] ${card.cardBg} p-5 rounded-2xl shadow-xs hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-all h-full`}>
                                 <div className={`absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r ${card.topBar}`} />
                                 <div className="flex flex-col gap-1 pt-0.5">
-                                    <p className="text-xs font-semibold text-[#66625B] dark:text-[#B8B4AB]">{card.title}</p>
-                                    <b className="text-2xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9] tracking-tight">{card.value}</b>
-                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB] font-medium">{card.sub}</span>
+                                    <p className="text-xs font-semibold text-[var(--gc-muted)]">{card.title}</p>
+                                    <b className="text-2xl font-extrabold text-[var(--gc-ink)] tracking-tight">{card.value}</b>
+                                    <span className="text-[11px] text-[var(--gc-muted)] font-medium">{card.sub}</span>
                                 </div>
                                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${card.iconStyle}`}>
                                     <card.icon size={21} />
@@ -637,32 +637,32 @@ export default function Dashboard() {
             </SkeletonHandoff>
 
             {/* Store Banner & Quick Actions */}
-            <div className="relative overflow-hidden bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-2xl p-6 sm:p-7 border border-[#393630] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+            <div className="relative overflow-hidden bg-[#1E2939] dark:bg-[var(--gc-white)] text-[var(--gc-ink)] rounded-2xl p-6 sm:p-7 border border-[var(--gc-border)] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
                 <div className="relative z-10 flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-xl bg-[#2C2A26] border border-[#393630] flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="w-14 h-14 rounded-xl bg-[var(--gc-surface)] border border-[var(--gc-border)] flex items-center justify-center overflow-hidden shrink-0">
                         {storeInfo?.logoUrl && !storeInfo.logoUrl.startsWith('blob:') ? (
                             <img src={storeInfo.logoUrl} alt={storeInfo.name} className="w-full h-full object-cover" />
                         ) : (
-                            <StoreIcon size={24} className="text-[#B49A70]" />
+                            <StoreIcon size={24} className="text-[#00A63E] dark:text-[#22C55E]" />
                         )}
                     </div>
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-bold text-[#F0EEE9]">{storeInfo?.name || 'Your Store'}</h3>
+                            <h3 className="text-lg font-bold text-white">{storeInfo?.name || 'Your Store'}</h3>
                             <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                                 storeInfo?.isPublished
-                                    ? 'bg-[#B49A70]/15 text-[#B49A70] border border-[#B49A70]/35'
-                                    : 'bg-[#2C2A26] text-[#B8B4AB] border border-[#393630]'
+                                    ? 'bg-[var(--gc-green-wash)] text-[#00A63E] dark:text-[#22C55E] border border-[#00A63E]/30'
+                                    : 'bg-[var(--gc-surface)] text-[var(--gc-muted)] border border-[var(--gc-border)]'
                             }`}>
                                 {storeInfo?.isPublished ? 'Live Storefront' : 'Hidden'}
                             </span>
                             {dashboardData.ratings.length > 0 && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#2C2A26] border border-[#393630] text-[#B49A70] text-[10px] font-bold">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#00A63E] dark:text-[#22C55E] text-[10px] font-bold">
                                     ★ {dashboardData.liveAvgRating.toFixed(1)} ({dashboardData.ratings.length} reviews)
                                 </span>
                             )}
                         </div>
-                        <p className="text-xs text-[#B8B4AB]">
+                        <p className="text-xs text-[var(--gc-muted)]">
                             @{storeInfo?.slug || 'store'} • {storeInfo?.address || 'Configure your store address in Settings'}
                         </p>
                     </div>
@@ -672,7 +672,7 @@ export default function Dashboard() {
                     {storeInfo?.slug && (
                         <Link
                             href={`/shop/${storeInfo.slug}`}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#B49A70] hover:bg-[#c4aa80] text-[#171716] text-xs font-bold transition-colors"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00A63E] hover:bg-[#008236] text-white text-xs font-bold transition-colors"
                         >
                             <ExternalLink size={13} /> View Storefront
                         </Link>
@@ -740,33 +740,33 @@ export default function Dashboard() {
                     )}
                 </div>
 
-                <div className="xl:col-span-4 bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] rounded-2xl p-6 space-y-3">
-                    <h2 className="text-base font-bold text-[#1C1B19] dark:text-[#F0EEE9] flex items-center gap-2">
-                        <Sparkles size={17} className="text-[#9A7D52] dark:text-[#B49A70]" /> Action Center
+                <div className="xl:col-span-4 bg-[var(--gc-white)] border border-[var(--gc-border)] rounded-2xl p-6 space-y-3">
+                    <h2 className="text-base font-bold text-[var(--gc-ink)] flex items-center gap-2">
+                        <Sparkles size={17} className="text-[#008236] dark:text-[#22C55E]" /> Action Center
                     </h2>
                     <div className="space-y-2.5 text-xs">
                         <Link
                             href="/store/orders"
-                            className="flex items-center justify-between p-3 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors"
+                            className="flex items-center justify-between p-3 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-colors"
                         >
                             <div>
-                                <p className="font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Orders Awaiting Action</p>
-                                <p className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Confirm or dispatch pending orders</p>
+                                <p className="font-semibold text-[var(--gc-ink)]">Orders Awaiting Action</p>
+                                <p className="text-[11px] text-[var(--gc-muted)]">Confirm or dispatch pending orders</p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] font-bold">
+                            <span className="px-2.5 py-1 rounded-full bg-[#008236] text-white font-bold">
                                 {pendingOrdersCount}
                             </span>
                         </Link>
 
                         <Link
                             href="/store/inventory"
-                            className="flex items-center justify-between p-3 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors"
+                            className="flex items-center justify-between p-3 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-colors"
                         >
                             <div>
-                                <p className="font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Low / Out-of-Stock Items</p>
-                                <p className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Restock products before they sell out</p>
+                                <p className="font-semibold text-[var(--gc-ink)]">Low / Out-of-Stock Items</p>
+                                <p className="text-[11px] text-[var(--gc-muted)]">Restock products before they sell out</p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full bg-[#9A7D52] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] font-bold">
+                            <span className="px-2.5 py-1 rounded-full bg-[#008236] text-white font-bold">
                                 {lowStockProducts.length}
                             </span>
                         </Link>
@@ -774,16 +774,16 @@ export default function Dashboard() {
                         <div className="grid grid-cols-2 gap-2 pt-1">
                             <Link
                                 href="/store/coupons"
-                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF8F4] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] font-semibold text-[#1C1B19] dark:text-[#F0EEE9] transition-colors"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--gc-paper)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 font-semibold text-[var(--gc-ink)] transition-colors"
                             >
-                                <TicketPercent size={14} className="text-[#9A7D52] dark:text-[#B49A70]" />
+                                <TicketPercent size={14} className="text-[#008236] dark:text-[#22C55E]" />
                                 <span>{analyticsState?.activeCoupons ?? 0} Coupons</span>
                             </Link>
                             <Link
                                 href="/store/warehouses"
-                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF8F4] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] font-semibold text-[#1C1B19] dark:text-[#F0EEE9] transition-colors"
+                                className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--gc-paper)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 font-semibold text-[var(--gc-ink)] transition-colors"
                             >
-                                <Warehouse size={14} className="text-[#9A7D52] dark:text-[#B49A70]" />
+                                <Warehouse size={14} className="text-[#008236] dark:text-[#22C55E]" />
                                 <span>Warehouses</span>
                             </Link>
                         </div>
@@ -950,8 +950,8 @@ export default function Dashboard() {
                                         : 'No reviews yet'}
                                 </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2A26] border border-slate-100 dark:border-[#393630]">
-                                <p className="text-[11px] text-slate-400 dark:text-[#B8B4AB]">KYC Status</p>
+                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[var(--gc-surface)] border border-slate-100 dark:border-[var(--gc-border)]">
+                                <p className="text-[11px] text-slate-400 dark:text-[var(--gc-muted)]">KYC Status</p>
                                 {(() => {
                                     const kycBadge = getKycStatusBadge(storeInfo?.kycStatus)
                                     return (
@@ -965,25 +965,25 @@ export default function Dashboard() {
                         </div>
 
                         {lowestRatedProduct && (
-                            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-[#2C2A26] border border-amber-200/80 dark:border-[#B49A70]/35 space-y-2">
+                            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-[var(--gc-surface)] border border-amber-200/80 dark:border-[#00A63E]/30 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-[#D9C39E]">
-                                        <Lightbulb size={13} className="text-amber-600 dark:text-[#B49A70]" /> Opportunity to Improve
+                                        <Lightbulb size={13} className="text-amber-600 dark:text-[#00A63E] dark:text-[#22C55E]" /> Opportunity to Improve
                                     </span>
-                                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#22211F] text-amber-700 dark:text-[#D9C39E] border border-amber-200 dark:border-[#393630] text-[10px] font-bold">
+                                    <span className="px-2 py-0.5 rounded-full bg-[var(--gc-white)] text-amber-700 dark:text-[#D9C39E] border border-amber-200 dark:border-[var(--gc-border)] text-[10px] font-bold">
                                         ★ {lowestRatedProduct._liveRating.toFixed(1)} ({lowestRatedProduct._reviewCount})
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
                                     <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-slate-800 dark:text-[#F0EEE9] truncate">{lowestRatedProduct.name}</p>
-                                        <p className="text-[11px] text-slate-500 dark:text-[#B8B4AB]">
+                                        <p className="text-xs font-semibold text-slate-800 dark:text-[var(--gc-ink)] truncate">{lowestRatedProduct.name}</p>
+                                        <p className="text-[11px] text-slate-500 dark:text-[var(--gc-muted)]">
                                             Review buyer feedback to see what can make this item shine.
                                         </p>
                                     </div>
                                     <Link
                                         href="/store/reviews"
-                                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#22211F] hover:bg-amber-100 dark:hover:bg-[#35322D] text-amber-800 dark:text-[#D9C39E] border border-amber-200 dark:border-[#393630] text-[11px] font-semibold shrink-0 transition"
+                                        className="px-2.5 py-1 rounded-lg bg-[var(--gc-white)] hover:bg-amber-100 dark:hover:bg-[#35322D] text-amber-800 dark:text-[#D9C39E] border border-amber-200 dark:border-[var(--gc-border)] text-[11px] font-semibold shrink-0 transition"
                                     >
                                         Feedback
                                     </Link>

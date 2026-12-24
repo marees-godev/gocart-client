@@ -701,21 +701,21 @@ export default function ProfilePage() {
 
 
     return (
-        <div className="min-h-screen bg-[#FAF8F4] dark:bg-[#171716] py-10 px-4 sm:px-6 lg:px-8">
+        <div className="min-h-screen bg-[var(--gc-paper)] py-10 px-4 sm:px-6 lg:px-8">
             <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
                 
                 {/* 1. Profile Hero Header Banner */}
                 {loadingProfile && !profileData.firstName && !profileData.email ? (
                     <DynamicLoader preset="profile" variant="profile" />
                 ) : (
-                    <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-6 sm:p-8">
+                    <div className="relative overflow-hidden rounded-2xl bg-[var(--gc-white)] border border-[var(--gc-border)] p-6 sm:p-8">
                         <div className="relative flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
                             
                             {/* Avatar & User Info */}
                             <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
                                 <div className="relative group">
-                                    <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-2 ring-[#9A7D52]/30 dark:ring-[#B49A70]/40 bg-[#F3F0EA] dark:bg-[#2C2A26] p-1">
-                                        <div className="w-full h-full rounded-full bg-white dark:bg-[#171716] overflow-hidden flex items-center justify-center text-[#66625B] dark:text-[#B8B4AB] text-3xl font-bold relative">
+                                    <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full ring-2 ring-[#9A7D52]/30 dark:ring-[#B49A70]/40 bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] p-1">
+                                        <div className="w-full h-full rounded-full bg-white dark:bg-[var(--gc-paper)] overflow-hidden flex items-center justify-center text-[var(--gc-muted)] text-3xl font-bold relative">
                                             {profileData.avatar ? (
                                                 <Image
                                                     src={profileData.avatar}
@@ -744,7 +744,7 @@ export default function ProfilePage() {
                                     {/* Upload photo overlay / buttons */}
                                     <div className="absolute bottom-1 right-1 flex items-center gap-1.5">
                                         <label
-                                            className={`p-2 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] rounded-full cursor-pointer shadow-md transition-transform hover:scale-105 ${uploadingAvatar ? 'opacity-70 pointer-events-none' : ''}`}
+                                            className={`p-2 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white rounded-full cursor-pointer shadow-md transition-transform hover:scale-105 ${uploadingAvatar ? 'opacity-70 pointer-events-none' : ''}`}
                                             title="Change profile picture"
                                         >
                                             {uploadingAvatar ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
@@ -771,7 +771,7 @@ export default function ProfilePage() {
 
                                 <div className="space-y-1.5">
                                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                                        <h1 className="text-2xl sm:text-3xl font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">
+                                        <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--gc-ink)]">
                                             {profileData.firstName || profileData.lastName
                                                 ? `${profileData.firstName} ${profileData.lastName}`.trim()
                                                 : reduxUser?.name || 'Customer Profile'}
@@ -780,11 +780,11 @@ export default function ProfilePage() {
                                             <CheckCircle size={13} className="shrink-0" /> Verified Buyer
                                         </span>
                                     </div>
-                                    <p className="text-sm text-[#66625B] dark:text-[#B8B4AB] flex items-center justify-center sm:justify-start gap-1.5">
-                                        <Mail size={15} className="text-[#9A7D52] dark:text-[#B49A70]" />
+                                    <p className="text-sm text-[var(--gc-muted)] flex items-center justify-center sm:justify-start gap-1.5">
+                                        <Mail size={15} className="text-[#008236] dark:text-[#22C55E]" />
                                         {profileData.email || 'No email registered'}
                                     </p>
-                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                                    <p className="text-xs text-[var(--gc-muted)]">
                                         {profileData.memberSince ? `Member since ${profileData.memberSince}` : 'GoCart Customer'}
                                     </p>
                                 </div>
@@ -794,35 +794,35 @@ export default function ProfilePage() {
                             <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full md:w-auto">
                                 <Link
                                     href="/orders"
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-colors group"
                                 >
-                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                    <div className="p-2 rounded-lg bg-[var(--gc-white)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E] mb-1.5">
                                         <Package size={17} />
                                     </div>
-                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Orders</span>
-                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">View History</span>
+                                    <span className="text-base font-semibold text-[var(--gc-ink)]">Orders</span>
+                                    <span className="text-[11px] text-[var(--gc-muted)]">View History</span>
                                 </Link>
 
                                 <button
                                     onClick={() => setActiveTab('addresses')}
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group cursor-pointer"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-colors group cursor-pointer"
                                 >
-                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                    <div className="p-2 rounded-lg bg-[var(--gc-white)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E] mb-1.5">
                                         <MapPin size={17} />
                                     </div>
-                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">{addresses.length}</span>
-                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">Addresses</span>
+                                    <span className="text-base font-semibold text-[var(--gc-ink)]">{addresses.length}</span>
+                                    <span className="text-[11px] text-[var(--gc-muted)]">Addresses</span>
                                 </button>
 
                                 <Link
                                     href="/cart"
-                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition-colors group"
+                                    className="flex flex-col items-center justify-center p-3 sm:p-4 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition-colors group"
                                 >
-                                    <div className="p-2 rounded-lg bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70] mb-1.5">
+                                    <div className="p-2 rounded-lg bg-[var(--gc-white)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E] mb-1.5">
                                         <ShoppingBag size={17} />
                                     </div>
-                                    <span className="text-base font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">{cartTotal}</span>
-                                    <span className="text-[11px] text-[#66625B] dark:text-[#B8B4AB]">In Bag</span>
+                                    <span className="text-base font-semibold text-[var(--gc-ink)]">{cartTotal}</span>
+                                    <span className="text-[11px] text-[var(--gc-muted)]">In Bag</span>
                                 </Link>
                             </div>
                         </div>
@@ -834,14 +834,14 @@ export default function ProfilePage() {
                     
                     {/* Navigation Sidebar */}
                     <div className="lg:col-span-1 space-y-2">
-                        <div className="bg-white dark:bg-[#22211F] rounded-2xl border border-[#E4DFD6] dark:border-[#393630] p-2.5 flex flex-row lg:flex-col gap-1 overflow-x-auto">
+                        <div className="bg-[var(--gc-white)] rounded-2xl border border-[var(--gc-border)] p-2.5 flex flex-row lg:flex-col gap-1 overflow-x-auto">
                             
                             <button
                                 onClick={() => setActiveTab('profile')}
                                 className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'profile'
-                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
-                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
+                                        ? 'bg-[#008236] text-white'
+                                        : 'text-[var(--gc-muted)] hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-surface)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)]'
                                 }`}
                             >
                                 <User size={17} />
@@ -852,8 +852,8 @@ export default function ProfilePage() {
                                 onClick={() => setActiveTab('addresses')}
                                 className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'addresses'
-                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
-                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
+                                        ? 'bg-[#008236] text-white'
+                                        : 'text-[var(--gc-muted)] hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-surface)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)]'
                                 }`}
                             >
                                 <MapPin size={17} />
@@ -864,8 +864,8 @@ export default function ProfilePage() {
                                 onClick={() => setActiveTab('security')}
                                 className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'security'
-                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
-                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
+                                        ? 'bg-[#008236] text-white'
+                                        : 'text-[var(--gc-muted)] hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-surface)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)]'
                                 }`}
                             >
                                 <Shield size={17} />
@@ -876,8 +876,8 @@ export default function ProfilePage() {
                                 onClick={() => setActiveTab('preferences')}
                                 className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shrink-0 cursor-pointer ${
                                     activeTab === 'preferences'
-                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716]'
-                                        : 'text-[#66625B] dark:text-[#B8B4AB] hover:bg-[#F3F0EA] dark:hover:bg-[#2C2A26] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9]'
+                                        ? 'bg-[#008236] text-white'
+                                        : 'text-[var(--gc-muted)] hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-surface)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)]'
                                 }`}
                             >
                                 <Bell size={17} />
@@ -892,16 +892,16 @@ export default function ProfilePage() {
                                 const isApproved = storeApproval === 'APPROVED'
                                 const isPending = storeApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
+                                    <div className="hidden lg:block bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] p-5 rounded-2xl space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base leading-snug text-[#1C1B19] dark:text-[#F0EEE9]">
+                                            <h3 className="font-semibold text-base leading-snug text-[var(--gc-ink)]">
                                                 {isApproved ? 'Your Store is Live' : isPending ? 'Store Under Review' : 'Complete Your Store'}
                                             </h3>
-                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shrink-0">
+                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#008236] text-white shrink-0">
                                                 {storeApproval || 'DRAFT'}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
+                                        <p className="text-xs text-[var(--gc-muted)] leading-relaxed">
                                             {isApproved
                                                 ? `${userStore.name} is active. Manage products, fulfill orders, and view analytics.`
                                                 : isPending
@@ -910,7 +910,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/store"
-                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
+                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-semibold text-xs rounded-xl transition-colors"
                                         >
                                             {isApproved ? 'Open Seller Portal' : isPending ? 'View Store Status' : 'Continue Store Setup'}
                                         </Link>
@@ -918,9 +918,9 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
-                                    <h3 className="font-semibold text-base text-[#1C1B19] dark:text-[#F0EEE9]">Become a Seller</h3>
-                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
+                                <div className="hidden lg:block bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] p-5 rounded-2xl space-y-3">
+                                    <h3 className="font-semibold text-base text-[var(--gc-ink)]">Become a Seller</h3>
+                                    <p className="text-xs text-[var(--gc-muted)] leading-relaxed">
                                         Open your own storefront on GoCart and start selling your products today.
                                     </p>
                                     <Link
@@ -941,18 +941,18 @@ export default function ProfilePage() {
                                 const isApproved = delApproval === 'APPROVED'
                                 const isPending = delApproval === 'PENDING'
                                 return (
-                                    <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
+                                    <div className="hidden lg:block bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] p-5 rounded-2xl space-y-3">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className="font-semibold text-base leading-snug text-[#1C1B19] dark:text-[#F0EEE9]">
+                                            <h3 className="font-semibold text-base leading-snug text-[var(--gc-ink)]">
                                                 {isApproved ? 'Delivery Partner Hub' : isPending ? 'Carrier Under Review' : 'Delivery Portal'}
                                             </h3>
                                             {delApproval && (
-                                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shrink-0">
+                                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-[#008236] text-white shrink-0">
                                                     {delApproval}
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
+                                        <p className="text-xs text-[var(--gc-muted)] leading-relaxed">
                                             {isApproved
                                                 ? `${deliveryPartner?.companyName || 'Your carrier account'} is verified. Manage dispatches, warehouses, and return pickups.`
                                                 : isPending
@@ -961,7 +961,7 @@ export default function ProfilePage() {
                                         </p>
                                         <Link
                                             href="/delivery"
-                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
+                                            className="inline-block w-full text-center py-2.5 px-4 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-semibold text-xs rounded-xl transition-colors"
                                         >
                                             Open Delivery Portal
                                         </Link>
@@ -969,14 +969,14 @@ export default function ProfilePage() {
                                 )
                             }
                             return (
-                                <div className="hidden lg:block bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] p-5 rounded-2xl space-y-3">
-                                    <h3 className="font-semibold text-base text-[#1C1B19] dark:text-[#F0EEE9]">Become a Delivery Partner</h3>
-                                    <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] leading-relaxed">
+                                <div className="hidden lg:block bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] p-5 rounded-2xl space-y-3">
+                                    <h3 className="font-semibold text-base text-[var(--gc-ink)]">Become a Delivery Partner</h3>
+                                    <p className="text-xs text-[var(--gc-muted)] leading-relaxed">
                                         Join GoCart Logistics to handle dispatches, manage pickup hubs, and earn per delivery.
                                     </p>
                                     <Link
                                         href="/delivery/login"
-                                        className="inline-block w-full text-center py-2.5 px-4 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs rounded-xl transition-colors"
+                                        className="inline-block w-full text-center py-2.5 px-4 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-semibold text-xs rounded-xl transition-colors"
                                     >
                                         Join as Delivery Partner
                                     </Link>
@@ -1159,7 +1159,7 @@ export default function ProfilePage() {
                                             <button
                                                 type="submit"
                                                 disabled={savingProfile}
-                                                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] text-sm font-medium transition cursor-pointer disabled:opacity-60"
+                                                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white text-sm font-medium transition cursor-pointer disabled:opacity-60"
                                             >
                                                 {savingProfile ? (
                                                     <>
@@ -1259,8 +1259,8 @@ export default function ProfilePage() {
                                                     key={addr.id}
                                                     className={`relative rounded-2xl p-5 border transition-all ${
                                                         addr.isDefault
-                                                            ? 'border-[#9A7D52] dark:border-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26]'
-                                                            : 'border-[#E4DFD6] dark:border-[#393630] hover:border-[#9A7D52]/60 dark:hover:border-[#B49A70]/60 bg-white dark:bg-[#22211F]'
+                                                            ? 'border-[#00A63E] bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)]'
+                                                            : 'border-[var(--gc-border)] hover:border-[#00A63E]/60 dark:hover:border-[#00A63E]/30 bg-[var(--gc-white)]'
                                                     }`}
                                                 >
                                                     <div className="flex items-start justify-between mb-3">
@@ -1432,7 +1432,7 @@ export default function ProfilePage() {
                                     <button
                                         type="submit"
                                         disabled={savingPassword}
-                                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] disabled:opacity-60 text-[#FAF8F4] dark:text-[#171716] text-sm font-medium transition cursor-pointer"
+                                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] disabled:opacity-60 text-white text-sm font-medium transition cursor-pointer"
                                     >
                                         {savingPassword ? (
                                             <>
@@ -1465,7 +1465,7 @@ export default function ProfilePage() {
                                             }))
                                         }
                                         className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
-                                            securityData.twoFactorAuth ? 'bg-[#9A7D52] dark:bg-[#B49A70]' : 'bg-[#E4DFD6] dark:bg-[#393630]'
+                                            securityData.twoFactorAuth ? 'bg-[#008236]' : 'bg-[#E4DFD6] dark:bg-[#393630]'
                                         }`}
                                     >
                                         <div
@@ -1511,7 +1511,7 @@ export default function ProfilePage() {
                                                     toast.error(err.message || 'Deactivation failed', { id: toastId })
                                                 }
                                             }}
-                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-amber-800 dark:text-[#D48C46] bg-amber-50 dark:bg-[#2C2A26] hover:bg-amber-100 dark:hover:bg-[#393630] border border-amber-200 dark:border-[#393630] cursor-pointer transition-colors"
+                                            className="px-4 py-2 rounded-xl text-xs font-semibold text-amber-800 dark:text-[#D48C46] bg-amber-50 dark:bg-[var(--gc-surface)] hover:bg-amber-100 dark:hover:bg-[#393630] border border-amber-200 dark:border-[var(--gc-border)] cursor-pointer transition-colors"
                                         >
                                             Deactivate Account
                                         </button>

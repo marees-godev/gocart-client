@@ -1,363 +1,174 @@
 'use client'
 
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useSelector } from 'react-redux'
-import { ArrowRight, Flame, Clock, Zap, Truck, Star, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, Tag } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
-import { getCachedStock, requestBatchStock } from '@/lib/stockCache'
-
-function getTimeUntilMidnight() {
-    const now = new Date()
-    const midnight = new Date(now)
-    midnight.setHours(24, 0, 0, 0)
-    const diffSec = Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000))
-    return {
-        hours: Math.floor(diffSec / 3600),
-        minutes: Math.floor((diffSec % 3600) / 60),
-        seconds: diffSec % 60,
-    }
-}
 
 export default function PromoBanner() {
     const { formatPrice } = useCurrency()
     const products = useSelector((state) => state.product?.list || [])
-    const [timeLeft, setTimeLeft] = useState({ hours: 8, minutes: 42, seconds: 15 })
-    const [pageIndex, setPageIndex] = useState(0)
-    const [isPaused, setIsPaused] = useState(false)
-    const [dragOffset, setDragOffset] = useState(0)
-    const [isDragging, setIsDragging] = useState(false)
-    const dragRef = React.useRef({ active: false, startX: 0, startTime: 0 })
-    const [liveStockMap, setLiveStockMap] = useState({})
 
-    // Build dynamic list of top discounted & trending products from catalog
-    const { maxDiscount, flashDeals, topCategories } = useMemo(() => {
+    // Strictly genuine price drops from real catalog MRP vs price (no fabricated countdown)
+    const { maxDiscount, priceDrops } = useMemo(() => {
         if (!Array.isArray(products) || products.length === 0) {
-            return { maxDiscount: null, flashDeals: [], topCategories: [] }
+            return { maxDiscount: null, priceDrops: [] }
         }
 
-        const enriched = products
+        const discounted = products
             .filter((p) => {
                 if (!p) return false
                 const st = String(p.status || '').toUpperCase()
-                return st !== 'DRAFT' && st !== 'SUSPENDED' && st !== 'DISCONTINUED'
+                return st !== 'DRAFT' && st !== 'SUSPENDED' && st !== 'DISCONTINUED' && p.inStock !== false && st !== 'OUT_OF_STOCK'
             })
             .map((p) => {
                 const pPrice = typeof p.price === 'number' ? p.price : parseFloat(p.price) || 0
                 const pMrp = typeof p.mrp === 'number' ? p.mrp : parseFloat(p.mrp) || 0
                 const discount = pMrp > pPrice && pMrp > 0 ? Math.round(((pMrp - pPrice) / pMrp) * 100) : 0
-                const ratingVal = typeof p.avgRating === 'number' && p.avgRating > 0
-                    ? p.avgRating
-                    : (Array.isArray(p.rating) && p.rating.length > 0
-                        ? p.rating.reduce((acc, r) => acc + (Number(r.rating) || 0), 0) / p.rating.length
-                        : 0)
-                const cached = liveStockMap[String(p.id)] || getCachedStock(p.id, null)
-                const activeVars = Array.isArray(p.variants)
-                    ? p.variants.filter((v) => v && !v.deletedAt && String(v.status || '').toUpperCase() !== 'DELETED')
-                    : []
-                const availQty = cached && typeof cached.availableQuantity === 'number'
-                    ? cached.availableQuantity
-                    : activeVars.length > 0
-                        ? activeVars.reduce((s, v) => s + (Number(v.stock) || 0), 0)
-                        : (typeof p.stock === 'number' ? p.stock : null)
-                const statusUpper = String(p.status || '').toUpperCase()
-                const isOutOfStock =
-                    p.inStock === false ||
-                    statusUpper === 'OUT_OF_STOCK' ||
-                    (typeof availQty === 'number' && availQty <= 0)
                 return {
                     ...p,
                     pPrice,
                     pMrp,
                     discount,
-                    availQty,
-                    isOutOfStock,
-                    ratingVal: ratingVal ? Number(ratingVal.toFixed(1)) : null,
                     thumb: p.images?.[0] || p.imageUrl || assets.hero_product_img1,
                 }
             })
-            .filter((p) => p.pPrice > 0)
-
-        // Sort in-stock first, then highest discount, then highest rating
-        const sorted = [...enriched].sort((a, b) => {
-            if (a.isOutOfStock !== b.isOutOfStock) return a.isOutOfStock ? 1 : -1
-            if (b.discount !== a.discount) return b.discount - a.discount
-            return (b.ratingVal || 0) - (a.ratingVal || 0)
-        })
-
-        const deals = sorted.slice(0, 9)
-        const bestDisc = deals.length > 0 && deals[0].discount > 0 ? deals[0].discount : null
-
-        const cats = []
-        deals.forEach((d) => {
-            const catName = typeof d.category === 'string' ? d.category : d.category?.name
-            if (catName && !cats.includes(catName)) cats.push(catName)
-        })
+            .filter((p) => p.pPrice > 0 && p.discount > 0)
+            .sort((a, b) => b.discount - a.discount)
 
         return {
-            maxDiscount: bestDisc,
-            flashDeals: deals,
-            topCategories: cats.slice(0, 3),
+            maxDiscount: discounted.length > 0 ? discounted[0].discount : null,
+            priceDrops: discounted.slice(0, 4),
         }
-    }, [products, liveStockMap])
+    }, [products])
 
-    // Fetch authoritative live stock for top flash deal candidates so out-of-stock alerts stay accurate
-    useEffect(() => {
-        if (!Array.isArray(flashDeals) || flashDeals.length === 0) return
-        let cancelled = false
-        Promise.all(
-            flashDeals.map(async (item) => {
-                const st = await requestBatchStock(item.id).catch(() => null)
-                return st ? [String(item.id), st] : null
-            })
-        ).then((entries) => {
-            if (cancelled) return
-            const next = {}
-            entries.forEach((e) => {
-                if (e) next[e[0]] = e[1]
-            })
-            if (Object.keys(next).length > 0) {
-                setLiveStockMap((prev) => ({ ...prev, ...next }))
-            }
-        })
-        return () => { cancelled = true }
-    }, [products.length])
+    if (priceDrops.length === 0) return null
 
-    const pageSize = 3
-    const totalPages = Math.max(1, Math.ceil(flashDeals.length / pageSize))
-    const safePage = pageIndex % totalPages
-
-    const visibleDeals = useMemo(() => {
-        if (flashDeals.length === 0) return []
-        const start = safePage * pageSize
-        const slice = flashDeals.slice(start, start + pageSize)
-        if (slice.length < pageSize && flashDeals.length >= pageSize) {
-            return [...slice, ...flashDeals.slice(0, pageSize - slice.length)]
-        }
-        return slice
-    }, [flashDeals, safePage])
-
-    // Real daily countdown to midnight
-    useEffect(() => {
-        setTimeLeft(getTimeUntilMidnight())
-        const timer = setInterval(() => {
-            setTimeLeft(getTimeUntilMidnight())
-        }, 1000)
-        return () => clearInterval(timer)
-    }, [])
-
-    // Auto-rotate through flash deal batches when multiple pages exist
-    useEffect(() => {
-        if (totalPages <= 1 || isPaused) return
-        const rot = setInterval(() => {
-            setPageIndex((prev) => (prev + 1) % totalPages)
-        }, 5000)
-        return () => clearInterval(rot)
-    }, [totalPages, isPaused])
-
-    const pad = (n) => String(n).padStart(2, '0')
-
-    const handlePointerDown = (e) => {
-        if (totalPages <= 1) return
-        if (e.button !== undefined && e.button !== 0) return
-        if (e.target.closest('a, button')) return
-        dragRef.current = { active: true, startX: e.clientX, startTime: performance.now() }
-        setIsDragging(true)
-        setDragOffset(0)
-    }
-
-    const handlePointerMove = (e) => {
-        if (!dragRef.current.active) return
-        const dx = e.clientX - dragRef.current.startX
-        setDragOffset(Math.max(-180, Math.min(180, dx)))
-    }
-
-    const handlePointerEnd = () => {
-        if (!dragRef.current.active) return
-        const elapsed = Math.max(1, performance.now() - dragRef.current.startTime)
-        const velocity = Math.abs(dragOffset) / elapsed
-        const threshold = velocity > 0.35 ? 24 : 50
-        if (dragOffset < -threshold) {
-            setPageIndex((prev) => (prev + 1) % totalPages)
-        } else if (dragOffset > threshold) {
-            setPageIndex((prev) => (prev - 1 + totalPages) % totalPages)
-        }
-        dragRef.current.active = false
-        setIsDragging(false)
-        setDragOffset(0)
-    }
+    const [leadDeal, ...otherDeals] = priceDrops
 
     return (
-        <div
-            className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none"
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => {
-                setIsPaused(false)
-                handlePointerEnd()
-            }}
-        >
-            <div className="relative bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-3xl p-6 sm:p-8 overflow-hidden shadow-xl border border-[#393630]">
-                {/* Warm Champagne Ambient Glows */}
-                <div className="absolute -top-24 -left-24 w-96 h-96 bg-[#B49A70]/15 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-28 right-1/4 w-[460px] h-[460px] bg-[#B49A70]/10 rounded-full blur-3xl pointer-events-none" />
-
-                <div className="relative z-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6 lg:gap-8">
-                    {/* Left: Energetic Deal Copy + Inline Countdown + CTA */}
-                    <div className="lg:w-[340px] shrink-0 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2C2A26] backdrop-blur-md border border-[#393630] text-[#F0EEE9] text-[11px] font-bold tracking-widest uppercase">
-                            <Flame size={12} className="text-[#B49A70] fill-[#B49A70]" />
-                            Flash Deals
-                        </div>
-
-                        <h2 className="text-3xl sm:text-4xl font-black tracking-tight leading-[1.06] text-[#F0EEE9]">
-                            Price Drops. <br />
-                            <span className="text-[#B49A70]">
-                                {maxDiscount ? `Up to ${maxDiscount}% Off.` : 'Ending Tonight.'}
+        <section className="gc-container select-none">
+            <div className="rounded-3xl bg-[var(--gc-white)] border border-[var(--gc-border)] shadow-[var(--gc-shadow-xs)] p-5 sm:p-8">
+                {/* Editorial Header */}
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[var(--gc-border)]">
+                    <div className="space-y-2">
+                        <div className="inline-flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#F59E0B] text-[#1E2939] text-[11px] font-bold uppercase tracking-wider">
+                                <Tag size={11} />
+                                Genuine Markdowns
                             </span>
+                            <span className="text-xs text-[var(--gc-muted)]">Verified against merchant MRP</span>
+                        </div>
+                        <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[var(--gc-ink)] tracking-tight">
+                            {maxDiscount ? `Price drops up to ${maxDiscount}% off.` : 'Current price drops.'}
                         </h2>
-
-                        {/* Sleek Countdown Pill */}
-                        <div className="inline-flex items-center gap-2.5 bg-[#171716]/70 border border-[#393630] backdrop-blur-md rounded-xl px-3.5 py-2 text-xs">
-                            <Clock size={14} className="text-[#B49A70] animate-pulse shrink-0" />
-                            <span className="text-[#B8B4AB] font-medium">Ends in</span>
-                            <span className="font-mono font-bold text-[#F0EEE9] tabular-nums tracking-wider">
-                                {pad(timeLeft.hours)}h : {pad(timeLeft.minutes)}m : {pad(timeLeft.seconds)}s
-                            </span>
-                        </div>
-
-                        <div>
-                            <Link
-                                href="/shop"
-                                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#B49A70] hover:bg-[#c4aa80] active:scale-95 transition-all text-[#171716] font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-black/30"
-                            >
-                                Shop All Deals <ArrowRight size={15} />
-                            </Link>
-                        </div>
                     </div>
 
-                    {/* Right: Spacious 3-Card Flash Picks (Mouse Drag-to-Swipe enabled) */}
-                    <div
-                        className={`flex-1 min-w-0 ${totalPages > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
-                        onPointerDown={handlePointerDown}
-                        onPointerMove={handlePointerMove}
-                        onPointerUp={handlePointerEnd}
-                        onPointerCancel={handlePointerEnd}
+                    <Link
+                        href="/shop?discount=10&sort=discount_desc"
+                        className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#008236] dark:text-[#22C55E] hover:underline shrink-0"
                     >
-                        <div className="flex items-center justify-between mb-3">
-                            <span className="text-[11px] uppercase tracking-wider font-bold text-[#B49A70]">
-                                Featured Flash Picks
-                            </span>
-                            {totalPages > 1 && (
-                                <div className="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => setPageIndex((prev) => (prev - 1 + totalPages) % totalPages)}
-                                        aria-label="Previous deals"
-                                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
-                                    >
-                                        <ChevronLeft size={14} />
-                                    </button>
-                                    <div className="flex items-center gap-1 px-1">
-                                        {Array.from({ length: totalPages }).map((_, idx) => (
-                                            <button
-                                                key={idx}
-                                                type="button"
-                                                onClick={() => setPageIndex(idx)}
-                                                aria-label={`Deal batch ${idx + 1}`}
-                                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                                    idx === safePage ? 'w-5 bg-[#B49A70]' : 'w-1.5 bg-[#393630] hover:bg-[#66625B]'
-                                                }`}
-                                            />
-                                        ))}
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setPageIndex((prev) => (prev + 1) % totalPages)}
-                                        aria-label="Next deals"
-                                        className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 transition cursor-pointer"
-                                    >
-                                        <ChevronRight size={14} />
-                                    </button>
-                                </div>
-                            )}
-                        </div>
+                        <span>Shop All Deals</span>
+                        <ArrowRight size={15} />
+                    </Link>
+                </div>
 
-                        {visibleDeals.length > 0 ? (
-                            <div
-                                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5"
-                                style={{
-                                    transform: dragOffset ? `translate3d(${dragOffset * 0.35}px, 0, 0)` : undefined,
-                                    transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                                }}
-                            >
-                                {visibleDeals.map((item) => (
-                                    <Link
-                                        key={item.id}
-                                        href={`/product/${item.id}`}
-                                        className="group relative flex flex-col justify-between bg-[#2C2A26] hover:bg-[#33312D] border border-[#393630] hover:border-[#B49A70] rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 shadow-sm hover:shadow-lg cursor-pointer"
-                                    >
-                                        <div className="relative h-28 sm:h-32 w-full rounded-xl bg-[#FAF8F4] p-2.5 flex items-center justify-center overflow-hidden">
-                                            {item.discount > 0 && (
-                                                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-[#1C1B19] text-[#B49A70] text-[10px] font-extrabold z-10">
-                                                    -{item.discount}%
-                                                </span>
-                                            )}
-                                            {item.isOutOfStock ? (
-                                                <span className="absolute inset-x-2 bottom-2 text-center px-2 py-0.5 rounded-md bg-rose-600/95 text-white text-[10px] font-extrabold uppercase tracking-wider z-10">
-                                                    Out of Stock
-                                                </span>
-                                            ) : typeof item.availQty === 'number' && item.availQty > 0 && item.availQty <= 5 && (
-                                                <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[9px] font-extrabold z-10">
-                                                    Only {item.availQty} left
-                                                </span>
-                                            )}
-                                            <Image
-                                                src={item.thumb}
-                                                alt={item.name || 'Flash Deal Product'}
-                                                width={130}
-                                                height={130}
-                                                unoptimized
-                                                className={`w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300 ${item.isOutOfStock ? 'opacity-45 grayscale' : ''}`}
-                                            />
-                                        </div>
-
-                                        <div className="mt-3 space-y-1">
-                                            <p className="text-xs font-bold text-[#F0EEE9] line-clamp-1 group-hover:text-[#B49A70] transition-colors">
-                                                {item.name}
-                                            </p>
-                                            <div className="flex items-baseline gap-2">
-                                                <span className="text-sm font-extrabold text-[#B49A70]">
-                                                    {formatPrice(item.pPrice)}
-                                                </span>
-                                                {item.pMrp > item.pPrice && (
-                                                    <span className="text-[11px] text-[#B8B4AB] line-through">
-                                                        {formatPrice(item.pMrp)}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </Link>
-                                ))}
+                {/* Asymmetric Featured Deal + 3 Compact Deal Rows */}
+                <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    {/* Lead Deal Showcase (5 cols) */}
+                    {leadDeal && (
+                        <Link
+                            href={`/product/${leadDeal.id}`}
+                            className="lg:col-span-5 group rounded-2xl bg-[var(--gc-paper)] border border-[var(--gc-border)] hover:border-[#00A63E]/60 p-5 flex flex-col justify-between gap-4 transition-all"
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="px-2.5 py-0.5 rounded-md bg-[#F59E0B] text-[#1E2939] text-xs font-bold tabular-nums">
+                                    {leadDeal.discount}% OFF
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#008236] dark:text-[#22C55E]">
+                                    <span className="size-1.5 rounded-full bg-[#00A63E]" />
+                                    Top Markdown
+                                </span>
                             </div>
-                        ) : (
-                            <Link
-                                href="/shop"
-                                className="flex items-center justify-center h-36 rounded-2xl bg-white/10 border border-white/15 p-4"
-                            >
+
+                            <div className="relative h-44 w-full flex items-center justify-center bg-[var(--gc-white)] rounded-xl border border-[var(--gc-border)] p-4 overflow-hidden">
                                 <Image
-                                    src={assets.hero_product_img1}
-                                    alt="Featured Deal"
-                                    width={130}
-                                    height={130}
-                                    className="object-contain"
+                                    src={leadDeal.thumb}
+                                    alt={leadDeal.name}
+                                    width={220}
+                                    height={180}
+                                    unoptimized
+                                    className="max-h-full w-auto object-contain group-hover:scale-105 transition-transform duration-300"
                                 />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <h3 className="font-heading font-semibold text-base text-[var(--gc-ink)] line-clamp-1 group-hover:text-[#008236] transition-colors">
+                                    {leadDeal.name}
+                                </h3>
+                                <div className="flex items-baseline gap-2.5 tabular-nums">
+                                    <span className="font-heading font-bold text-xl text-[var(--gc-ink)]">
+                                        {formatPrice(leadDeal.pPrice)}
+                                    </span>
+                                    <span className="text-sm text-[var(--gc-muted)] line-through">
+                                        {formatPrice(leadDeal.pMrp)}
+                                    </span>
+                                    <span className="text-xs font-semibold text-[#008236] dark:text-[#22C55E]">
+                                        Save {formatPrice(leadDeal.pMrp - leadDeal.pPrice)}
+                                    </span>
+                                </div>
+                            </div>
+                        </Link>
+                    )}
+
+                    {/* Secondary Deals Stack (7 cols) */}
+                    <div className="lg:col-span-7 flex flex-col justify-between gap-3.5">
+                        {otherDeals.map((item) => (
+                            <Link
+                                key={item.id}
+                                href={`/product/${item.id}`}
+                                className="group flex items-center gap-4 p-3.5 sm:p-4 rounded-2xl bg-[var(--gc-paper)] border border-[var(--gc-border)] hover:border-[#00A63E]/60 hover:bg-[var(--gc-white)] transition-all flex-1"
+                            >
+                                <div className="size-18 sm:size-20 rounded-xl bg-[var(--gc-white)] border border-[var(--gc-border)] p-2 shrink-0 flex items-center justify-center overflow-hidden">
+                                    <Image
+                                        src={item.thumb}
+                                        alt={item.name}
+                                        width={80}
+                                        height={80}
+                                        unoptimized
+                                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
+                                    />
+                                </div>
+                                <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <span className="px-2 py-0.5 rounded-md bg-[#F59E0B] text-[#1E2939] text-[10px] font-bold tabular-nums">
+                                            {item.discount}% OFF
+                                        </span>
+                                        <span className="text-[11px] text-[var(--gc-muted)] truncate">
+                                            Save {formatPrice(item.pMrp - item.pPrice)}
+                                        </span>
+                                    </div>
+                                    <p className="font-heading font-semibold text-sm text-[var(--gc-ink)] truncate group-hover:text-[#008236] transition-colors">
+                                        {item.name}
+                                    </p>
+                                    <div className="flex items-baseline gap-2 tabular-nums">
+                                        <span className="font-heading font-bold text-base text-[var(--gc-ink)]">
+                                            {formatPrice(item.pPrice)}
+                                        </span>
+                                        <span className="text-xs text-[var(--gc-muted)] line-through">
+                                            {formatPrice(item.pMrp)}
+                                        </span>
+                                    </div>
+                                </div>
+                                <ArrowRight size={16} className="text-[var(--gc-muted)] group-hover:text-[#00A63E] group-hover:translate-x-0.5 transition-all shrink-0" />
                             </Link>
-                        )}
+                        ))}
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
     )
 }

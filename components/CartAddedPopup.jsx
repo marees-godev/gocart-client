@@ -70,21 +70,18 @@ export default function CartAddedPopup() {
                 setPaused(false)
                 scheduleDismiss()
             }}
-            className={`fixed bottom-5 right-5 z-[9999] w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-[0_24px_60px_-12px_rgba(16,185,129,0.35)] ring-2 ring-emerald-500/20 border border-emerald-300/80 overflow-hidden motion-cart-popup-in ${pulsing ? 'motion-pulse-confirm' : ''}`}
+            className={`fixed bottom-5 right-5 z-[9999] w-96 max-w-[calc(100vw-2rem)] bg-[var(--gc-white)] rounded-2xl shadow-[var(--gc-shadow-lg)] ring-1 ring-[#00A63E]/25 border border-[var(--gc-border)] overflow-hidden motion-cart-popup-in ${pulsing ? 'motion-pulse-confirm' : ''}`}
             role="status"
             aria-live="polite"
         >
-            <div className="px-4 py-3 bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white flex items-center justify-between">
-                <span className="flex items-center gap-2 text-xs font-bold tracking-wide">
-                    <span className="relative flex size-2.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                        <span className="relative inline-flex rounded-full size-2.5 bg-white" />
-                    </span>
+            <div className="px-4 py-3 bg-[#1E2939] text-white flex items-center justify-between">
+                <span className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+                    <span className="size-2.5 rounded-full bg-[#00A63E]" aria-hidden="true" />
                     <CrossfadeIcon iconKey={`hdr-${eventSeq}`}>
-                        <CheckCircle2 size={15} className="text-emerald-100" />
+                        <CheckCircle2 size={15} className="text-[#22C55E]" />
                     </CrossfadeIcon>
                     <span>Added to Cart</span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold">
+                    <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tabular-nums">
                         {cartTotal} {cartTotal === 1 ? 'item' : 'items'}
                     </span>
                 </span>
@@ -95,7 +92,7 @@ export default function CartAddedPopup() {
                         setVisible(false)
                         setRecentItems([])
                     }}
-                    className="p-1 text-emerald-100 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer motion-press"
+                    className="p-1 text-slate-300 hover:text-white hover:bg-white/15 rounded-lg transition cursor-pointer motion-press"
                 >
                     <X size={14} />
                 </button>

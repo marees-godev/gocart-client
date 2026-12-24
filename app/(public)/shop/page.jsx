@@ -929,7 +929,7 @@ function ShopContent() {
                                 ctaLabel: 'See What’s Trending',
                                 isLight: true,
                                 naturalFit: true,
-                                containerClass: 'bg-gradient-to-b from-[#e4dcd0] to-[#ddd3c3] border-stone-300/70',
+                                containerClass: 'bg-[var(--gc-white)] border-[var(--gc-border)]',
                                 fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
                             },
                             {
@@ -943,7 +943,7 @@ function ShopContent() {
                                 ctaLabel: 'Shop Clothing',
                                 isLight: true,
                                 naturalFit: true,
-                                containerClass: 'bg-gradient-to-b from-[#d2ccc0] via-[#cfc8bb] to-[#d6cbb8] border-stone-300/80',
+                                containerClass: 'bg-[#F0FDF4] dark:bg-[#1E293B] border-[var(--gc-border)]',
                                 fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
                             },
                             {
@@ -957,7 +957,7 @@ function ShopContent() {
                                 ctaLabel: 'Explore Desk Gear',
                                 isLight: true,
                                 naturalFit: true,
-                                containerClass: 'bg-gradient-to-b from-[#e0dbd1] to-[#d8d2c7] border-stone-300/70',
+                                containerClass: 'bg-[var(--gc-paper)] border-[var(--gc-border)]',
                                 fadeMask: 'linear-gradient(to right, transparent 0%, black 34%)',
                             },
                         ]}
@@ -1076,8 +1076,8 @@ function ShopContent() {
                                     const matched = categoryTree.find((p) => p.name.toLowerCase() === String(catName).toLowerCase())
                                     handleSelectCategory(matched?.name || 'All', matched?.id || null)
                                 }}
-                                className="bg-slate-100/90 p-1 rounded-full border border-slate-200/70 gap-0.5"
-                                pillClassName="bg-slate-900 shadow-xs rounded-full"
+                                className="bg-[var(--gc-surface)] p-1 rounded-full border border-[var(--gc-border)] gap-0.5"
+                                pillClassName="bg-[#008236] shadow-xs rounded-full"
                                 activeTextClass="text-white font-bold"
                                 inactiveTextClass="text-slate-600 hover:text-slate-900 font-semibold"
                                 itemClassName="px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap cursor-pointer"

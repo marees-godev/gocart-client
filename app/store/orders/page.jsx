@@ -732,7 +732,7 @@ function StoreOrdersContent() {
 
                                                             return (
                                                                 <div key={item.id || i} className="flex items-center gap-2">
-                                                                    <div className="size-6 rounded-md bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+                                                                    <div className="size-6 rounded-md bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[var(--gc-border)] p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
                                                                         <Image
                                                                             src={thumb}
                                                                             alt={item.productName || 'Product'}
@@ -807,7 +807,7 @@ function StoreOrdersContent() {
                                                         }`}
                                                     >
                                                         {ORDER_STATUS_OPTIONS.map(opt => (
-                                                            <option key={opt.value} value={opt.value} className="text-slate-800 dark:text-[#F0EEE9] bg-white dark:bg-[#22211F]">
+                                                            <option key={opt.value} value={opt.value} className="text-slate-800 dark:text-[var(--gc-ink)] bg-[var(--gc-white)]">
                                                                 {opt.label}
                                                             </option>
                                                         ))}

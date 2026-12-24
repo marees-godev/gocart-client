@@ -262,7 +262,7 @@ export default function Cart() {
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <Link
                                                     href={`/product/${item.id}`}
-                                                    className="flex items-center justify-center bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] size-14 rounded-xl p-1 shrink-0 overflow-hidden hover:border-[#B49A70] transition"
+                                                    className="flex items-center justify-center bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[var(--gc-border)] size-14 rounded-xl p-1 shrink-0 overflow-hidden hover:border-[#00A63E]/30 transition"
                                                 >
                                                     <Image
                                                         src={item.image || assets.product_img1}
@@ -322,23 +322,23 @@ export default function Cart() {
                     </div>
                 </div>
             ) : (cartArray.length > 0 || loadingMissing) ? (
-                <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 text-[#1C1B19] dark:text-[#F0EEE9]">
+                <div className="min-h-screen max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 text-[var(--gc-ink)]">
                     <div className="w-full">
                         {/* Guest Notice Banner */}
                         {!isAuthenticated && (
-                            <div className="mt-4 p-3.5 rounded-xl bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] flex items-center justify-between text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                            <div className="mt-4 p-3.5 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] flex items-center justify-between text-xs text-[var(--gc-muted)]">
                                 <div className="flex items-center gap-2.5">
-                                    <div className="p-1.5 rounded-lg bg-white dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#9A7D52] dark:text-[#B49A70]">
+                                    <div className="p-1.5 rounded-lg bg-white dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[#008236] dark:text-[#22C55E]">
                                         <Sparkles size={14} />
                                     </div>
                                     <span>
-                                        You are currently <strong className="text-[#1C1B19] dark:text-[#F0EEE9]">browsing as a guest</strong>. Your items are saved in this browser.
+                                        You are currently <strong className="text-[var(--gc-ink)]">browsing as a guest</strong>. Your items are saved in this browser.
                                     </span>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => promptLoginModal('Sign in to your account')}
-                                    className="px-3.5 py-1.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold rounded-lg text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 ml-3"
+                                    className="px-3.5 py-1.5 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-semibold rounded-lg text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0 ml-3"
                                 >
                                     <LogIn size={13} /> Sign In
                                 </button>
@@ -350,9 +350,9 @@ export default function Cart() {
 
                         <div className="flex items-start justify-between gap-6 lg:gap-8 max-lg:flex-col">
                             {/* Structured Cart Items Card */}
-                            <div className="w-full flex-1 bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] rounded-2xl overflow-hidden">
+                            <div className="w-full flex-1 bg-[var(--gc-white)] border border-[var(--gc-border)] rounded-2xl overflow-hidden">
                                 {/* Desktop Table Header */}
-                                <div className="hidden sm:grid sm:grid-cols-12 gap-4 px-5 py-3.5 bg-[#F3F0EA] dark:bg-[#2C2A26] border-b border-[#E4DFD6] dark:border-[#393630] text-[11px] font-semibold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">
+                                <div className="hidden sm:grid sm:grid-cols-12 gap-4 px-5 py-3.5 bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border-b border-[var(--gc-border)] text-[11px] font-semibold uppercase tracking-wider text-[var(--gc-muted)]">
                                     <div className="col-span-6">Product</div>
                                     <div className="col-span-3 text-center">Quantity</div>
                                     <div className="col-span-2 text-right">Total</div>
@@ -370,7 +370,7 @@ export default function Cart() {
                                             <div className="sm:col-span-6 flex items-center gap-3.5 min-w-0">
                                                 <Link
                                                     href={`/product/${item.id}`}
-                                                    className="flex items-center justify-center bg-[#FAF8F4] dark:bg-[#F3F0EA] border border-[#E4DFD6] dark:border-[#393630] size-20 rounded-xl p-2 shrink-0 overflow-hidden hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition"
+                                                    className="flex items-center justify-center bg-[var(--gc-paper)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] size-20 rounded-xl p-2 shrink-0 overflow-hidden hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition"
                                                 >
                                                     <Image
                                                         src={(Array.isArray(item.images) && item.images[0]) || item.imageUrl || assets.product_img1}
@@ -384,23 +384,23 @@ export default function Cart() {
                                                 <div className="min-w-0 flex-1 space-y-1">
                                                     <Link
                                                         href={`/product/${item.id}`}
-                                                        className="text-sm font-semibold text-[#1C1B19] dark:text-[#F0EEE9] hover:text-[#9A7D52] dark:hover:text-[#B49A70] transition line-clamp-2 block"
+                                                        className="text-sm font-semibold text-[var(--gc-ink)] hover:text-[#008236] dark:text-[#22C55E] dark:hover:text-[#00A63E] dark:text-[#22C55E] transition line-clamp-2 block"
                                                     >
                                                         {item.name}
                                                     </Link>
                                                     <div className="flex items-center gap-2 flex-wrap">
                                                         {item.variantName && (
-                                                            <span className="text-[11px] font-medium text-[#9A7D52] dark:text-[#B49A70] bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] px-2 py-0.5 rounded-md">
+                                                            <span className="text-[11px] font-medium text-[#008236] dark:text-[#22C55E] bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] px-2 py-0.5 rounded-md">
                                                                 {item.variantName}
                                                             </span>
                                                         )}
                                                         {item.category && (
-                                                            <span className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                                                            <span className="text-xs text-[var(--gc-muted)]">
                                                                 {typeof item.category === 'string' ? item.category : item.category?.name}
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <p className="text-xs font-medium text-[#66625B] dark:text-[#B8B4AB]">
+                                                    <p className="text-xs font-medium text-[var(--gc-muted)]">
                                                         {formatPrice(item.price)} each
                                                     </p>
                                                 </div>
@@ -410,7 +410,7 @@ export default function Cart() {
                                             <div className="sm:col-span-3 flex items-center justify-between sm:justify-center">
                                                 <Counter productId={item.id} variantId={item.variantId || null} />
                                                 <div className="flex items-center gap-3 sm:hidden">
-                                                    <span className="font-semibold text-sm text-[#1C1B19] dark:text-[#F0EEE9]">
+                                                    <span className="font-semibold text-sm text-[var(--gc-ink)]">
                                                         {formatPrice(item.price * item.quantity)}
                                                     </span>
                                                     <button
@@ -425,7 +425,7 @@ export default function Cart() {
                                             </div>
 
                                             {/* Desktop Line Total */}
-                                            <div className="hidden sm:block sm:col-span-2 text-right font-semibold text-sm text-[#1C1B19] dark:text-[#F0EEE9]">
+                                            <div className="hidden sm:block sm:col-span-2 text-right font-semibold text-sm text-[var(--gc-ink)]">
                                                 {formatPrice(item.price * item.quantity)}
                                             </div>
 
@@ -445,8 +445,8 @@ export default function Cart() {
                                 </div>
 
                                 {/* Card Footer */}
-                                <div className="flex justify-between items-center px-5 py-3.5 bg-[#FAF8F4] dark:bg-[#2C2A26] border-t border-[#E4DFD6] dark:border-[#393630]">
-                                    <Link href="/shop" className="text-xs text-[#9A7D52] dark:text-[#B49A70] hover:underline font-medium inline-flex items-center gap-1">
+                                <div className="flex justify-between items-center px-5 py-3.5 bg-[var(--gc-paper)] dark:bg-[var(--gc-surface)] border-t border-[var(--gc-border)]">
+                                    <Link href="/shop" className="text-xs text-[#008236] dark:text-[#22C55E] hover:underline font-medium inline-flex items-center gap-1">
                                         ← Continue Shopping
                                     </Link>
                                     <button
@@ -465,17 +465,17 @@ export default function Cart() {
                 </div>
             ) : (
                 <div className="min-h-[75vh] mx-6 flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-16 h-16 rounded-full bg-[#F3F0EA] dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] flex items-center justify-center mb-4 text-[#9A7D52] dark:text-[#B49A70]">
+                    <div className="w-16 h-16 rounded-full bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] border border-[var(--gc-border)] flex items-center justify-center mb-4 text-[#008236] dark:text-[#22C55E]">
                         <ShoppingCart size={28} />
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-semibold text-[#1C1B19] dark:text-[#F0EEE9]">Your bag is empty</h1>
-                    <p className="text-[#66625B] dark:text-[#B8B4AB] text-sm mt-2 max-w-md">
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--gc-ink)]">Your bag is empty</h1>
+                    <p className="text-[var(--gc-muted)] text-sm mt-2 max-w-md">
                         Looks like you haven't added anything to your bag yet. Explore our collection!
                     </p>
                     <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                         <Link
                             href="/shop"
-                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-medium rounded-lg text-sm transition cursor-pointer"
+                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-medium rounded-lg text-sm transition cursor-pointer"
                         >
                             Browse Products <ArrowRight size={16} />
                         </Link>
@@ -483,7 +483,7 @@ export default function Cart() {
                             <button
                                 type="button"
                                 onClick={() => promptLoginModal('Sign in to your account')}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F3F0EA] dark:bg-[#22211F] hover:bg-[#E4DFD6] dark:hover:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9] font-medium rounded-lg text-sm transition cursor-pointer"
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--gc-surface)] dark:bg-[var(--gc-white)] hover:bg-[#E4DFD6] dark:hover:bg-[var(--gc-surface)] border border-[var(--gc-border)] text-[var(--gc-ink)] font-medium rounded-lg text-sm transition cursor-pointer"
                             >
                                 <LogIn size={15} /> Sign In
                             </button>

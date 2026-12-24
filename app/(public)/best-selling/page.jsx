@@ -180,7 +180,7 @@ export default function BestSellingPage() {
                         ctaHref: '/shop?category=Headphones',
                         ctaLabel: 'Browse Audio Picks',
                         isLight: true,
-                        containerClass: 'bg-[#e7dfd3] border-stone-300/60',
+                        containerClass: 'bg-[var(--gc-white)] border-[var(--gc-border)]',
                     },
                     {
                         id: 'bs-watch',
@@ -192,19 +192,19 @@ export default function BestSellingPage() {
                         ctaHref: '/shop?category=Watch',
                         ctaLabel: 'Explore Watches',
                         isLight: false,
-                        containerClass: 'bg-[#26211c] border-stone-700/60',
+                        containerClass: 'bg-[#1E2939] border-slate-700/60',
                     },
                     {
                         id: 'bs-tech',
                         badge: 'Best Sellers • Tech',
                         title: 'Daily Essentials & Tech Drops',
-                        subtitle: 'High-demand gadgets and accessories chosen by thousands of GoCart shoppers.',
+                        subtitle: 'High-demand gadgets and accessories from verified GoCart stores.',
                         image: assets.hero_slide_men_tech,
                         alt: 'Duo wearing wireless earbuds and smartwatches',
                         ctaHref: '/shop',
                         ctaLabel: 'View Full Catalog',
                         isLight: false,
-                        containerClass: 'bg-[#1c2522] border-emerald-800/50',
+                        containerClass: 'bg-[#0F172A] border-slate-700/60',
                     },
                 ]}
             />

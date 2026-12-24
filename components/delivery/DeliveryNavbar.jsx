@@ -28,6 +28,7 @@ import GstinModal from './GstinModal'
 import toast from 'react-hot-toast'
 import { OriginAwareMenu, ToggleSquash } from '@/components/motion'
 import { useUICustomization } from '@/components/UICustomizationContext'
+import GoCartLogo from '@/components/GoCartLogo'
 
 export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdate, sidebar }) {
     const router = useRouter()
@@ -79,21 +80,12 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
 
     return (
         <>
-            <div className="flex items-center justify-between px-6 sm:px-12 py-3.5 border-b border-[#E4DFD6] dark:border-[#393630] bg-[#FAF8F4] dark:bg-[#171716] transition-colors">
+            <div className="flex items-center justify-between px-6 sm:px-12 py-3.5 border-b border-[var(--gc-border)] bg-[var(--gc-paper)] transition-colors">
                 {/* Logo & Brand Navigation (matches StoreNavbar) */}
                 <div className="flex items-center gap-4">
-                    <Link
-                        href="/"
-                        className="relative text-2xl sm:text-3xl font-semibold tracking-tight text-[#1C1B19] dark:text-[#F0EEE9] hover:opacity-95 transition"
-                        title="GoCart Home"
-                    >
-                        go cart<span className="text-[#9A7D52] dark:text-[#B49A70]">.</span>
-                        <span className="ml-2.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-md text-[#FAF8F4] dark:text-[#171716] bg-[#1C1B19] dark:bg-[#B49A70] align-middle">
-                            Logistics
-                        </span>
-                    </Link>
+                    <GoCartLogo href="/" size="md" badge="Logistics" />
 
-                    <div className="hidden md:flex items-center gap-2 pl-4 border-l border-[#E4DFD6] dark:border-[#393630]">
+                    <div className="hidden md:flex items-center gap-2 pl-4 border-l border-[var(--gc-border)]">
                         <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
                                 isApproved
@@ -131,7 +123,7 @@ export default function DeliveryNavbar({ profile, onToggleActive, onProfileUpdat
                         onClick={(e) => toggleTheme(e)}
                         aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                         title={isDark ? 'Light mode' : 'Dark mode'}
-                        className="p-2 rounded-lg border border-[#E4DFD6] dark:border-[#393630] bg-transparent hover:bg-[#F3F0EA] dark:hover:bg-[#22211F] text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] transition-colors cursor-pointer"
+                        className="p-2 rounded-lg border border-[var(--gc-border)] bg-transparent hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-white)] text-[var(--gc-muted)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)] transition-colors cursor-pointer"
                     >
                         {isDark ? (
                             <Sun key="delivery-sun" size={16} className="theme-icon-rotate" />
