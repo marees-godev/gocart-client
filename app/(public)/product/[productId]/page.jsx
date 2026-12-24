@@ -139,7 +139,7 @@ export default function Product() {
 
     if (loading && !product) {
         return (
-            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="gc-container py-8">
                 <DynamicLoader preset="product" variant="product" />
             </div>
         )
@@ -148,16 +148,16 @@ export default function Product() {
     if (error && !product) {
         return (
             <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-                <div className="p-3 bg-red-50 text-red-600 rounded-full mb-3">
+                <div className="p-3 bg-[var(--gc-danger-wash)] text-[var(--gc-danger)] rounded-full mb-3">
                     <AlertCircle size={36} />
                 </div>
-                <h1 className="text-2xl font-bold text-slate-800 mb-2">Product Not Found</h1>
-                <p className="text-slate-500 max-w-md mb-6 text-sm">
+                <h1 className="font-heading text-2xl font-bold text-[var(--gc-ink)] mb-2">Product Not Found</h1>
+                <p className="text-[var(--gc-muted)] max-w-md mb-6 text-sm">
                     {error || "The product you requested could not be retrieved from the backend."}
                 </p>
                 <Link
                     href="/shop"
-                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-full font-medium transition shadow-sm"
+                    className="gc-btn-primary px-6 py-2.5 text-sm"
                 >
                     <ArrowLeft size={16} /> Back to Shop
                 </Link>
@@ -166,13 +166,13 @@ export default function Product() {
     }
 
     return (
-        <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="gc-container pb-20 sm:pb-6">
             <div className="w-full py-4 sm:py-6">
                 {/* Breadcrumbs */}
-                <nav className="text-slate-500 text-xs sm:text-sm mt-2 mb-6 flex items-center gap-2 flex-wrap">
-                    <Link href="/" className="hover:text-slate-800 transition">Home</Link>
-                    <span className="text-slate-300">/</span>
-                    <Link href="/shop" className="hover:text-slate-800 transition">Products</Link>
+                <nav className="text-[var(--gc-muted)] text-xs sm:text-sm mt-1 mb-6 flex items-center gap-2 flex-wrap">
+                    <Link href="/" className="hover:text-[var(--gc-ink)] transition">Home</Link>
+                    <span className="opacity-40">/</span>
+                    <Link href="/shop" className="hover:text-[var(--gc-ink)] transition">Shop</Link>
                     {(() => {
                         const matchedCat = product?.categoryId
                             ? reduxCategories.find((c) => String(c.id) === String(product.categoryId))
@@ -181,10 +181,10 @@ export default function Product() {
                         if (!catLabel) return null
                         return (
                             <>
-                                <span className="text-slate-300">/</span>
+                                <span className="opacity-40">/</span>
                                 <Link
                                     href={`/shop?category=${encodeURIComponent(catLabel)}`}
-                                    className="hover:text-slate-800 transition truncate max-w-[180px]"
+                                    className="hover:text-[var(--gc-ink)] transition truncate max-w-[180px]"
                                 >
                                     {catLabel}
                                 </Link>
@@ -193,8 +193,8 @@ export default function Product() {
                     })()}
                     {product?.name && (
                         <>
-                            <span className="text-slate-300">/</span>
-                            <span className="text-slate-800 font-medium truncate max-w-[220px] sm:max-w-sm">
+                            <span className="opacity-40">/</span>
+                            <span className="text-[var(--gc-ink)] font-medium truncate max-w-[220px] sm:max-w-sm">
                                 {product.name}
                             </span>
                         </>
@@ -209,16 +209,19 @@ export default function Product() {
 
                 {/* Frequently Bought Together */}
                 {frequentlyBoughtTogether.length > 0 && (
-                    <section className="mt-10 pt-10 border-t border-slate-200/80">
+                    <section className="mt-10 pt-10 border-t border-[var(--gc-border)]">
                         <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">Frequently Bought Together</h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    Customers often pair this item with these products
+                                <div className="flex items-center gap-2">
+                                    <span className="size-2 rounded-full bg-[#00A63E]" aria-hidden="true" />
+                                    <h2 className="font-heading text-xl font-bold text-[var(--gc-ink)]">Frequently Bought Together</h2>
+                                </div>
+                                <p className="text-xs text-[var(--gc-muted)] mt-1">
+                                    Often paired with this item
                                 </p>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
                             {frequentlyBoughtTogether.slice(0, 4).map((item) => (
                                 <ProductCard key={`fbt-${item.id}`} product={item} />
                             ))}
@@ -228,19 +231,22 @@ export default function Product() {
 
                 {/* Similar / Related Products */}
                 {(similarProducts.length > 0 || relatedProducts.length > 0) && (
-                    <section className="mt-10 pt-10 border-t border-slate-200/80 mb-12">
+                    <section className="mt-10 pt-10 border-t border-[var(--gc-border)] mb-8">
                         <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h2 className="text-xl font-bold text-slate-900">
-                                    {similarProducts.length > 0 ? 'Similar Products' : 'You Might Also Like'}
-                                </h2>
-                                <p className="text-xs text-slate-500 mt-0.5">
-                                    More products from {product?.category || 'our catalog'}
+                                <div className="flex items-center gap-2">
+                                    <span className="size-2 rounded-full bg-[#00A63E]" aria-hidden="true" />
+                                    <h2 className="font-heading text-xl font-bold text-[var(--gc-ink)]">
+                                        {similarProducts.length > 0 ? 'Similar Products' : 'You Might Also Like'}
+                                    </h2>
+                                </div>
+                                <p className="text-xs text-[var(--gc-muted)] mt-1">
+                                    More from {product?.category || 'our catalog'}
                                 </p>
                             </div>
                             <Link
                                 href={product?.category ? `/shop?category=${encodeURIComponent(product.category)}` : '/shop'}
-                                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition"
+                                className="text-xs font-semibold text-[#008236] dark:text-[#22C55E] hover:underline transition"
                             >
                                 View All →
                             </Link>
@@ -248,7 +254,7 @@ export default function Product() {
                         {loadingRecs && similarProducts.length === 0 && relatedProducts.length === 0 ? (
                             <DynamicLoader preset="cards" variant="cards" />
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
                                 {(similarProducts.length > 0 ? similarProducts : relatedProducts).slice(0, 4).map((item) => (
                                     <ProductCard key={`sim-${item.id}`} product={item} />
                                 ))}

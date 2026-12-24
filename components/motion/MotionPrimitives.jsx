@@ -374,8 +374,8 @@ export function TapPillGlide({
                             <span
                                 className={`text-[10px] leading-none font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center ${
                                     isActive
-                                        ? 'bg-[#1C1B19] text-[#FAF8F4] dark:bg-[#B49A70] dark:text-[#171716]'
-                                        : 'bg-[#E4DFD6] text-[#1C1B19] dark:bg-[#393630] dark:text-[#F0EEE9]'
+                                        ? 'bg-[#1E2939] text-[#FAF8F4] dark:bg-[#00A63E] dark:text-white'
+                                        : 'bg-[#E4DFD6] text-[var(--gc-ink)] dark:bg-[#393630] dark:text-[var(--gc-ink)]'
                                 }`}
                             >
                                 {item.badge}

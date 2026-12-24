@@ -627,9 +627,9 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                         {/* Aligned Interactive Stepper */}
                         <div className="relative pt-1 pb-1">
                             {/* Background Track aligned to center of 36px (size-9) nodes */}
-                            <div className="absolute top-[22px] left-6 right-6 h-1.5 bg-[#E4DFD6] dark:bg-[#2C2A26] z-0 rounded-full overflow-hidden">
+                            <div className="absolute top-[22px] left-6 right-6 h-1.5 bg-[#E4DFD6] dark:bg-[var(--gc-surface)] z-0 rounded-full overflow-hidden">
                                 <div 
-                                    className="h-full bg-[#9A7D52] dark:bg-[#B49A70] rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] relative"
+                                    className="h-full bg-[#008236] rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] relative"
                                     style={{
                                         width: currentStepIndex >= 0 
                                             ? `${(currentStepIndex / (LIFECYCLE_STEPS.length - 1)) * 100}%` 
@@ -660,15 +660,15 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                         >
                                             <div className={`relative size-9 rounded-2xl flex items-center justify-center transition-all duration-250 ${
                                                 isCompleted
-                                                    ? 'bg-[#9A7D52] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] shadow-xs'
+                                                    ? 'bg-[#008236] text-white shadow-xs'
                                                     : isCurrent
-                                                        ? 'bg-[#1C1B19] dark:bg-[#B49A70] text-[#FAF8F4] dark:text-[#171716] ring-4 ring-[#B49A70]/25 scale-105'
-                                                        : 'bg-white dark:bg-[#22211F] border-2 border-[#E4DFD6] dark:border-[#393630] text-[#66625B] dark:text-[#B8B4AB] group-hover/step:border-[#9A7D52] dark:group-hover/step:border-[#B49A70]'
+                                                        ? 'bg-[#008236] text-white ring-4 ring-[#B49A70]/25 scale-105'
+                                                        : 'bg-[var(--gc-white)] border-2 border-[var(--gc-border)] text-[var(--gc-muted)] group-hover/step:border-[#00A63E] dark:group-hover/step:border-[#00A63E]/30'
                                             } ${isHovered && !isCurrent ? 'scale-110' : ''}`}>
                                                 {isCurrent && (
                                                     <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
-                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#B49A70] opacity-75" />
-                                                        <span className="relative inline-flex rounded-full size-2.5 bg-[#FAF8F4] border border-[#9A7D52]" />
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00A63E] opacity-75" />
+                                                        <span className="relative inline-flex rounded-full size-2.5 bg-[var(--gc-paper)] border border-[#00A63E]" />
                                                     </span>
                                                 )}
                                                 {isCompleted ? (
@@ -709,7 +709,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                             <div className="flex items-center gap-3.5 flex-1 min-w-0">
                                 <Link 
                                     href={item.productId ? `/product/${item.productId}` : '#'} 
-                                    className="size-16 rounded-xl bg-[#FAF8F4] dark:bg-[#F3F0EA] border border-[#E4DFD6] dark:border-[#393630] p-1 flex items-center justify-center shrink-0 hover:border-[#9A7D52] dark:hover:border-[#B49A70] transition overflow-hidden group/thumb"
+                                    className="size-16 rounded-xl bg-[var(--gc-paper)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] p-1 flex items-center justify-center shrink-0 hover:border-[#00A63E] dark:hover:border-[#00A63E]/30 transition overflow-hidden group/thumb"
                                 >
                                     <Image
                                         className="w-full h-full object-contain group-hover/thumb:scale-105 transition-transform duration-200"
@@ -922,7 +922,7 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <div className="flex items-center gap-3 min-w-0">
                                             {matchedItem?.thumbnail && (
-                                                <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[#E4DFD6] dark:border-[#393630] p-1 shrink-0 overflow-hidden flex items-center justify-center">
+                                                <div className="size-11 rounded-xl bg-[#F7F5F0] dark:bg-[#EAE5DC] border border-[var(--gc-border)] p-1 shrink-0 overflow-hidden flex items-center justify-center">
                                                     <Image
                                                         src={matchedItem.thumbnail}
                                                         alt={matchedItem.productName || 'Item'}
@@ -1053,45 +1053,94 @@ const OrderItem = ({ order, initialReturns, onRatingSubmitted, onReturnUpdated }
 
             {/* Live Delivery Tracking Drawer */}
             {showTracking && (
-                <div className="px-5 py-3.5 bg-emerald-50/40 border-t border-emerald-100 space-y-3 text-xs">
+                <div className="px-4 sm:px-5 py-4 bg-[var(--gc-surface)]/75 border-t border-[var(--gc-border)] space-y-3.5 text-xs">
                     {loadingTracking ? (
                         <SectionLoader label="Syncing live delivery tracking..." variant="inline" />
                     ) : deliveryInfo ? (
                         <>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-xl border border-emerald-200/70">
-                                <div>
-                                    <span className="text-[10px] text-slate-400 block">Delivery Partner</span>
-                                    <span className="font-bold text-slate-800">{deliveryInfo.deliveryPartner || 'Assigned Carrier'}</span>
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 bg-[var(--gc-white)] p-3.5 sm:p-4 rounded-2xl border border-[var(--gc-border)]">
+                                <div className="space-y-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--gc-muted)]">
+                                        <Truck size={11} className="text-[#00A63E]" />
+                                        Delivery Partner
+                                    </span>
+                                    <p className="font-semibold text-[var(--gc-ink)] truncate">
+                                        {deliveryInfo.deliveryPartner || 'Assigned Carrier'}
+                                    </p>
                                 </div>
-                                <div>
-                                    <span className="text-[10px] text-slate-400 block">Tracking #</span>
-                                    <span className="font-mono font-bold text-slate-800">{deliveryInfo.trackingNumber || 'Pending'}</span>
+                                <div className="space-y-1">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--gc-muted)] block">
+                                        Tracking Number
+                                    </span>
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="font-mono font-semibold text-[var(--gc-ink)] tabular-nums truncate">
+                                            {deliveryInfo.trackingNumber || 'Pending'}
+                                        </span>
+                                        {deliveryInfo.trackingNumber && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    navigator.clipboard?.writeText(deliveryInfo.trackingNumber)
+                                                    toast.success('Tracking number copied')
+                                                }}
+                                                title="Copy tracking number"
+                                                aria-label="Copy tracking number"
+                                                className="p-1 rounded-md text-[var(--gc-muted)] hover:text-[var(--gc-ink)] hover:bg-[var(--gc-surface)] transition-colors shrink-0"
+                                            >
+                                                <Copy size={12} />
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
-                                <div>
-                                    <span className="text-[10px] text-slate-400 block">Shipment Status</span>
-                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                        {deliveryInfo.status}
+                                <div className="space-y-1">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--gc-muted)] block">
+                                        Shipment Status
+                                    </span>
+                                    <span
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                            deliveryInfo.status === 'DELIVERED'
+                                                ? 'bg-[var(--gc-green-wash)] text-[#008236] border-[#00A63E]/30'
+                                                : deliveryInfo.status === 'FAILED' || deliveryInfo.status === 'CANCELLED'
+                                                    ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/25'
+                                                    : deliveryInfo.status === 'OUT_FOR_DELIVERY'
+                                                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                                                        : 'bg-[var(--gc-surface)] text-[var(--gc-ink)] border-[var(--gc-border)]'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`size-1.5 rounded-full ${
+                                                deliveryInfo.status === 'DELIVERED'
+                                                    ? 'bg-[#00A63E]'
+                                                    : deliveryInfo.status === 'FAILED' || deliveryInfo.status === 'CANCELLED'
+                                                        ? 'bg-red-500'
+                                                        : deliveryInfo.status === 'OUT_FOR_DELIVERY'
+                                                            ? 'bg-[#F59E0B]'
+                                                            : 'bg-[var(--gc-muted)]'
+                                            }`}
+                                        />
+                                        {String(deliveryInfo.status || 'PENDING').replace(/_/g, ' ')}
                                     </span>
                                 </div>
-                                <div>
-                                    <span className="text-[10px] text-slate-400 block">
+                                <div className="space-y-1">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--gc-muted)]">
+                                        <Calendar size={11} className="text-[var(--gc-muted)]" />
                                         {deliveryInfo.deliveredAt ? 'Delivered On' : 'Est. Delivery'}
                                     </span>
-                                    <span className="font-semibold text-slate-700">
+                                    <p className="font-semibold text-[var(--gc-ink)] tabular-nums">
                                         {deliveryInfo.deliveredAt
-                                            ? new Date(deliveryInfo.deliveredAt).toLocaleDateString()
+                                            ? new Date(deliveryInfo.deliveredAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
                                             : deliveryInfo.estimatedDeliveryAt
-                                                ? new Date(deliveryInfo.estimatedDeliveryAt).toLocaleDateString()
+                                                ? new Date(deliveryInfo.estimatedDeliveryAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
                                                 : 'In Progress'}
-                                    </span>
+                                    </p>
                                 </div>
                             </div>
-                            <div className="bg-white p-3 rounded-xl border border-emerald-200/70">
+                            <div className="bg-[var(--gc-white)] p-3.5 sm:p-4 rounded-2xl border border-[var(--gc-border)]">
                                 <DeliveryTrackingTimeline delivery={deliveryInfo} wsStatus={wsStatus} />
                             </div>
                         </>
                     ) : (
-                        <p className="text-slate-500 italic">Shipment dispatch details are not yet generated for this order.</p>
+                        <p className="text-[var(--gc-muted)] italic">Shipment dispatch details are not yet generated for this order.</p>
                     )}
                 </div>
             )}

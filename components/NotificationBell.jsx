@@ -116,14 +116,14 @@ export default function NotificationBell() {
                 <button
                     type="button"
                     onClick={handleToggle}
-                    className="relative min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 rounded-lg text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] hover:bg-[#F3F0EA] dark:hover:bg-[#22211F] motion-press cursor-pointer"
+                    className="relative min-h-[38px] min-w-[38px] flex items-center justify-center p-1.5 rounded-lg text-[var(--gc-muted)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)] hover:bg-[var(--gc-surface)] dark:hover:bg-[var(--gc-white)] motion-press cursor-pointer"
                     title="Notifications"
                 >
                     <CrossfadeIcon iconKey={open ? 'open' : 'closed'}>
                         <Bell size={18} />
                     </CrossfadeIcon>
                     {unreadCount > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 text-[9px] text-[#FAF8F4] dark:text-[#171716] bg-[#9A7D52] dark:bg-[#B49A70] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-bold">
+                        <span className="absolute -top-0.5 -right-0.5 text-[9px] text-white bg-[#008236] min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center font-bold">
                             {unreadCount > 99 ? '99+' : unreadCount}
                         </span>
                     )}
@@ -134,17 +134,17 @@ export default function NotificationBell() {
                 open={open}
                 onClose={() => setOpen(false)}
                 origin="top-right"
-                className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#FAF8F4] dark:bg-[#22211F] rounded-xl shadow-xl border border-[#E4DFD6] dark:border-[#393630] z-50 overflow-hidden"
+                className="absolute right-0 mt-2 w-80 sm:w-96 bg-[var(--gc-paper)] dark:bg-[var(--gc-white)] rounded-xl shadow-xl border border-[var(--gc-border)] z-50 overflow-hidden"
             >
-                <div className="px-4 py-3 bg-[#F3F0EA] dark:bg-[#2C2A26] border-b border-[#E4DFD6] dark:border-[#393630] flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#1C1B19] dark:text-[#F0EEE9]">
+                <div className="px-4 py-3 bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border-b border-[var(--gc-border)] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--gc-ink)]">
                         Notifications {unreadCount > 0 && `(${unreadCount} unread)`}
                     </span>
                     {unreadCount > 0 && (
                         <button
                             type="button"
                             onClick={handleMarkAllRead}
-                            className="text-[11px] font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:underline flex items-center gap-1 cursor-pointer motion-press"
+                            className="text-[11px] font-semibold text-[#008236] dark:text-[#22C55E] hover:underline flex items-center gap-1 cursor-pointer motion-press"
                         >
                             <CheckCheck size={13} /> Mark all read
                         </button>

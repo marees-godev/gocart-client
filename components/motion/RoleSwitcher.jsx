@@ -112,12 +112,12 @@ export function RoleSpotlightTabs({
             ref={containerRef}
             role="tablist"
             aria-label="Choose account role"
-            className={`relative flex items-center p-1 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] gap-1 ${className}`}
+            className={`relative flex items-center p-1 rounded-xl bg-[var(--gc-surface)] border border-[var(--gc-border)] gap-1 ${className}`}
         >
-            {/* Sliding Subtle Champagne Spotlight Pill (0–250ms) */}
+            {/* Sliding GoCart Green Spotlight Pill (0–250ms) */}
             <span
                 aria-hidden="true"
-                className="absolute rounded-lg bg-[#9A7D52]/14 dark:bg-[#B49A70]/16 border border-[#9A7D52]/35 dark:border-[#B49A70]/45 pointer-events-none transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="absolute rounded-lg bg-[var(--gc-green-wash)] border border-[#00A63E]/30 pointer-events-none transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                     opacity: indicator.ready ? 1 : 0,
                     left: indicator.left,
@@ -127,10 +127,10 @@ export function RoleSpotlightTabs({
                 }}
             />
 
-            {/* Thin Champagne Highlight Following Active Selection */}
+            {/* Thin Green Highlight Following Active Selection */}
             <span
                 aria-hidden="true"
-                className="absolute bottom-0 h-[2px] rounded-full bg-[#9A7D52] dark:bg-[#B49A70] pointer-events-none transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="absolute bottom-0 h-[2px] rounded-full bg-[#00A63E] pointer-events-none transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                     opacity: indicator.ready ? 1 : 0,
                     left: indicator.left + Math.min(14, indicator.width * 0.2),
@@ -153,15 +153,15 @@ export function RoleSpotlightTabs({
                         onClick={() => onChange?.(item.id)}
                         className={`relative z-10 flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
                             isActive
-                                ? 'text-[#1C1B19] dark:text-[#F0EEE9] font-semibold'
-                                : 'text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] font-medium'
+                                ? 'text-[var(--gc-ink)] font-semibold'
+                                : 'text-[var(--gc-muted)] hover:text-[var(--gc-ink)] font-medium'
                         }`}
                     >
                         {Icon && (
                             <Icon
                                 size={14}
                                 className={`shrink-0 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                                    isActive ? 'scale-110 text-[#9A7D52] dark:text-[#B49A70]' : 'scale-100'
+                                    isActive ? 'scale-110 text-[#00A63E]' : 'scale-100'
                                 }`}
                             />
                         )}

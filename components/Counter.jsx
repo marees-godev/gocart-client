@@ -79,23 +79,23 @@ const Counter = ({ productId, variantId = null, maxStock = null }) => {
 
     return (
         <PulseConfirm active={pulsing}>
-            <div className="inline-flex items-center gap-1 sm:gap-2 px-1.5 py-1 rounded-xl border border-[#E4DFD6] dark:border-[#393630] bg-[#F3F0EA] dark:bg-[#2C2A26] max-sm:text-sm text-[#1C1B19] dark:text-[#F0EEE9]">
+            <div className="inline-flex items-center gap-1 sm:gap-2 px-1.5 py-1 rounded-xl border border-[var(--gc-border)] bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] max-sm:text-sm text-[var(--gc-ink)]">
                 <button
                     type="button"
                     onClick={removeFromCartHandler}
                     aria-label="Decrease quantity"
-                    className="size-8 sm:size-7 rounded-lg bg-white dark:bg-[#22211F] hover:bg-[#FAF8F4] dark:hover:bg-[#393630] border border-[#E4DFD6] dark:border-[#393630] text-[#1C1B19] dark:text-[#F0EEE9] flex items-center justify-center font-bold select-none cursor-pointer motion-press"
+                    className="size-8 sm:size-7 rounded-lg bg-[var(--gc-white)] hover:bg-[var(--gc-paper)] dark:hover:bg-[#393630] border border-[var(--gc-border)] text-[var(--gc-ink)] flex items-center justify-center font-bold select-none cursor-pointer motion-press"
                 >
                     -
                 </button>
-                <p className="min-w-[24px] text-center font-bold text-[#1C1B19] dark:text-[#F0EEE9]">{currentQty}</p>
+                <p className="min-w-[24px] text-center font-bold text-[var(--gc-ink)]">{currentQty}</p>
                 <button
                     type="button"
                     onClick={addToCartHandler}
                     disabled={currentQty >= effectiveMax}
                     aria-label="Increase quantity"
                     title={currentQty >= effectiveMax ? `Max ${effectiveMax} units` : "Increase quantity"}
-                    className="size-8 sm:size-7 rounded-lg bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] disabled:opacity-45 disabled:cursor-not-allowed text-[#FAF8F4] dark:text-[#171716] flex items-center justify-center font-bold select-none cursor-pointer motion-press"
+                    className="size-8 sm:size-7 rounded-lg bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center font-bold select-none cursor-pointer motion-press"
                 >
                     +
                 </button>

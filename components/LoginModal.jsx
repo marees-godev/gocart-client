@@ -416,18 +416,18 @@ export default function LoginModal({
                 {/* Header with Close Button */}
                 <div className="relative px-6 pt-5 pb-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-xl bg-[#F3F0EA] dark:bg-[#2C2A26] text-[#9A7D52] dark:text-[#B49A70] border border-[#E4DFD6] dark:border-[#393630]">
+                        <div className="p-2 rounded-xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] text-[#008236] dark:text-[#22C55E] border border-[var(--gc-border)]">
                             <Sparkles size={17} />
                         </div>
                         <div className={`min-w-0 ${getRoleContentMotionClass(rolePhase)}`}>
-                            <h3 className="text-base font-bold text-[#1C1B19] dark:text-[#F0EEE9]">
+                            <h3 className="text-base font-bold text-[var(--gc-ink)]">
                                 {mode === 'verify'
                                     ? 'Verify Email'
                                     : mode === 'confirm-signup'
                                     ? 'Create New Account?'
                                     : title}
                             </h3>
-                            <p className="text-xs text-[#66625B] dark:text-[#B8B4AB]">
+                            <p className="text-xs text-[var(--gc-muted)]">
                                 {mode === 'verify'
                                     ? `Enter the code sent to ${formData.email}`
                                     : mode === 'confirm-signup'
@@ -489,7 +489,7 @@ export default function LoginModal({
                     {/* Sliding Spotlight Role Chooser Tabs (Customer / Merchant / Delivery Partner) */}
                     {mode !== 'verify' && mode !== 'confirm-signup' && (
                         <div className="px-6 pt-4 pb-1">
-                            <label className="block text-[11px] font-semibold text-[#66625B] dark:text-[#B8B4AB] uppercase tracking-wider mb-1.5">
+                            <label className="block text-[11px] font-semibold text-[var(--gc-muted)] uppercase tracking-wider mb-1.5">
                                 Choose Role
                             </label>
                             <RoleSpotlightTabs
@@ -506,14 +506,14 @@ export default function LoginModal({
 
                     {/* Mode Selector Tabs (only shown if not in OTP verification or confirm-signup) */}
                     {mode !== 'verify' && mode !== 'confirm-signup' && (
-                        <div className="px-6 pt-3 pb-2.5 border-b border-[#E4DFD6] dark:border-[#393630] bg-[#FAF8F4] dark:bg-[#171716]/40">
+                        <div className="px-6 pt-3 pb-2.5 border-b border-[var(--gc-border)] bg-[var(--gc-paper)]/40">
                             <TapPillGlide
                                 activeId={mode}
                                 onChange={(id) => handleModeChange(id)}
-                                className="w-full p-1 bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] rounded-xl gap-1"
-                                pillClassName="bg-white dark:bg-[#22211F] border border-[#E4DFD6] dark:border-[#393630] shadow-xs rounded-lg"
-                                activeTextClass="text-[#1C1B19] dark:text-[#F0EEE9] font-semibold"
-                                inactiveTextClass="text-[#66625B] dark:text-[#B8B4AB] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] font-medium"
+                                className="w-full p-1 bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] rounded-xl gap-1"
+                                pillClassName="bg-[var(--gc-white)] border border-[var(--gc-border)] shadow-xs rounded-lg"
+                                activeTextClass="text-[var(--gc-ink)] font-semibold"
+                                inactiveTextClass="text-[var(--gc-muted)] hover:text-[var(--gc-ink)] dark:hover:text-[var(--gc-ink)] font-medium"
                                 itemClassName="flex-1 py-1.5 text-xs rounded-lg cursor-pointer"
                                 items={[
                                     { id: 'login', label: 'Sign In' },
@@ -700,7 +700,7 @@ export default function LoginModal({
                         <button
                             type="submit"
                             disabled={loading}
-                            className={`w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1C1B19] hover:bg-[#33312D] dark:bg-[#B49A70] dark:hover:bg-[#c4aa80] text-[#FAF8F4] dark:text-[#171716] font-semibold text-xs transition-colors disabled:opacity-70 cursor-pointer ${getRoleCtaMotionClass(rolePhase)}`}
+                            className={`w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#1E2939] hover:bg-[#33312D] dark:bg-[#00A63E] dark:hover:bg-[#008236] text-white font-semibold text-xs transition-colors disabled:opacity-70 cursor-pointer ${getRoleCtaMotionClass(rolePhase)}`}
                         >
                             <AuthButtonLabel
                                 active={loading}

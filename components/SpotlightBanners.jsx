@@ -4,7 +4,7 @@ import React, { useMemo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSelector } from 'react-redux'
-import { ArrowRight, Star, Flame, Music, Music2, ShoppingBag, Tag, Zap } from 'lucide-react'
+import { ArrowRight, Tag, Monitor, Lamp, ShoppingBag, Percent } from 'lucide-react'
 import { assets } from '@/assets/assets'
 import { useCurrency } from '@/lib/features/currency/useCurrency'
 
@@ -12,21 +12,18 @@ export default function SpotlightBanners() {
     const { formatPrice } = useCurrency()
     const products = useSelector((state) => state.product?.list || [])
 
-    const { audioStats, dealsStats } = useMemo(() => {
+    const { audioMinPrice, dealsCount, maxDiscount } = useMemo(() => {
         if (!Array.isArray(products) || products.length === 0) {
-            return {
-                audioStats: { count: 0, minPrice: null },
-                dealsStats: { count: 0, maxDiscount: null },
-            }
+            return { audioMinPrice: null, dealsCount: 0, maxDiscount: null }
         }
 
-        const audioItems = products.filter((p) => {
-            const cat = String(p.category?.name || p.category || '').toLowerCase()
-            const name = String(p.name || '').toLowerCase()
-            return cat.includes('headphone') || cat.includes('earbud') || cat.includes('speaker') || name.includes('headphone') || name.includes('earbud')
-        })
-        const audioPool = audioItems.length > 0 ? audioItems : products
-        const audioPrices = audioPool.map((p) => Number(p.price) || 0).filter((v) => v > 0)
+        const audioPrices = products
+            .filter((p) => {
+                const hay = `${p.name || ''} ${p.category?.name || p.category || ''}`.toLowerCase()
+                return hay.includes('headphone') || hay.includes('earbud') || hay.includes('speaker')
+            })
+            .map((p) => Number(p.price) || 0)
+            .filter((v) => v > 0)
 
         const discounted = products
             .map((p) => {
@@ -37,147 +34,134 @@ export default function SpotlightBanners() {
             .filter((d) => d > 0)
 
         return {
-            audioStats: {
-                count: audioItems.length || products.length,
-                minPrice: audioPrices.length > 0 ? Math.min(...audioPrices) : null,
-            },
-            dealsStats: {
-                count: discounted.length || products.length,
-                maxDiscount: discounted.length > 0 ? Math.max(...discounted) : null,
-            },
+            audioMinPrice: audioPrices.length > 0 ? Math.min(...audioPrices) : null,
+            dealsCount: discounted.length,
+            maxDiscount: discounted.length > 0 ? Math.max(...discounted) : null,
         }
     }, [products])
 
     return (
-        <div className='max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8'>
-            <div className='grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6'>
-                {/* Spotlight 1: Obsidian & Champagne Studio Card */}
+        <section className='gc-container'>
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-5'>
+                {/* Left Card: Seamless Light-Green-Wash Editorial Desk Card */}
                 <Link
-                    href='/best-selling'
-                    className='flex items-center justify-between w-full bg-[#22211F] text-[#F0EEE9] rounded-3xl p-6 sm:p-8 relative overflow-hidden border border-[#393630] shadow-md group hover:shadow-xl hover:-translate-y-0.5 hover:border-[#B49A70] transition-all duration-300 cursor-pointer min-h-[225px]'
+                    href='/shop?search=monitor'
+                    className='relative bg-[#F0FDF4] dark:bg-[#1E293B] border border-[var(--gc-border)] rounded-3xl overflow-hidden shadow-[var(--gc-shadow-xs)] hover:shadow-[var(--gc-shadow-md)] hover:border-[#00A63E]/50 transition-all duration-200 min-h-[260px] flex items-stretch group'
                 >
-                    {/* Soft Ambient Studio Glows */}
-                    <div className='absolute -left-12 -top-12 w-56 h-56 rounded-full bg-[#B49A70]/15 blur-3xl pointer-events-none' />
-                    <div className='absolute right-6 bottom-0 w-56 h-56 rounded-full bg-[#B49A70]/10 blur-3xl pointer-events-none' />
-
-                    <div className='space-y-2.5 z-10 min-w-0 max-w-[56%]'>
-                        <span className='inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#2C2A26] border border-[#393630] text-[#F0EEE9] px-3 py-1 rounded-full'>
-                            <Star size={10} className='fill-[#B49A70] text-[#B49A70]' /> Most Loved • {audioStats.count} Picks
-                        </span>
-                        <h3 className='text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#F0EEE9] leading-tight'>
-                            Studio Sound &amp; Audio
-                        </h3>
-                        <p className='text-xs sm:text-sm text-[#B8B4AB] font-medium'>
-                            Starting from{' '}
-                            <span className='font-extrabold text-[#B49A70]'>
-                                {audioStats.minPrice !== null ? formatPrice(audioStats.minPrice) : formatPrice(80)}
-                            </span>
-                        </p>
-                        <div className='pt-1.5'>
-                            <span className='inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#B49A70] group-hover:bg-[#c4aa80] text-[#171716] text-xs font-extrabold shadow-md transition-all'>
-                                Explore Top Picks <ArrowRight size={14} className='group-hover:translate-x-0.5 transition-transform' />
-                            </span>
-                        </div>
+                    {/* Right-Anchored Full-Bleed Photo with Smooth Seamless Left Blend */}
+                    <div className='absolute right-0 top-0 bottom-0 w-[62%] overflow-hidden pointer-events-none'>
+                        <Image
+                            src={assets.shop_banner_workspace}
+                            alt='Curated desk and monitor workspace'
+                            fill
+                            sizes='(max-width: 768px) 65vw, 420px'
+                            className='object-cover object-center group-hover:scale-105 transition-transform duration-500'
+                        />
+                        <div className='absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#F0FDF4] via-[#F0FDF4]/80 dark:from-[#1E293B] dark:via-[#1E293B]/80 to-transparent' />
                     </div>
 
-                    {/* Clean Cutout Framed Inside a Glowing Studio Halo with Subtle Music Accents */}
-                    <div className='absolute right-2 sm:right-5 bottom-0 top-2 w-[44%] flex items-end justify-center pointer-events-none'>
-                        {/* Soft Outer Glow */}
-                        <div className='absolute bottom-1 w-52 h-52 rounded-full bg-[#B49A70]/20 blur-xl group-hover:scale-110 transition-transform duration-500' />
-                        {/* Luminous Studio Circle */}
-                        <div className='absolute bottom-2 w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-[#2C2A26]/80 border border-[#393630] group-hover:scale-105 transition-transform duration-500' />
+                    {/* Crisp Circular Medallions Framing the Photo in Open Negative Space */}
+                    <span
+                        className='hidden sm:flex size-9 items-center justify-center rounded-full bg-white/95 dark:bg-[#0F172A]/85 border border-[#E5E7EB] dark:border-slate-700 text-[#008236] dark:text-[#22C55E] shadow-[0_8px_20px_rgba(30,41,57,0.10)] absolute top-5 left-[43%] z-20 gc-float-orbit transition-transform duration-300 group-hover:scale-110'
+                        style={{ '--gc-rot': '-6deg', animationDelay: '0s' }}
+                    >
+                        <Monitor size={15} />
+                    </span>
+                    <span
+                        className='hidden sm:flex size-9 items-center justify-center rounded-full bg-white/95 dark:bg-[#0F172A]/85 border border-[#E5E7EB] dark:border-slate-700 text-[#1E2939] dark:text-white shadow-[0_8px_20px_rgba(30,41,57,0.10)] absolute bottom-5 left-[46%] z-20 gc-float-orbit transition-transform duration-300 group-hover:scale-110'
+                        style={{ '--gc-rot': '6deg', animationDelay: '1.6s' }}
+                    >
+                        <Lamp size={15} />
+                    </span>
 
-                        {/* Floating Music Notes & Mini Equalizer */}
-                        <span className='absolute top-5 left-2 sm:left-4 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-[#2C2A26] border border-[#393630] text-[#B49A70] animate-bounce' style={{ animationDuration: '2.6s' }}>
-                            <Music size={13} />
-                        </span>
-                        <span className='absolute top-8 right-2 sm:right-3 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-[#2C2A26] border border-[#393630] text-[#F0EEE9] animate-bounce' style={{ animationDuration: '3.1s', animationDelay: '0.4s' }}>
-                            <Music2 size={12} />
-                        </span>
-                        <div className='hidden sm:flex items-end gap-0.5 absolute bottom-6 left-1 z-20 bg-[#2C2A26] border border-[#393630] rounded-full px-2 py-1.5'>
-                            <span className='w-0.5 h-2 rounded-full bg-[#B49A70] animate-pulse' />
-                            <span className='w-0.5 h-3.5 rounded-full bg-[#F0EEE9] animate-pulse' style={{ animationDelay: '0.2s' }} />
-                            <span className='w-0.5 h-2.5 rounded-full bg-[#B49A70] animate-pulse' style={{ animationDelay: '0.4s' }} />
-                            <span className='w-0.5 h-3 rounded-full bg-[#B8B4AB] animate-pulse' style={{ animationDelay: '0.15s' }} />
+                    <div className='relative z-10 p-6 sm:p-8 max-w-[60%] flex flex-col justify-between gap-4'>
+                        <div className='space-y-2.5'>
+                            <span className='inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#008236] dark:text-[#22C55E]'>
+                                <span className='size-1.5 rounded-full bg-[#00A63E]' aria-hidden='true' />
+                                Desk &amp; Displays
+                            </span>
+                            <h3 className='font-heading text-2xl sm:text-[26px] font-bold tracking-tight text-[var(--gc-ink)] leading-[1.12]'>
+                                Set up your corner.
+                            </h3>
+                            <p className='text-xs sm:text-sm text-[var(--gc-slate)] dark:text-slate-300 leading-relaxed'>
+                                Sharp monitors, warm lamps, and quiet accessories you’ll use every day.
+                            </p>
                         </div>
-
-                        <Image
-                            className='relative z-10 h-full w-auto max-h-[200px] object-contain object-bottom drop-shadow-[0_14px_26px_rgba(6,78,59,0.45)] group-hover:scale-105 transition-transform duration-500'
-                            src={assets.hero_model_green_headphones}
-                            alt="Smiling model wearing studio headphones"
-                        />
+                        <div>
+                            <span className='inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E2939] dark:bg-[#00A63E] group-hover:bg-[#008236] text-white text-xs font-semibold transition-colors shadow-xs'>
+                                <span>Explore Desk Gear</span>
+                                <ArrowRight size={14} />
+                            </span>
+                        </div>
                     </div>
                 </Link>
 
-                {/* Spotlight 2: Seamless Charcoal-Slate Editorial Card with Studio Halo Disc */}
+                {/* Right Card: Seamless Dark-Ink Deals Card with Bright Medallions */}
                 <Link
-                    href='/shop?discount=10&sort=discount_desc'
-                    className='flex items-center justify-between w-full bg-[#1C1B19] dark:bg-[#22211F] text-[#F0EEE9] rounded-3xl p-6 sm:p-8 relative overflow-hidden border border-[#393630] shadow-md group hover:shadow-xl hover:-translate-y-0.5 hover:border-[#B49A70] transition-all duration-300 cursor-pointer min-h-[225px]'
+                    href={dealsCount > 0 ? '/shop?discount=10&sort=discount_desc' : '/shop?category=Headphones'}
+                    className='relative bg-[#1E2939] text-white rounded-3xl overflow-hidden border border-slate-700/60 shadow-[var(--gc-shadow-sm)] hover:shadow-[var(--gc-shadow-md)] transition-all duration-200 min-h-[260px] flex items-stretch group'
                 >
-                    {/* Soft Warm Ambient Glow on Left */}
-                    <div className='absolute -left-12 -top-12 w-52 h-52 rounded-full bg-[#B49A70]/10 blur-3xl pointer-events-none' />
-
-                    {/* Right-Anchored Model with Wide Seamless Left Fade */}
-                    <div
-                        className='absolute right-0 top-0 bottom-0 h-full aspect-[16/9] overflow-hidden pointer-events-none'
-                        style={{
-                            maskImage: 'linear-gradient(to right, transparent 0%, black 38%)',
-                            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 38%)',
-                        }}
-                    >
+                    {/* Right-Anchored Model with Smooth Seamless Left Blend */}
+                    <div className='absolute right-0 top-0 bottom-0 w-[62%] overflow-hidden pointer-events-none'>
                         <Image
-                            className='object-cover object-bottom brightness-105 group-hover:scale-105 transition-transform duration-700'
                             src={assets.spotlight_flash_deals_model}
-                            alt="Smiling woman with shopping bag framed by golden studio halo"
+                            alt='Shopper with GoCart deals'
                             fill
-                            sizes='(max-width: 768px) 60vw, 440px'
+                            sizes='(max-width: 768px) 65vw, 420px'
+                            className='object-cover object-top group-hover:scale-105 transition-transform duration-500'
                         />
+                        <div className='absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#1E2939] via-[#1E2939]/80 to-transparent' />
                     </div>
 
-                    {/* Floating Deal & Shopping Accents Anchored Around the Halo */}
-                    <div className='hidden sm:block absolute right-3 sm:right-5 bottom-0 top-2 w-[220px] sm:w-[235px] pointer-events-none z-20'>
-                        <span
-                            className='absolute top-3 left-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#2C2A26]/90 border border-[#393630] text-[#B49A70] shadow-md animate-bounce'
-                            style={{ animationDuration: '2.7s' }}
-                        >
-                            <Tag size={12} />
-                        </span>
-                        <span
-                            className='absolute top-6 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#2C2A26]/90 border border-[#393630] text-[#F0EEE9] shadow-md animate-bounce'
-                            style={{ animationDuration: '3.2s', animationDelay: '0.4s' }}
-                        >
-                            <ShoppingBag size={11} />
-                        </span>
-                        <div className='flex items-center gap-1 absolute bottom-4 left-0 bg-[#2C2A26]/90 border border-[#393630] rounded-full px-2.5 py-1 text-[10px] font-extrabold text-[#B49A70] shadow-md'>
-                            <Zap size={10} className='fill-[#B49A70] text-[#B49A70]' />
-                            <span>{dealsStats.maxDiscount ? `-${dealsStats.maxDiscount}%` : 'LIVE'}</span>
-                        </div>
-                    </div>
+                    {/* Crisp Circular Medallions Framing the Model in Dark Negative Space */}
+                    <span
+                        className='hidden sm:flex size-9 items-center justify-center rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[#F59E0B] shadow-[0_8px_20px_rgba(0,0,0,0.3)] absolute top-6 right-[32%] z-20 gc-float-orbit transition-transform duration-300 group-hover:scale-110'
+                        style={{ '--gc-rot': '6deg', animationDelay: '0.5s' }}
+                    >
+                        <Percent size={15} />
+                    </span>
+                    <span
+                        className='hidden sm:flex size-9 items-center justify-center rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[#22C55E] shadow-[0_8px_20px_rgba(0,0,0,0.3)] absolute bottom-6 right-[35%] z-20 gc-float-orbit transition-transform duration-300 group-hover:scale-110'
+                        style={{ '--gc-rot': '-6deg', animationDelay: '2.1s' }}
+                    >
+                        <ShoppingBag size={15} />
+                    </span>
 
-                    <div className='space-y-2.5 z-10 min-w-0 max-w-[58%]'>
-                        <span className='inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#2C2A26] border border-[#393630] text-[#B49A70] px-3 py-1 rounded-full'>
-                            <Flame size={10} className='text-[#B49A70] fill-[#B49A70]' /> Flash Deals • {dealsStats.count} Live
-                        </span>
-                        <h3 className='text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#F0EEE9] leading-tight'>
-                            {dealsStats.maxDiscount ? (
-                                <>
-                                    Save Up to <span className='text-[#B49A70]'>{dealsStats.maxDiscount}%</span>
-                                </>
+                    <div className='relative z-10 p-6 sm:p-8 max-w-[60%] flex flex-col justify-between gap-4'>
+                        <div className='space-y-2.5'>
+                            {maxDiscount ? (
+                                <span className='inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#F59E0B] text-[#1E2939] text-[10px] font-bold uppercase tracking-wider tabular-nums'>
+                                    <Tag size={10} />
+                                    Up to {maxDiscount}% Off
+                                </span>
                             ) : (
-                                'Daily Flash Deals'
+                                <span className='inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#22C55E]'>
+                                    <span className='size-1.5 rounded-full bg-[#00A63E]' aria-hidden='true' />
+                                    Verified Drops
+                                </span>
                             )}
-                        </h3>
-                        <p className='text-xs sm:text-sm text-[#B8B4AB] font-medium'>
-                            Limited-time markdowns across top categories
-                        </p>
-                        <div className='pt-1.5'>
-                            <span className='inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#B49A70] group-hover:bg-[#c4aa80] text-[#171716] text-xs font-extrabold shadow-lg transition-all'>
-                                Grab the Deal <ArrowRight size={14} className='group-hover:translate-x-0.5 transition-transform' />
+
+                            <h3 className='font-heading text-2xl sm:text-[26px] font-bold tracking-tight text-white leading-[1.12]'>
+                                {maxDiscount ? 'Honest markdowns, zero games.' : 'Clean audio for every room.'}
+                            </h3>
+
+                            <p className='text-xs sm:text-sm text-slate-300 leading-relaxed'>
+                                {maxDiscount && dealsCount > 0
+                                    ? `${dealsCount} items genuinely priced below merchant MRP.`
+                                    : audioMinPrice
+                                        ? `Audio gear starting at ${formatPrice(audioMinPrice)}.`
+                                        : 'Speakers and headphones ready to ship.'}
+                            </p>
+                        </div>
+
+                        <div>
+                            <span className='inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A63E] group-hover:bg-[#008236] text-white text-xs font-semibold transition-colors shadow-xs'>
+                                {maxDiscount ? 'View Price Drops' : 'Shop Audio'} <ArrowRight size={14} />
                             </span>
                         </div>
                     </div>
                 </Link>
             </div>
-        </div>
+        </section>
     )
 }

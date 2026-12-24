@@ -57,7 +57,7 @@ export default function RecentlyViewed() {
 
     if (loadingRecent && recentProducts.length === 0) {
         return (
-            <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="gc-container py-4">
                 <SectionLoader label="Loading your recently viewed items..." variant="cards" rows={5} />
             </div>
         )
@@ -68,7 +68,7 @@ export default function RecentlyViewed() {
     return (
         <>
             {purchasedProducts.length > 0 && (
-                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
+                <div className="gc-container select-none">
                     <Title
                         title="Buy Again"
                         description="Products you have previously ordered"
@@ -83,7 +83,7 @@ export default function RecentlyViewed() {
             )}
 
             {recentProducts.length > 0 && (
-                <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 select-none">
+                <div className="gc-container select-none">
                     <Title
                         title="Recently Viewed"
                         description="Pick up right where you left off"

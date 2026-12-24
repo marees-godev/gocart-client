@@ -102,7 +102,7 @@ export default function DynamicLoader({
                 </div>
 
                 {/* Continuous Fluid Progress Beam (never freezes) */}
-                <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-[#E4DFD6] dark:bg-[#2C2A26]">
+                <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-[#E4DFD6] dark:bg-[var(--gc-surface)]">
                     <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#9A7D52] via-[#B49A70] to-[#9A7D52] animate-[loading-bar_1.4s_ease-in-out_infinite]" />
                 </div>
             </div>

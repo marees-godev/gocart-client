@@ -1393,7 +1393,7 @@ export default function MerchantAnalytics() {
                                         COD ({codPct}%) • {formatPrice(paymentComparison.codRev)}
                                     </span>
                                 </div>
-                                <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-[#2C2A26] overflow-hidden flex gap-0.5">
+                                <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-[var(--gc-surface)] overflow-hidden flex gap-0.5">
                                     <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${onlinePct}%` }} />
                                     <div className="h-full bg-amber-500 transition-all duration-500 flex-1" />
                                 </div>

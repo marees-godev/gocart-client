@@ -22,8 +22,6 @@ const CategoriesMarquee = () => {
                 const backendCats = res?.categories?.categories
                 if (Array.isArray(backendCats) && backendCats.length > 0 && isMounted) {
                     const activeBackendCats = backendCats.filter(c => c.isActive !== false)
-
-                    // Merge backend categories with default popular categories, avoiding exact name duplicates
                     const existingNames = new Set(activeBackendCats.map(c => c.name.toLowerCase()))
                     const merged = [
                         ...activeBackendCats.map(c => ({ id: c.id, name: c.name })),
@@ -31,7 +29,6 @@ const CategoriesMarquee = () => {
                             .filter(name => !existingNames.has(name.toLowerCase()))
                             .map(name => ({ name }))
                     ]
-
                     setCategoriesList(merged)
                 }
             } catch (err) {
@@ -40,10 +37,7 @@ const CategoriesMarquee = () => {
         }
 
         loadBackendCategories()
-
-        return () => {
-            isMounted = false
-        }
+        return () => { isMounted = false }
     }, [])
 
     const handleCategoryClick = (cat) => {
@@ -57,7 +51,6 @@ const CategoriesMarquee = () => {
         router.push(`/shop?${params.toString()}`)
     }
 
-    // Duplicate list items to create a seamless infinite marquee scroll
     const marqueeItems = [...categoriesList, ...categoriesList, ...categoriesList, ...categoriesList]
 
     const handlePointerDown = (e) => {
@@ -81,13 +74,18 @@ const CategoriesMarquee = () => {
     }
 
     return (
-        <div className="w-full select-none my-8 sm:my-10">
+        <div className="w-full select-none mt-6 sm:mt-8">
             <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#66625B] dark:text-[#B8B4AB]">Popular Categories</span>
-                <button 
-                    type="button" 
-                    onClick={() => router.push('/shop')} 
-                    className="text-xs font-semibold text-[#9A7D52] dark:text-[#B49A70] hover:text-[#1C1B19] dark:hover:text-[#F0EEE9] transition cursor-pointer"
+                <div className="flex items-center gap-2">
+                    <span className="size-1.5 rounded-full bg-[#00A63E]" aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--gc-muted)]">
+                        Browse by Category
+                    </span>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => router.push('/shop')}
+                    className="text-xs font-semibold text-[#008236] dark:text-[#22C55E] hover:underline transition cursor-pointer"
                 >
                     View All Categories →
                 </button>
@@ -101,11 +99,10 @@ const CategoriesMarquee = () => {
                 onPointerCancel={handlePointerEnd}
                 className="relative overflow-hidden group cursor-grab active:cursor-grabbing"
             >
-                {/* Left fade gradient mask */}
-                <div className="absolute left-0 top-0 bottom-0 w-12 z-10 pointer-events-none bg-gradient-to-r from-[#FAF8F4] dark:from-[#171716] to-transparent" />
+                <div className="absolute left-0 top-0 bottom-0 w-10 z-10 pointer-events-none bg-gradient-to-r from-[var(--gc-paper)] to-transparent" />
 
                 <div
-                    className="flex min-w-[200%] animate-[marqueeScroll_10s_linear_infinite] sm:animate-[marqueeScroll_40s_linear_infinite] group-hover:[animation-play-state:paused] gap-3 py-1"
+                    className="flex min-w-[200%] animate-[marqueeScroll_18s_linear_infinite] sm:animate-[marqueeScroll_42s_linear_infinite] group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] motion-reduce:animate-none gap-2.5 py-1"
                     style={{
                         transform: dragOffset ? `translate3d(${dragOffset}px, 0, 0)` : undefined,
                         transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -118,20 +115,22 @@ const CategoriesMarquee = () => {
                                 key={index}
                                 type="button"
                                 onClick={() => {
-                                    if (dragRef.current.moved) return
+                                    if (dragRef.current.moved) {
+                                        dragRef.current.moved = false
+                                        return
+                                    }
                                     handleCategoryClick(item)
                                 }}
-                                className="px-5 py-2.5 bg-[#F3F0EA] dark:bg-[#22211F] hover:bg-[#1C1B19] dark:hover:bg-[#B49A70] border border-[#E4DFD6] dark:border-[#393630] hover:border-[#1C1B19] dark:hover:border-[#B49A70] rounded-2xl text-[#1C1B19] dark:text-[#F0EEE9] hover:text-[#FAF8F4] dark:hover:text-[#171716] text-xs sm:text-sm active:scale-95 transition-all duration-300 cursor-pointer shrink-0 font-semibold shadow-2xs hover:shadow-md flex items-center gap-2"
-                                title={`Browse ${itemName} products`}
+                                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--gc-white)] border border-[var(--gc-border)] text-xs font-medium text-[var(--gc-slate)] hover:border-[#00A63E] hover:bg-[var(--gc-green-wash)] hover:text-[#008236] dark:hover:text-[#22C55E] transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00A63E]"
                             >
+                                <span className="size-1.5 rounded-full bg-[#00A63E]/60" aria-hidden="true" />
                                 <span>{itemName}</span>
                             </button>
                         )
                     })}
                 </div>
 
-                {/* Right fade gradient mask */}
-                <div className="absolute right-0 top-0 bottom-0 w-12 md:w-20 z-10 pointer-events-none bg-gradient-to-l from-[#FAF8F4] dark:from-[#171716] to-transparent" />
+                <div className="absolute right-0 top-0 bottom-0 w-10 z-10 pointer-events-none bg-gradient-to-l from-[var(--gc-paper)] to-transparent" />
             </div>
         </div>
     )

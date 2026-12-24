@@ -271,12 +271,12 @@ export default function DeliveryCalculatorPage() {
                                 </span>
                             </div>
 
-                            <div className="p-5 rounded-2xl bg-[#F3F0EA] dark:bg-[#2C2A26] border border-[#E4DFD6] dark:border-[#393630] space-y-1.5 shadow-2xs">
-                                <p className="text-xs text-[#66625B] dark:text-[#B8B4AB] font-semibold uppercase tracking-wider">Authoritative Shipping Fee</p>
-                                <p className="text-3xl font-extrabold text-[#1C1B19] dark:text-[#F0EEE9] tracking-tight">
+                            <div className="p-5 rounded-2xl bg-[var(--gc-surface)] dark:bg-[var(--gc-surface)] border border-[var(--gc-border)] space-y-1.5 shadow-2xs">
+                                <p className="text-xs text-[var(--gc-muted)] font-semibold uppercase tracking-wider">Authoritative Shipping Fee</p>
+                                <p className="text-3xl font-extrabold text-[var(--gc-ink)] tracking-tight">
                                     {formatPrice(result.shippingFee || 0)}
                                 </p>
-                                <p className="text-[11px] text-[#9A7D52] dark:text-[#B49A70] font-medium">
+                                <p className="text-[11px] text-[#008236] dark:text-[#22C55E] font-medium">
                                     Currency: {code || result.currency || 'INR'} • Model: {result.calculationModel || 'STANDARD_SLAB'}
                                 </p>
                             </div>
