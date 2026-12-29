@@ -479,6 +479,98 @@ h1, h2, h3, h4, .font-heading {
     color: var(--gc-ink);
 }
 
+/* Genie-out-of-lamp Chatbot Transitions */
+@keyframes gc-genie-out {
+    0% {
+        opacity: 0;
+        transform: perspective(1000px) translate3d(0, 28px, 0) scaleX(0.14) scaleY(0.08) skewX(-18deg) rotateX(14deg);
+        clip-path: polygon(35% 0%, 100% 0%, 100% 100%, 72% 100%);
+        border-radius: 999px;
+        filter: blur(5px) brightness(1.15);
+    }
+    34% {
+        opacity: 0.96;
+        transform: perspective(1000px) translate3d(0, -14px, 0) scaleX(0.52) scaleY(1.06) skewX(8deg) rotateX(4deg);
+        clip-path: polygon(8% 0%, 100% 0%, 96% 100%, 42% 100%);
+        border-radius: 2rem 2rem 1rem 2.5rem;
+        filter: blur(1px) brightness(1.04);
+    }
+    70% {
+        opacity: 1;
+        transform: perspective(1000px) translate3d(0, 3px, 0) scaleX(1.02) scaleY(0.985) skewX(-1.5deg) rotateX(0deg);
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+        border-radius: 1rem;
+        filter: blur(0px) brightness(1);
+    }
+    100% {
+        opacity: 1;
+        transform: perspective(1000px) translate3d(0, 0, 0) scaleX(1) scaleY(1) skewX(0deg) rotateX(0deg);
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+        border-radius: 1rem;
+        filter: blur(0px) brightness(1);
+    }
+}
+
+@keyframes gc-genie-in {
+    0% {
+        opacity: 1;
+        transform: perspective(1000px) translate3d(0, 0, 0) scaleX(1) scaleY(1) skewX(0deg) rotateX(0deg);
+        clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+        border-radius: 1rem;
+        filter: blur(0px);
+    }
+    35% {
+        opacity: 0.92;
+        transform: perspective(1000px) translate3d(0, -8px, 0) scaleX(0.5) scaleY(1.05) skewX(9deg) rotateX(4deg);
+        clip-path: polygon(10% 0%, 100% 0%, 96% 100%, 45% 100%);
+        border-radius: 2rem;
+        filter: blur(1px);
+    }
+    100% {
+        opacity: 0;
+        transform: perspective(1000px) translate3d(0, 26px, 0) scaleX(0.1) scaleY(0.05) skewX(-18deg) rotateX(14deg);
+        clip-path: polygon(45% 0%, 100% 0%, 100% 100%, 78% 100%);
+        border-radius: 999px;
+        filter: blur(5px);
+    }
+}
+
+@keyframes gc-shimmer-sweep {
+    0% {
+        transform: translateX(-140%) skewX(-20deg);
+    }
+    100% {
+        transform: translateX(240%) skewX(-20deg);
+    }
+}
+
+@keyframes gc-lamp-ripple {
+    0% {
+        opacity: 0.75;
+        transform: scale(0.85);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(2.15);
+    }
+}
+
+.gc-genie-open {
+    animation: gc-genie-out 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gc-genie-close {
+    animation: gc-genie-in 380ms cubic-bezier(0.45, 0, 0.75, 0.45) forwards;
+}
+
+.gc-shimmer-sweep {
+    animation: gc-shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+.gc-lamp-ripple {
+    animation: gc-lamp-ripple 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
     .gc-dot-pulse,
@@ -486,6 +578,8 @@ h1, h2, h3, h4, .font-heading {
     .gc-spin-slow,
     .gc-eq-bar,
     .gc-cart-bump,
+    .gc-genie-open,
+    .gc-genie-close,
     .motion-pulse-confirm,
     .motion-reveal-mask,
     .motion-skeleton-handoff,

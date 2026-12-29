@@ -1,8 +1,9 @@
 'use client'
 
 import Link from "next/link";
-import { Mail, Phone, MapPin } from "lucide-react";
+import { Mail, Phone, MapPin, MessageCircleQuestion } from "lucide-react";
 import GoCartLogo from "./GoCartLogo";
+import { openSupportChatbot } from "./SupportChatbot";
 
 const Footer = () => {
     const linkSections = [
@@ -37,9 +38,19 @@ const Footer = () => {
                         <p className="max-w-sm text-sm text-[var(--gc-muted)] leading-relaxed">
                             Your neighbourhood tech and everyday essentials store. Honest pricing, verified merchants, and gear that earns its spot on your desk.
                         </p>
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--gc-slate)] bg-[var(--gc-green-wash)] px-3 py-1.5 rounded-full border border-[#00A63E]/20">
-                            <span className="size-2 rounded-full bg-[#00A63E]" aria-hidden="true" />
-                            Free delivery on orders above ₹499 · 7-day easy returns
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--gc-slate)] bg-[var(--gc-green-wash)] px-3 py-1.5 rounded-full border border-[#00A63E]/20">
+                                <span className="size-2 rounded-full bg-[#00A63E]" aria-hidden="true" />
+                                Free delivery on orders above ₹499 · 7-day easy returns
+                            </div>
+                            <button
+                                type="button"
+                                onClick={openSupportChatbot}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--gc-green-deep)] hover:text-white bg-[var(--gc-surface)] hover:bg-[#008236] px-3 py-1.5 rounded-full border border-[var(--gc-border)] hover:border-[#008236] transition-colors cursor-pointer"
+                            >
+                                <MessageCircleQuestion size={13} />
+                                <span>24/7 Support Chat</span>
+                            </button>
                         </div>
                     </div>
 
